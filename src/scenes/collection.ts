@@ -7,6 +7,7 @@
 // Progress is kept on the device; albums and keepsakes are read from it.
 
 import { type C, rrc, text, wrap, setFont, button } from '../core/draw';
+import { panel, skinBand, three, CAPS, drawIcon, skin } from '../content/skins';
 import { view } from '../core/view';
 import { sfx } from '../core/audio';
 import { emit, toast } from '../core/fx';
@@ -184,14 +185,22 @@ export class Collection {
     c.save();
     c.globalAlpha = Math.min(1, this.open * 1.4);
     c.translate(0, (1 - this.open) * 40 * U);
-    // warm wooden wall
-    const bg = c.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#4d3428'); bg.addColorStop(1, '#2c1d17');
-    c.fillStyle = bg;
-    c.fillRect(0, -50 * U, W, H + 100 * U);
-    c.strokeStyle = 'rgba(0,0,0,0.18)';
-    c.lineWidth = 1;
-    for (let x = 0; x < W; x += 46 * U) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    // the back room: the painted wall (dimmed so the shelves and names read), or warm wood
+    const room = skin('bg_collection');
+    if (room) {
+      const k = Math.max(W / room.naturalWidth, (H + 100 * U) / room.naturalHeight);
+      c.drawImage(room, (W - room.naturalWidth * k) / 2, -50 * U, room.naturalWidth * k, room.naturalHeight * k);
+      c.fillStyle = 'rgba(30,18,12,0.58)';
+      c.fillRect(0, -50 * U, W, H + 100 * U);
+    } else {
+      const bg = c.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#4d3428'); bg.addColorStop(1, '#2c1d17');
+      c.fillStyle = bg;
+      c.fillRect(0, -50 * U, W, H + 100 * U);
+      c.strokeStyle = 'rgba(0,0,0,0.18)';
+      c.lineWidth = 1;
+      for (let x = 0; x < W; x += 46 * U) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    }
     const hd = this.header();
     text(c, t('collection'), 20 * U, hd.y - 6 * U, 26 * U, '#ffe7b8', { font: 'bold', align: 'left' });
     const n = this.levels.filter((_, i) => this.isDone(i)).length;
@@ -236,6 +245,12 @@ export class Collection {
       const th = tier >= 1 ? 15 * U : 12 * U;
       c.fillStyle = 'rgba(0,0,0,0.3)';
       c.fillRect(6 * U, y + th - 4 * U, W - 12 * U, 8 * U);
+      // the painted plank, board only (its brass brackets would sit right on the names below)
+      const pl = skinBand('ui_shelf_plank', 0, 0.6);
+      if (pl) {
+        three(c, pl, 4 * U, y - 6 * U, W - 8 * U, th + 4 * U, ...CAPS.ui_shelf_plank);
+        continue;
+      }
       const sg = c.createLinearGradient(0, y - 4 * U, 0, y + th - 4 * U);
       sg.addColorStop(0, plank[0]); sg.addColorStop(1, plank[1]);
       c.fillStyle = sg;
@@ -301,11 +316,16 @@ export class Collection {
       c.translate(r.x, r.y);
       c.fillStyle = 'rgba(0,0,0,0.3)';
       c.beginPath(); rrc(c, -2, 5, r.w, r.h, 14 * U); c.fill();
-      c.fillStyle = '#d99a3f';
-      c.beginPath(); rrc(c, 0, 0, r.w, r.h, 14 * U); c.fill();
-      c.fillStyle = '#fbf2dc';
-      c.beginPath(); rrc(c, 0, 0, r.w - 10 * U, r.h - 10 * U, 11 * U); c.fill();
-      const left = -r.w / 2 + 16 * U, top = -r.h / 2;
+      if (!panel(c, -r.w / 2, -r.h / 2, r.w, r.h, 0.32 * U)) {
+        c.fillStyle = '#d99a3f';
+        c.beginPath(); rrc(c, 0, 0, r.w, r.h, 14 * U); c.fill();
+        c.fillStyle = '#fbf2dc';
+        c.beginPath(); rrc(c, 0, 0, r.w - 10 * U, r.h - 10 * U, 11 * U); c.fill();
+      }
+      const top = -r.h / 2;
+      // the album's painted badge before its name
+      const hasIcon = drawIcon(c, `icon_album_${a.id}`, -r.w / 2 + 30 * U, top + 24 * U, 34 * U);
+      const left = -r.w / 2 + (hasIcon ? 50 : 16) * U;
       text(c, tr(a.name), left, top + 22 * U, 17 * U, '#3b2a1e', { font: 'bold', align: 'left' });
       text(c, `${n}/${a.devices.length}`, r.w / 2 - 16 * U, top + 22 * U, 16 * U, n >= a.devices.length ? '#2f7a2f' : '#7a5a3a', { font: 'bold', align: 'right' });
       // the gadgets of the set
@@ -351,7 +371,8 @@ export class Collection {
         c.fillRect(-16 * U, -r.h / 2 - 5 * U, 32 * U, 12 * U);
       }
       const top = -r.h / 2;
-      text(c, on ? m.icon : '🔒', 0, top + r.h * 0.26, Math.min(28 * U, r.h * 0.28), on ? '#000' : '#a89080');
+      const isz = Math.min(28 * U, r.h * 0.28);
+      if (!drawIcon(c, on ? `icon_keep_${m.id}` : 'icon_lock', 0, top + r.h * 0.26, isz * 1.7)) text(c, on ? m.icon : '🔒', 0, top + r.h * 0.26, isz, on ? '#000' : '#a89080');
       text(c, on ? tr(m.name) : '???', 0, top + r.h * 0.55, 13.5 * U, on ? '#3b2a1e' : '#d9c2a0', { font: 'bold', maxW: r.w - 12 * U });
       const how = on ? tr(m.item) : t('memoryHow', [...new Set(m.levels.map((li) => LEVELS[li].name))].join(', '));
       setFont(c, 12 * U, 'hand');
@@ -380,10 +401,12 @@ export class Collection {
     c.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
     c.fillStyle = 'rgba(0,0,0,0.35)';
     c.beginPath(); rrc(c, -3, 6, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#d99a3f';
-    c.beginPath(); rrc(c, 0, 0, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#fbf2dc';
-    c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 14 * U); c.fill();
+    if (!panel(c, -r.w / 2, -r.h / 2, r.w, r.h, 0.45 * U)) {
+      c.fillStyle = '#d99a3f';
+      c.beginPath(); rrc(c, 0, 0, r.w, r.h, 18 * U); c.fill();
+      c.fillStyle = '#fbf2dc';
+      c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 14 * U); c.fill();
+    }
     const top = -r.h / 2;
     text(c, tr(L.device.name), 0, top + 34 * U, 22 * U, '#3b2a1e', { font: 'bold' });
     closeBtn(c, r.w / 2 - 8 * U, top + 8 * U, U);
@@ -443,7 +466,7 @@ export class Collection {
     c.fillRect(-26 * U, -r.h / 2 - 7 * U, 52 * U, 16 * U);
     const top = -r.h / 2;
     closeBtn(c, r.w / 2 - 8 * U, top + 8 * U, U);
-    text(c, m.icon, 0, top + 58 * U, 44 * U, '#000');
+    if (!drawIcon(c, `icon_keep_${m.id}`, 0, top + 58 * U, 76 * U)) text(c, m.icon, 0, top + 58 * U, 44 * U, '#000');
     text(c, tr(m.name), 0, top + 108 * U, 21 * U, '#3b2a1e', { font: 'bold', maxW: r.w - 30 * U });
     text(c, tr(m.item), 0, top + 134 * U, 14 * U, '#b0602a', { font: 'bold', maxW: r.w - 30 * U });
     setFont(c, 16 * U, 'hand');
@@ -566,6 +589,7 @@ function silhouette(pic: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 export function closeBtn(c: C, x: number, y: number, U: number): void {
+  if (drawIcon(c, 'icon_close', x, y, 36 * U)) return;
   c.fillStyle = '#e0443a';
   c.beginPath(); rrc(c, x, y, 30 * U, 30 * U, 8 * U); c.fill();
   c.strokeStyle = '#fff'; c.lineWidth = 3 * U; c.lineCap = 'round';

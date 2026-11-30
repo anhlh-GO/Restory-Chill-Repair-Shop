@@ -3,6 +3,7 @@
 // no loss, the card just says let's find the cause together. Skip is always there.
 
 import { type C, rrc, text, setFont, wrap, shade, rng } from '../core/draw';
+import { panel } from '../content/skins';
 import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
 import { emit } from '../core/fx';
@@ -109,10 +110,12 @@ export class Diagnosis {
     c.translate(0, (1 - k) * 60 * U);
     c.fillStyle = 'rgba(0,0,0,0.35)';
     c.beginPath(); rrc(c, r.x - 2, r.y + 6, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#4a90e2';
-    c.beginPath(); rrc(c, r.x, r.y, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#f4f8ff';
-    c.beginPath(); rrc(c, r.x, r.y, r.w - 10 * U, r.h - 10 * U, 14 * U); c.fill();
+    if (!panel(c, r.x - r.w / 2, r.y - r.h / 2, r.w, r.h, 0.45 * U)) {
+      c.fillStyle = '#4a90e2';
+      c.beginPath(); rrc(c, r.x, r.y, r.w, r.h, 18 * U); c.fill();
+      c.fillStyle = '#f4f8ff';
+      c.beginPath(); rrc(c, r.x, r.y, r.w - 10 * U, r.h - 10 * U, 14 * U); c.fill();
+    }
     const left = r.x - r.w / 2 + 20 * U, top = r.y - r.h / 2;
     text(c, '🔍 ' + t('diagTitle'), left, top + 28 * U, 19 * U, '#1f3866', { font: 'bold', align: 'left' });
     if (!this.result) {

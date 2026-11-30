@@ -4,6 +4,7 @@
 // again), improve the shop (end of a day, once it has opened) and the collection.
 
 import { type C, rrc, text, button } from '../core/draw';
+import { panel } from '../content/skins';
 import { view } from '../core/view';
 import { sfx } from '../core/audio';
 import { emit } from '../core/fx';
@@ -105,10 +106,12 @@ export class Results {
     c.scale(s, s);
     c.fillStyle = 'rgba(0,0,0,0.35)';
     c.beginPath(); rrc(c, -3, 7, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#d99a3f';
-    c.beginPath(); rrc(c, 0, 0, r.w, r.h, 18 * U); c.fill();
-    c.fillStyle = '#fbf2dc';
-    c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 14 * U); c.fill();
+    if (!panel(c, -r.w / 2, -r.h / 2, r.w, r.h, 0.45 * U)) {
+      c.fillStyle = '#d99a3f';
+      c.beginPath(); rrc(c, 0, 0, r.w, r.h, 18 * U); c.fill();
+      c.fillStyle = '#fbf2dc';
+      c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 14 * U); c.fill();
+    }
     const top = -r.h / 2;
     const title = this.kind === 'day' ? t('dayOver', this.L.day) : this.kind === 'end' ? t('allDone') : this.kind === 'chapter' ? t('chapterDone') : t('fixedIt');
     const big = this.kind === 'end' || this.kind === 'chapter';

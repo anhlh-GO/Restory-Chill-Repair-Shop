@@ -3,8 +3,9 @@
 
 import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass, disposeObject } from './stage';
 import { animate, ease } from '../core/tween';
-import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, BoxModel, makeBrush, makeSponge, type Stack } from './models';
-import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, makeCleanPad, woodTexture } from './props';
+import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, BoxModel, makeBrush, makeSponge, makeCloth, type Stack } from './models';
+import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, makeCleanPad, woodTexture, artTex } from './props';
+import { skin } from '../content/skins';
 import { view } from '../core/view';
 import { rng } from '../core/draw';
 import type { Bench, RT } from '../scenes/bench';
@@ -45,6 +46,7 @@ export class Bench3D {
   box!: BoxModel;
   brush!: THREE.Group;
   sponge!: THREE.Group;
+  cloth!: THREE.Group;
   y3 = new WeakMap<RT, number>();
   tilt = new WeakMap<RT, { x: number; y: number; rx: number; rz: number }>();
   devTop = 0;
@@ -77,6 +79,7 @@ export class Bench3D {
     this.box = new BoxModel();
     this.brush = makeBrush();
     this.sponge = makeSponge();
+    this.cloth = makeCloth();
     for (let i = 0; i < 16; i++) this.dishScrews.push(makeScrewMesh());
     for (let i = 0; i < 4; i++) this.flyScrews.push(makeScrewMesh());
   }
@@ -321,19 +324,24 @@ export class Bench3D {
     const ds = b.ds(p, inDevice);
     // a base turned over for cleaning shows its real back face
     m.showBack = !inDevice && m.dual && p.flipX < 0.99;
-    if (m.showBack) m.paint({ ...ds, view: 'B', inDevice: true }, `B|out|${ds.broken}|${p.fixed}|${p.dirtVer}|${p.side}`, (c) => b.overlays(c, p, 1));
+    // the base key leaves out the dirt version: the clean face stays cached while it is scrubbed
+    if (m.showBack) {
+      const base = `B|out|${ds.broken}|${p.fixed}|${p.side}`;
+      m.paint({ ...ds, view: 'B', inDevice: true }, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 1), base);
+    }
     if (inDevice && b.L.device.hasBack) {
       // every face is real geometry: paint each part as its own side, both faces of the base
       if (m.dual) {
         const dsB = { ...ds, view: 'B' as const };
         const animB = b.power > 0 ? Math.floor(b.time * 12) : 0;
-        m.paint(dsB, `B|${ds.broken}|${p.fixed}|${p.dirtVer}|${p.side}|${p.seen}|${p.state}|${animB}`, (c) => b.overlays(c, p, 1));
+        const base = `B|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}|${animB}`;
+        m.paint(dsB, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 1), base);
       }
       ds.view = p.def.side === 'B' ? 'B' : 'F';
     }
     const animBucket = b.power > 0 ? Math.floor(b.time * 12) : 0;
-    const key = `${ds.view}|${inDevice}|${ds.broken}|${p.fixed}|${p.dirtVer}|${p.side}|${p.seen}|${p.state}|${animBucket}`;
-    m.paint(ds, key, (c) => b.overlays(c, p, 0));
+    const base = `${ds.view}|${inDevice}|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}|${animBucket}`;
+    m.paint(ds, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 0), base);
   }
 
   // ---------------- the desk ----------------
@@ -342,13 +350,15 @@ export class Bench3D {
   layoutDesk(): void {
     const { W, H, U, top } = view;
     const tier = tierOf('workbench');
-    const key = `${W}x${H}:${top}:${tier}`;
+    // the painted wood / mat are used once decoded: rebuild then
+    const art = skin('tex_bench_wood') && skin('tex_cutting_mat') ? 1 : 0;
+    const key = `${W}x${H}:${top}:${tier}:${art}`;
     if (key === this.deskKey) return;
     this.deskKey = key;
     for (const ch of [...this.desk.children]) disposeObject(ch);
     const g = this.desk;
     const S = Math.max(W, H);
-    const tex = woodTexture(512, 512, 6, WOOD_COLORS[tier]);
+    const tex = artTex('tex_bench_wood', 512, 512, 512) ?? woodTexture(512, 512, 6, WOOD_COLORS[tier]);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set((S * 4) / (140 * U), (S * 4) / (140 * U));
     const wood = new THREE.Mesh(new THREE.PlaneGeometry(S * 4, S * 4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
@@ -432,8 +442,15 @@ export class Bench3D {
     }
     // screwdriver
     if (!b.focus && ['apart', 'rebuild', 'repair', 'clean'].includes(b.phase)) objs.push(this.placeDriver());
-    renderPass(c, objs, W, H, { ground: false });
+    // The shadow map is a whole extra render of the scene: redo it every frame only while
+    // something moves; at rest a refresh now and then catches the small idle animations.
+    const moving = b.drag.kind !== 'none' || Math.abs(b.spinVx) + Math.abs(b.spinVy) > 0.02 || b.driver.busy || !b.driver.rest
+      || b.flying.length > 0 || b.parts.some((p) => p.anim || p.wig > 0 || p.pop > 0)
+      || b.phase === 'box' || b.phase === 'pack' || b.phase === 'done' || b.devLift > 0 || b.shake > 0;
+    this.shadowTick = (this.shadowTick + 1) % 10;
+    renderPass(c, objs, W, H, { ground: false, shadows: moving || this.shadowTick === 0 });
   }
+  shadowTick = 0;
 
   /** Things in the hand / in focus, drawn above the dimmer and overlays. */
   renderFront(c: CanvasRenderingContext2D): void {
@@ -452,11 +469,12 @@ export class Bench3D {
     });
     if (b.focus) {
       const p = b.focus;
-      if (b.phase === 'clean') objs.push(this.placePad(p));
+      if (p.dirt) objs.push(this.placePad(p));
       const m = this.partFree(p, p.lift);
       objs.push(m.group);
-      if (b.phase === 'clean' && p.dirt) {
-        const tool = (p.def.tool ?? 'brush') === 'brush' ? this.brush : this.sponge;
+      // rubbing tools are 3D; the spray tools are drawn in 2D over the part (Bench.focusUI)
+      if (p.dirt && (b.tool === 'brush' || b.tool === 'sponge' || b.tool === 'cloth') && !skin(`tool_${b.tool}`)) {
+        const tool = b.tool === 'brush' ? this.brush : b.tool === 'sponge' ? this.sponge : this.cloth;
         const tp = b.toolPos;
         const s = U * 1.15;
         const top = tp.rest ? 0 : (this.y3.get(p) ?? 0) + this.stack(p).thick * p.sc + 2;
@@ -531,7 +549,7 @@ export class Bench3D {
     for (const m of this.models.values()) { disposeObject(m.group); m.dispose(); }
     if (this.pad) disposeObject(this.pad);
     this.fx.dispose();
-    for (const o of [this.desk, this.driver, this.dish, this.box.group, this.brush, this.sponge, ...this.dishScrews, ...this.flyScrews]) disposeObject(o);
+    for (const o of [this.desk, this.driver, this.dish, this.box.group, this.brush, this.sponge, this.cloth, ...this.dishScrews, ...this.flyScrews]) disposeObject(o);
     this.models.clear();
   }
 }

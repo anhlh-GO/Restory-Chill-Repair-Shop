@@ -285,8 +285,9 @@ function startLevel(index: number): void {
 let last = performance.now();
 function frame(now: number): void {
   const raw = (now - last) / 1000;
-  const dt = Math.min(0.05, raw);
-  last = now;
+  // never backwards (a frame stamped before the last one would run every timer in reverse)
+  const dt = Math.max(0, Math.min(0.05, raw));
+  last = Math.max(last, now);
   noteFrame(raw);
   if (!paused) {
     updateTweens(dt);
@@ -374,7 +375,8 @@ canvas.addEventListener('pointerup', end);
 canvas.addEventListener('pointercancel', end);
 
 if (import.meta.env.DEV) {
-  // test handle for automated play-throughs (dev builds only)
+  // test handle for automated play-throughs (dev builds only); helpers in src/dev/autoplay.ts
+  void import('./dev/autoplay');
   (window as unknown as { __chill: object }).__chill = {
     get bench() { return bench; },
     get counter() { return counter; },
@@ -384,6 +386,12 @@ if (import.meta.env.DEV) {
     get reno() { return reno; },
     get pan() { return pan.active; },
     setCash: (n: number) => { cash = n; },
+    /** Step the game by hand (a hidden tab gets no animation frames): `n` frames of `ms` each. */
+    step: (n = 1, ms = 1000 / 60) => {
+      const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = () => 0; // the manual frames must not queue real ones
+      try { for (let i = 0; i < n; i++) frame(last + ms); } finally { window.requestAnimationFrame = raf; }
+    },
   };
 }
 

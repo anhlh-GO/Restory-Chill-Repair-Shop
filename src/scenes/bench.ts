@@ -10,10 +10,13 @@ import { t, tr } from '../core/i18n';
 import type { Level, PuzzleSpec } from '../content/story';
 import type { PartDef, DrawState } from '../content/device';
 import { SCREW_R } from '../content/device';
-import { drawMat, drawBox, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCash, drawNotepad, drawGear, drawBulbBtn, badge } from './desk';
+import { drawMat, drawBox, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCloth, drawCash, drawNotepad, drawGear, drawBulbBtn, badge } from './desk';
+import { makeGrime, apply, measure, clearAll, clearLayer, drawGrime, worstFor, type GrimeFace, type Layer } from './grime';
+import { profileFor, recipeFor, stepDone, stepStart, stepProgress, stepKeys, drawSprayTool, type Step, type ToolArt } from './clean';
 import { Minigame } from './minigames';
 import { Diagnosis, diagBonus, type DiagLevel } from './diagnosis';
 import { Bench3D } from '../three/bench3d';
+import { skin, nine, INSETS } from '../content/skins';
 
 type DragKind = 'part' | 'driver' | 'tool' | 'spin' | 'none';
 const JOB_GLYPH: Partial<Record<PuzzleSpec['kind'], string>> = {
@@ -22,7 +25,6 @@ const JOB_GLYPH: Partial<Record<PuzzleSpec['kind'], string>> = {
 
 type Phase = 'box' | 'apart' | 'repair' | 'clean' | 'rebuild' | 'done' | 'pack';
 
-interface Spot { x: number; y: number; r: number; a: number; col: string }
 
 type Pt = { x: number; y: number };
 /** What to do next, and where (see Bench.suggestion). */
@@ -35,7 +37,15 @@ export interface RT {
   x: number; y: number; sc: number; rot: number; lift: number; alpha: number;
   flipX: number;
   slot: number;
-  dirt: Spot[][] | null;
+  dirt: GrimeFace[] | null;
+  /** 0..1 the shine sweeping over a part just cleaned (0 = none). */
+  shine: number;
+  /** It was dirty and is spotless now: it glints on the mat. */
+  polished: boolean;
+  /** Each dirty face's cleaning steps, in order (see scenes/clean.ts). */
+  recipes: Step[][] | null;
+  /** The step the current face is on. */
+  stepI: number;
   dirtVer: number;
   side: number; // which dirt side is being cleaned
   broken: boolean;
@@ -113,6 +123,19 @@ export class Bench {
   diag: Diagnosis | null = null;
   focus: RT | null = null;
   toolPos = { x: 0, y: 0, rest: true, scrub: 0 };
+  /** The tool the current cleaning step hands over (the player does not choose it). */
+  tool: ToolArt = 'brush';
+  /** 1 while a spray step's tool is held on the part. */
+  spraying = 0;
+  /** Seconds until the dirt is measured again while cleaning. */
+  measureT = 0;
+  /** What every layer was when the current step began (its progress bar). */
+  stepFrom: Record<Layer, number> = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
+  /** 1 → 0 the step banner pops in. */
+  stepPop = 0;
+  /** Seconds until the next spray sound. */
+  sprayT = 0;
+  scrubR = rng(77);
   driver = { x: 0, y: 0, ang: 0.95, stand: 0, twist: 0, prog: 0, busy: false, held: false, rest: true };
   drag: Drag = { kind: 'none', sx: 0, sy: 0, ox: 0, oy: 0, px: 0, py: 0, moved: false, from: 'device' };
   lastTap = { t: -1, x: 0, y: 0 };
@@ -134,9 +157,13 @@ export class Bench {
     this.parts = level.device.parts.map((def) => {
       const rt: RT = {
         def, state: 'in', anim: false, x: 0, y: 0, sc: 1, rot: 0, lift: 0, alpha: 1, flipX: 1,
-        slot: -1, dirt: null, dirtVer: 0, side: 0, broken: this.jobs.has(def.id), fixed: false, seen: false, wig: 0, pop: 0, spot: null, tz: 0,
+        slot: -1, dirt: null, dirtVer: 0, side: 0, broken: this.jobs.has(def.id), fixed: false, seen: false, wig: 0, pop: 0, spot: null, tz: 0, shine: 0, polished: false, recipes: null, stepI: 0,
       };
-      if (level.dirty.includes(def.id)) rt.dirt = this.twoFaced(def) ? [makeDirt(def, r), makeDirt(def, r)] : [makeDirt(def, r)];
+      if (level.dirty.includes(def.id)) {
+        const mk = () => makeGrime(def.shape, def.w, def.h, r, profileFor(def, r));
+        rt.dirt = this.twoFaced(def) ? [mk(), mk()] : [mk()];
+        rt.recipes = rt.dirt.map((face) => recipeFor(def, face));
+      }
       return rt;
     });
     this.resetDriver();
@@ -190,7 +217,8 @@ export class Bench {
   }
   dishPos() { const { H, U } = view; return { x: 44 * U, y: H - 58 * U, r: 30 * U }; }
   driverRest() { const { W, H, U } = view; return { x: W - 196 * U, y: H - 64 * U, ang: 0.3 }; }
-  toolRest() { const { W, H } = view; return { x: W / 2, y: H * 0.76 }; }
+  /** Where the cleaning tool waits: beside the part, clear of the dirt chips and the tool buttons. */
+  toolRest() { const { W, H, U } = view; return { x: W - 58 * U, y: H * 0.69 }; }
   focusPos() { const { W, H } = view; return { x: W / 2, y: H * 0.43 }; }
   focusSc(rt: RT): number {
     const { W, H, U } = view;
@@ -246,7 +274,7 @@ export class Bench {
       // the parts that need work come to the top of the pile, never buried
       for (const p of this.parts) {
         if (p.state !== 'out') continue;
-        if ((this.phase === 'repair' && p.broken && !p.fixed) || (this.phase === 'clean' && p.dirt)) { p.tz = ++this.topZ; p.wig = 1; }
+        if (this.phase === 'repair' && ((p.broken && !p.fixed) || p.dirt)) { p.tz = ++this.topZ; p.wig = 1; }
       }
     }
     for (const p of this.parts) if (p.state === 'in' && !p.seen && this.visibleOnSide(p) && this.blockers(p).length === 0) p.seen = true;
@@ -287,12 +315,37 @@ export class Bench {
       }
     }
     // tool follows nothing when resting
-    if (this.phase === 'clean' && this.focus && this.toolPos.rest) {
+    if (this.focus && this.toolPos.rest) {
       const r = this.toolRest();
       this.toolPos.x += (r.x - this.toolPos.x) * Math.min(1, dt * 12);
       this.toolPos.y += (r.y - this.toolPos.y) * Math.min(1, dt * 12);
     }
     this.toolPos.scrub = Math.max(0, this.toolPos.scrub - dt * 2);
+    this.stepPop = Math.max(0, this.stepPop - dt * 1.5);
+    const fp = this.focus;
+    const turned = fp ? fp.flipX >= 0.99 || fp.flipX <= -0.99 : false;
+    const st = this.step();
+    // a spray works for as long as the finger holds it on the part
+    this.spraying = st?.mode === 'spray' && this.drag.kind === 'tool' && turned ? 1 : 0;
+    if (this.spraying) this.sprayTick(dt);
+    // re-read the dirt a few times a second while cleaning, and once the finger lifts
+    if (fp?.dirt && turned && st) {
+      const face = fp.dirt[Math.min(fp.side, fp.dirt.length - 1)];
+      this.measureT -= dt;
+      if (face.stale && (this.measureT <= 0 || this.drag.kind !== 'tool')) {
+        measure(face);
+        this.measureT = 0.12;
+        if (stepDone(face, st)) this.nextStep(fp, face);
+      }
+    }
+    for (const p of this.parts) {
+      if (p.shine > 0) { p.shine += dt * 1.1; if (p.shine >= 1) p.shine = 0; p.dirtVer++; }
+      // spotless parts glint now and then where they lie
+      if (p.polished && p.state === 'out' && !p.anim && p !== this.focus && Math.random() < dt * 0.35) {
+        const s = this.trayPos(p), sc = this.traySc(p);
+        emit('spark', s.x + (Math.random() - 0.5) * p.def.w * sc * 0.7, s.y + (Math.random() - 0.5) * p.def.h * sc * 0.6, 1, { color: ['#ffffff', '#fff6c8'], speed: 6, size: 7 * view.U, life: 0.7 });
+      }
+    }
     for (const f of this.flying) if (Math.random() < dt * 30) emit('spark', f.x, f.y, 1, { color: ['#ffffff', '#e8d8f0'], speed: 20, size: 3, life: 0.3 });
     if (this.driver.rest && !this.driver.busy) {
       const r = this.driverRest();
@@ -310,9 +363,8 @@ export class Bench {
       case 'box': return { line: t('openBox'), prog: 0, done: false };
       case 'apart': { const out = total - this.countIn(); return { line: `${t('takeApart')} (${out}/${total})`, prog: out / total, done: false }; }
       case 'repair': {
-        const b = this.parts.filter((p) => p.broken);
-        const ok = b.filter((p) => p.fixed).length;
-        return { line: `${t('repair')} (${ok}/${b.length})`, prog: ok / Math.max(1, b.length), done: false };
+        const jobs = this.jobCount();
+        return { line: `${t('repairClean')} (${jobs.done}/${jobs.total})`, prog: jobs.done / Math.max(1, jobs.total), done: false };
       }
       case 'clean': {
         const d = this.parts.filter((p) => this.L.dirty.includes(p.def.id));
@@ -336,19 +388,36 @@ export class Bench {
     }
   }
 
+  /** Repairs and cleanings, done or not: they can be taken in any order. */
+  jobCount(): { done: number; total: number } {
+    let done = 0, total = 0;
+    for (const p of this.parts) {
+      if (p.broken) { total++; if (p.fixed) done++; }
+      if (this.L.dirty.includes(p.def.id)) { total++; if (!p.dirt) done++; }
+    }
+    return { done, total };
+  }
+
+  hasWork(): boolean { return this.parts.some((p) => (p.broken && !p.fixed) || p.dirt); }
+
+  /** A repair or a cleaning just finished: move on once nothing is left (taking apart moves on by itself). */
+  afterJob(): void {
+    this.notePulse = 1;
+    if (this.phase === 'repair' && !this.hasWork() && !this.focus && !this.mini) this.advance();
+  }
+
   advance(): void {
     this.notePulse = 1;
     this.idle = 0;
     if (this.phase === 'apart') {
-      this.phase = this.parts.some((p) => p.broken && !p.fixed) ? 'repair' : 'clean';
+      this.phase = this.hasWork() ? 'repair' : 'rebuild';
       sfx.success();
-      if (this.phase === 'clean') this.advanceFromClean();
       return;
     }
     if (this.phase === 'repair') {
-      if (this.parts.some((p) => p.broken && !p.fixed)) return; // more jobs on the tray
-      this.phase = 'clean';
-      this.advanceFromClean();
+      if (this.hasWork()) return; // more jobs on the mat
+      this.phase = 'rebuild';
+      sfx.success();
       return;
     }
     if (this.phase === 'clean') {
@@ -487,8 +556,8 @@ export class Bench {
     const s = this.trayPos(p);
     const sc = this.traySc(p);
     const bx = s.x + Math.min(p.def.w * sc * 0.5, s.w * 0.4), by = s.y - Math.min(p.def.h * sc * 0.5, s.h * 0.42) - 8 * view.U;
-    if (p.broken && !p.fixed && this.phase !== 'apart') badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
-    else if (p.dirt && (this.phase === 'clean' || this.phase === 'repair')) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
+    if (p.broken && !p.fixed) badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
+    else if (p.dirt) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
     if (this.phase === 'rebuild' && this.canFit(p) && this.drag.rt !== p) {
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -501,21 +570,67 @@ export class Bench {
 
   focusUI(c: C): void {
     const p = this.focus!;
-    if (this.phase !== 'clean' || !p.dirt) return;
+    if (!p.dirt || !p.recipes) return;
     const { W, H, U } = view;
-    const tool = p.def.tool ?? 'brush';
-    const spots = p.dirt[Math.min(p.side, p.dirt.length - 1)];
-    const done = spots.reduce((s, q) => s + (1 - q.a), 0) / spots.length;
-    const y = H * 0.84;
-    c.fillStyle = 'rgba(28,32,44,0.85)';
-    c.beginPath(); rrc(c, W / 2, y, 200 * U, 30 * U, 15 * U); c.fill();
-    text(c, p.dirt.length > 1 ? `${tool === 'brush' ? '🖌' : '🧽'} · ${p.side + 1}/${p.dirt.length}` : tool === 'brush' ? '🖌' : '🧽', W / 2 - 62 * U, y + 1, 14 * U, '#f4f1ea');
-    c.fillStyle = '#3a404c';
-    c.beginPath(); rrc(c, W / 2 + 24 * U, y, 80 * U, 8 * U, 4 * U); c.fill();
-    c.fillStyle = '#7ccf3c';
-    const w = 80 * U * Math.min(1, done / 0.95);
-    if (w > 2) { c.beginPath(); rrc(c, W / 2 + 24 * U - 40 * U + w / 2, y, w, 8 * U, 4 * U); c.fill(); }
-    text(c, `${Math.round(Math.min(1, done / 0.95) * 100)}%`, W / 2 + 82 * U, y + 1, 12 * U, '#f4f1ea', { font: 'bold' });
+    const face = p.dirt[Math.min(p.side, p.dirt.length - 1)];
+    const steps = p.recipes[Math.min(p.side, p.recipes.length - 1)];
+    const st = steps[Math.min(p.stepI, steps.length - 1)];
+    // a painted rubbing tool under the finger (the 3D one stands in until it is decoded)
+    if (st?.mode === 'rub') this.drawRubTool(c, st.tool);
+    // a spray tool hovers up-right of the finger, nozzle on the spot
+    if (st?.mode === 'spray') {
+      const tp = this.toolPos;
+      drawSprayTool(c, st.tool, tp.x + 16 * U, tp.y - 18 * U, U * 1.25, this.spraying, this.time);
+    }
+    // a soft panel under the cleaning controls, so the parts on the mat do not show through
+    const py = H * 0.765;
+    const pg = c.createLinearGradient(0, py - 18 * U, 0, py + 12 * U);
+    pg.addColorStop(0, 'rgba(14,20,36,0)');
+    pg.addColorStop(1, 'rgba(14,20,36,0.74)');
+    c.fillStyle = pg;
+    c.fillRect(0, py - 18 * U, W, 30 * U);
+    c.fillStyle = 'rgba(14,20,36,0.74)';
+    c.fillRect(0, py + 12 * U, W, H - py);
+    if (!st) return;
+    // what to do now
+    const pop = this.stepPop;
+    c.save();
+    c.translate(W / 2, H * 0.797);
+    c.scale(1 + pop * 0.12, 1 + pop * 0.12);
+    pill(c, 0, 0, t(stepKeys(st).hint), 14.5 * U, 1);
+    c.restore();
+    // the recipe: one bubble per step, done ones ticked, the current one ringed
+    const n = steps.length, r = 18 * U, gap = 14 * U;
+    const y = H * 0.858;
+    const x0 = W / 2 - ((n - 1) * (2 * r + gap)) / 2;
+    c.strokeStyle = 'rgba(255,255,255,0.25)';
+    c.lineWidth = 3 * U;
+    c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + (n - 1) * (2 * r + gap), y); c.stroke();
+    steps.forEach((s, i) => {
+      const x = x0 + i * (2 * r + gap);
+      const done = i < p.stepI, cur = i === p.stepI;
+      const rr = cur ? r * (1.12 + pop * 0.15) : r;
+      c.fillStyle = done ? '#5fb45a' : cur ? '#fff3c4' : 'rgba(255,255,255,0.14)';
+      c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill();
+      if (cur) { c.strokeStyle = '#e8a13a'; c.lineWidth = 3 * U; c.stroke(); }
+      c.globalAlpha = done || cur ? 1 : 0.55;
+      text(c, s.icon, x, y + 1 * U, 17 * U, '#fff');
+      c.globalAlpha = 1;
+      if (done) {
+        c.fillStyle = '#2f7a3a';
+        c.beginPath(); c.arc(x + r * 0.7, y - r * 0.7, 7 * U, 0, Math.PI * 2); c.fill();
+        text(c, '✓', x + r * 0.7, y - r * 0.7 + 1, 10 * U, '#fff', { font: 'bold' });
+      }
+      text(c, t(stepKeys(s).name), x, y + r + 11 * U, 10.5 * U, cur ? '#ffe7a0' : done ? '#bfe6b8' : '#c9c3b8', { font: cur ? 'bold' : 'hand' });
+    });
+    // this step's progress, and which face of the part
+    const prog = stepProgress(face, st, this.stepFrom);
+    const by = H * 0.94, bw = 190 * U;
+    c.fillStyle = 'rgba(255,255,255,0.15)';
+    c.beginPath(); rrc(c, W / 2, by, bw, 9 * U, 4.5 * U); c.fill();
+    if (prog > 0.01) { c.fillStyle = '#7ccf3c'; c.beginPath(); rrc(c, W / 2 - bw / 2 + (bw * prog) / 2, by, bw * prog, 9 * U, 4.5 * U); c.fill(); }
+    const label = t('stepOf', String(p.stepI + 1), String(n)) + (p.dirt.length > 1 ? '  ·  ' + t('faceOf', String(p.side + 1), String(p.dirt.length)) : '');
+    text(c, label, W / 2, by + 15 * U, 11 * U, '#e8e2d4');
   }
 
   dispose(): void {
@@ -691,24 +806,25 @@ export class Bench {
   overlays(c: C, p: RT, face?: number): void {
     const f = face ?? (p.dirt ? Math.min(p.side, p.dirt.length - 1) : 0);
     if (p.dirt && p.dirt[f]) {
-      const spots = p.dirt[f];
       c.save();
       if (face === 1) c.scale(-1, 1);
       c.clip(p.def.shape);
-      // grime film
-      const left = spots.reduce((s, q) => s + q.a, 0) / Math.max(1, spots.length);
-      c.fillStyle = `rgba(110,80,40,${0.22 * left})`;
+      drawGrime(c, p.dirt[f]);
+      c.restore();
+    }
+    if (p.shine > 0) {
+      // a band of light sweeping across the freshly cleaned face
+      c.save();
+      c.clip(p.def.shape);
+      const span = p.def.w + p.def.h;
+      const x = -span * 0.6 + p.shine * span * 1.2;
+      const g = c.createLinearGradient(x - 18, -p.def.h / 2, x + 18, p.def.h / 2);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, `rgba(255,255,255,${0.75 * Math.sin(p.shine * Math.PI)})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = g;
       c.fill(p.def.shape);
-      for (const q of spots) {
-        if (q.a <= 0.02) continue;
-        c.globalAlpha = q.a * 0.75;
-        c.fillStyle = q.col;
-        c.beginPath();
-        c.arc(q.x, q.y, q.r, 0, Math.PI * 2);
-        c.arc(q.x + q.r * 0.6, q.y - q.r * 0.3, q.r * 0.6, 0, Math.PI * 2);
-        c.arc(q.x - q.r * 0.5, q.y + q.r * 0.4, q.r * 0.5, 0, Math.PI * 2);
-        c.fill();
-      }
       c.restore();
     }
     if (p.broken && !p.fixed && (p.state === 'out' || p.seen)) {
@@ -736,8 +852,8 @@ export class Bench {
     c.restore();
     // badges
     const bx = s.x + Math.min(p.def.w * sc * 0.5, s.w * 0.4), by = s.y - Math.min(p.def.h * sc * 0.5, s.h * 0.42);
-    if (p.broken && !p.fixed && this.phase !== 'apart') badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
-    else if (p.dirt && (this.phase === 'clean' || this.phase === 'repair')) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
+    if (p.broken && !p.fixed) badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
+    else if (p.dirt) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
     // fittable glow in rebuild
     if (this.phase === 'rebuild' && this.canFit(p) && this.drag.rt !== p) {
       c.save();
@@ -777,25 +893,15 @@ export class Bench {
     c.fillStyle = 'rgba(15,25,45,0.35)';
     c.fillRect(0, 0, W, H);
     this.drawPartFree(c, p);
-    if (this.phase !== 'clean' || !p.dirt) return;
-    // tool
-    const tool = p.def.tool ?? 'brush';
+    if (!p.dirt) return;
     const tp = this.toolPos;
-    if (tool === 'brush') drawBrush(c, tp.x, tp.y, U * 1.15, tp.rest ? 0 : -0.15, tp.scrub);
-    else drawSponge(c, tp.x, tp.y, U * 1.2, tp.rest ? 0 : -0.1, tp.scrub);
-    // progress pill
-    const spots = p.dirt[Math.min(p.side, p.dirt.length - 1)];
-    const done = spots.reduce((s, q) => s + (1 - q.a), 0) / spots.length;
-    const y = H * 0.84;
-    c.fillStyle = 'rgba(28,32,44,0.85)';
-    c.beginPath(); rrc(c, W / 2, y, 200 * U, 30 * U, 15 * U); c.fill();
-    text(c, p.dirt.length > 1 ? `${tool === 'brush' ? '🖌' : '🧽'} · ${p.side + 1}/${p.dirt.length}` : tool === 'brush' ? '🖌' : '🧽', W / 2 - 62 * U, y + 1, 14 * U, '#f4f1ea');
-    c.fillStyle = '#3a404c';
-    c.beginPath(); rrc(c, W / 2 + 24 * U, y, 80 * U, 8 * U, 4 * U); c.fill();
-    c.fillStyle = '#7ccf3c';
-    const w = 80 * U * Math.min(1, done / 0.95);
-    if (w > 2) { c.beginPath(); rrc(c, W / 2 + 24 * U - 40 * U + w / 2, y, w, 8 * U, 4 * U); c.fill(); }
-    text(c, `${Math.round(Math.min(1, done / 0.95) * 100)}%`, W / 2 + 82 * U, y + 1, 12 * U, '#f4f1ea', { font: 'bold' });
+    if (!skin(`tool_${this.tool}`)) {
+      if (this.tool === 'brush') drawBrush(c, tp.x, tp.y, U * 1.15, tp.rest ? 0 : -0.15, tp.scrub);
+      else if (this.tool === 'sponge') drawSponge(c, tp.x, tp.y, U * 1.2, tp.rest ? 0 : -0.1, tp.scrub);
+      else if (this.tool === 'cloth') drawCloth(c, tp.x, tp.y, U * 1.2, tp.rest ? 0 : -0.1, tp.scrub);
+    }
+    void W; void H;
+    this.focusUI(c);
   }
 
   drawHUD(c: C): void {
@@ -821,12 +927,15 @@ export class Bench {
     c.translate(0, (1 - this.listOpen) * -20 * U);
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.beginPath(); rrc(c, x + w / 2 - 2, y + h / 2 + 4, w, h, 10 * U); c.fill();
-    c.fillStyle = '#fbf2dc';
-    c.beginPath(); rrc(c, x + w / 2, y + h / 2, w, h, 10 * U); c.fill();
+    const pad = skin('ui_notepad');
+    if (pad) nine(c, pad, x - 4 * U, y - 26 * U, w + 8 * U, h + 34 * U, INSETS.ui_notepad, 0.32 * U);
+    else {
+      c.fillStyle = '#fbf2dc';
+      c.beginPath(); rrc(c, x + w / 2, y + h / 2, w, h, 10 * U); c.fill();
+    }
     const phases: [string, boolean, boolean][] = [
       [t('takeApart'), this.phase !== 'box' && this.phase !== 'apart', this.phase === 'apart'],
-      [t('repair'), ['clean', 'rebuild', 'done', 'pack'].includes(this.phase), this.phase === 'repair'],
-      [t('clean'), ['rebuild', 'done', 'pack'].includes(this.phase), this.phase === 'clean'],
+      [t('repairClean'), ['rebuild', 'done', 'pack'].includes(this.phase), this.phase === 'repair' || this.phase === 'clean'],
       [t('rebuild'), ['done', 'pack'].includes(this.phase), this.phase === 'rebuild'],
     ];
     phases.forEach(([s, ok, cur], i) => {
@@ -851,7 +960,7 @@ export class Bench {
       text(c, name, x + 40 * U, yy - 5 * U, 13 * U, known ? '#3b2a1e' : '#a89a86', { align: 'left', maxW: w - 50 * U });
       let st = '', col = '#3f8a2e';
       if (p.broken && !p.fixed && known) { st = (this.jobGlyph(p) ?? '⚡') + ' ' + t('fixIt'); col = '#d0443a'; }
-      else if (p.dirt && known && p.state === 'out') { st = t('dirty'); col = '#3a7fb0'; }
+      else if (p.dirt && known) { st = t('dirty'); col = '#3a7fb0'; }
       else if (this.phase === 'rebuild' || this.phase === 'done') st = p.state === 'in' ? '✓ ' + t('fitted') : '';
       else if (p.state === 'out') st = '✓ ' + t('out');
       text(c, st, x + 40 * U, yy + 8 * U, 11 * U, col, { align: 'left' });
@@ -879,15 +988,17 @@ export class Bench {
     }
     const handle = () => { const d = this.driverRest(); return { x: d.x + Math.cos(d.ang) * 70 * U, y: d.y + Math.sin(d.ang) * 70 * U }; };
     if (this.focus) {
-      if (this.phase !== 'clean') return null;
       const p = this.focus;
-      const tool = p.def.tool ?? 'brush';
+      const st = this.step();
+      if (!p.dirt || !st) return null;
+      // the spot that needs this step most
+      const w = worstFor(p.dirt[Math.min(p.side, p.dirt.length - 1)], st.goal);
+      if (!w) return null;
+      const at = { x: p.x + w.x * p.sc * p.flipX, y: p.y + w.y * p.sc };
+      const msg = t(stepKeys(st).hint);
+      if (st.mode === 'spray') return { at, tap: at, msg };
       const r = this.toolRest();
-      const f = this.focusPos();
-      // the dirtiest spot still left on the part being scrubbed
-      const left = (p.dirt?.[p.side] ?? []).filter((q) => q.a > 0.15).sort((a, b) => b.a * b.r - a.a * a.r)[0];
-      const at = left ? { x: p.x + left.x * p.sc * p.flipX, y: p.y + left.y * p.sc } : f;
-      return { at, grab: r, from: r, to: { x: at.x, y: at.y - 14 * U }, msg: t(tool === 'brush' ? 'dragBrush' : 'dragSponge') };
+      return { at, grab: r, from: r, to: { x: at.x, y: at.y - 14 * U }, msg };
     }
     if (this.phase === 'apart') {
       const vis = this.parts.filter((p) => p.state === 'in' && this.visibleOnSide(p) && this.canRemove(p));
@@ -905,12 +1016,9 @@ export class Bench {
       if (this.L.device.hasBack) return { at: this.center, flip: true, tap: this.center, dbl: true, msg: t('doubleTap') };
     }
     if (this.phase === 'repair') {
-      const b = this.parts.find((p) => p.broken && !p.fixed);
-      if (b) { const s = this.trayPos(b); return { at: s, tap: s, msg: t('tapBroken') }; }
-    }
-    if (this.phase === 'clean') {
-      const b = this.parts.find((p) => p.dirt && p.state === 'out');
-      if (b) { const s = this.trayPos(b); return { at: s, tap: s, msg: t('tapDirty') }; }
+      // any job will do: the topmost broken or dirty part on the mat
+      const b = this.parts.filter((p) => p.state === 'out' && ((p.broken && !p.fixed) || p.dirt)).sort((a, q) => q.tz - a.tz)[0];
+      if (b) { const s = this.trayPos(b); return { at: s, tap: s, msg: t(b.broken && !b.fixed ? 'tapBroken' : 'tapDirty') }; }
     }
     if (this.phase === 'rebuild') {
       const fit = this.parts.filter((p) => this.canFit(p));
@@ -1123,12 +1231,12 @@ export class Bench {
     }
 
     if (this.focus) {
-      if (this.phase === 'clean') {
+      if (this.focus.dirt) {
         const tp = this.toolPos;
         if (dist(x, y, tp.x, tp.y) < 60 * U || this.focusHit(x, y)) {
           this.drag.kind = 'tool';
           tp.rest = false;
-          tp.x = x; tp.y = y - 20 * U;
+          tp.x = x; tp.y = y - this.toolLift();
           sfx.lift();
         }
       }
@@ -1205,9 +1313,12 @@ export class Bench {
       // whatever is touched comes to the top of the pile, and can always be dragged aside
       tp.tz = ++this.topZ;
       let job: (() => void) | undefined;
-      if (this.phase === 'apart') job = () => { if (tp.broken || tp.dirt) toast(t('takeAllApart'), W / 2, view.H * 0.64, 14 * U); tp.wig = 1; };
-      if (this.phase === 'repair') job = () => { if (tp.broken && !tp.fixed) this.openRepair(tp); else { tp.wig = 1; toast(t('tapBroken'), W / 2, view.H * 0.64, 14 * U); } };
-      if (this.phase === 'clean') job = () => { if (tp.dirt) this.openClean(tp); else { tp.wig = 1; toast(t('tapDirty'), W / 2, view.H * 0.64, 14 * U); } };
+      // repairs and cleanings in any order, even before the gadget is fully apart
+      if (this.phase === 'apart' || this.phase === 'repair' || this.phase === 'clean') job = () => {
+        if (tp.broken && !tp.fixed) this.openRepair(tp);
+        else if (tp.dirt) this.openClean(tp);
+        else { tp.wig = 1; if (this.phase !== 'apart') toast(t('nothingHere'), W / 2, view.H * 0.64, 14 * U); }
+      };
       const rebuild = this.phase === 'rebuild';
       if (rebuild && tp.def.side !== 'A' && tp.def.side !== this.viewSide && this.canFit(tp)) this.flip();
       const s = this.trayPos(tp);
@@ -1270,8 +1381,8 @@ export class Bench {
     }
     if (dr.kind === 'tool') {
       const tp = this.toolPos;
-      tp.x = x; tp.y = y - 20 * U;
-      this.scrub(Math.hypot(dx, dy));
+      tp.x = x; tp.y = y - this.toolLift();
+      if (this.step()?.mode === 'rub') this.scrub(Math.hypot(dx, dy), dx, dy);
     }
   }
 
@@ -1608,7 +1719,7 @@ export class Bench {
               toast(t('repaired'), view.W / 2, f.y + p.def.h * this.focusSc(p) * 0.5 + 30 * view.U, 16 * view.U);
               wait(0.8, () => {
                 p.lift = 0;
-                this.toSlot(p, () => this.advance());
+                this.toSlot(p, () => this.afterJob());
               });
             });
           },
@@ -1625,6 +1736,10 @@ export class Bench {
     this.focus = p;
     const r = this.toolRest();
     this.toolPos = { x: r.x, y: view.H + 60, rest: true, scrub: 0 };
+    // pick up where this face's recipe stands
+    const face = p.dirt![Math.min(p.side, p.dirt!.length - 1)];
+    measure(face);
+    this.beginStep(p, face);
     sfx.whoosh();
     tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 0.4 }, 0.35, ease.outBack);
   }
@@ -1634,69 +1749,195 @@ export class Bench {
     return Math.abs(x - p.x) < (p.def.w * p.sc) / 2 && Math.abs(y - p.y) < (p.def.h * p.sc) / 2;
   }
 
-  scrub(moved: number): void {
+  /** The painted brush / sponge / cloth at the tool's spot; false if its art is not decoded. */
+  drawRubTool(c: C, tool: ToolArt): boolean {
+    const im = skin(`tool_${tool}`);
+    if (!im) return false;
+    const U = view.U;
+    const tp = this.toolPos;
+    const brush = tool === 'brush';
+    const h = (brush ? 96 : 66) * U, w = (h * im.naturalWidth) / im.naturalHeight;
+    const wob = tp.rest ? 0 : -0.14 + Math.sin(tp.scrub * 30) * 0.08 * Math.min(1, tp.scrub);
+    const squash = tp.rest || brush ? 1 : 1 - Math.min(1, tp.scrub) * 0.05;
+    c.save();
+    c.translate(tp.x, tp.y + 14 * U); // the contact point
+    c.fillStyle = 'rgba(10,20,40,0.22)';
+    c.beginPath(); c.ellipse(-6 * U, 8 * U, w * 0.42, h * 0.12, 0, 0, Math.PI * 2); c.fill();
+    c.rotate(wob);
+    c.scale(1 / squash, squash);
+    // a brush stands on its bristles; a sponge or a cloth lies flat under the hand
+    c.drawImage(im, -w / 2, brush ? -h * 0.96 : -h * 0.62, w, h);
+    c.restore();
+    return true;
+  }
+
+  /** The cleaning step the part in focus is on (null: none, or between faces). */
+  step(): Step | null {
     const p = this.focus;
-    if (!p || !p.dirt || p.flipX < 0.99 && p.flipX > -0.99) return;
+    if (!p?.dirt || !p.recipes) return null;
+    return p.recipes[Math.min(p.side, p.recipes.length - 1)][p.stepI] ?? null;
+  }
+
+  /** A rubbing tool sits a little above the finger; a spray works right under it. */
+  toolLift(): number {
+    return this.step()?.mode === 'spray' ? 0 : 20 * view.U;
+  }
+
+  /** Hand over the current step's tool (skipping steps an earlier one already did). */
+  beginStep(p: RT, face: GrimeFace): void {
+    const steps = p.recipes![Math.min(p.side, p.recipes!.length - 1)];
+    while (p.stepI < steps.length && steps[p.stepI].goal instanceof Array && stepDone(face, steps[p.stepI])) p.stepI++;
+    const st = steps[p.stepI];
+    if (!st) { this.faceDone(p, face); return; }
+    this.tool = st.tool;
+    this.stepFrom = stepStart(face);
+    this.stepPop = 1;
+    this.toolPos.rest = true;
+  }
+
+  /** The step has done its job: tidy its last specks, tick it off, hand over the next tool. */
+  nextStep(p: RT, face: GrimeFace): void {
+    const st = this.step();
+    if (!st) return;
+    if (st.goal instanceof Array && st.until === undefined) for (const l of st.goal) clearLayer(face, l);
+    p.dirtVer++;
+    sfx.sparkle();
+    haptic(15);
+    emit('spark', p.x, p.y, 10, { color: ['#fff', '#fff6c8'], speed: 160, size: 6 });
+    toast('✓ ' + t(stepKeys(st).name), view.W / 2, p.y - (p.def.h * p.sc) / 2 - 18 * view.U, 15 * view.U, 1);
+    this.drag.kind = 'none';
+    p.stepI++;
+    this.beginStep(p, face);
+  }
+
+  /** A rubbing step: the tool dragged over the part. */
+  scrub(moved: number, dx = 0, dy = 0): void {
+    const p = this.focus;
+    const st = this.step();
+    if (!p || !p.dirt || !st || st.mode !== 'rub' || (p.flipX < 0.99 && p.flipX > -0.99)) return;
     const tp = this.toolPos;
     const U = view.U;
-    // tool contact point = bristles, a bit below the tool centre
+    // contact point = bristles / sponge face / cloth, a bit below the tool centre
     const cx = tp.x, cy = tp.y + 14 * U;
     const lx = (cx - p.x) / (p.sc * p.flipX), ly = (cy - p.y) / p.sc;
-    const R = (38 * U) / p.sc;
-    const spots = p.dirt[p.side];
-    let hit = false;
-    for (const q of spots) {
-      if (q.a <= 0) continue;
-      const d = Math.hypot(q.x - lx, q.y - ly);
-      if (d < R + q.r) {
-        q.a = Math.max(0, q.a - moved * 0.012 * (1.4 - d / (R + q.r)));
-        hit = true;
-        p.dirtVer++;
-      }
+    if (Math.abs(lx) > p.def.w * 0.62 || Math.abs(ly) > p.def.h * 0.62) return;
+    const R = ((st.tool === 'cloth' ? 34 : 30) * U) / p.sc;
+    const face = p.dirt[p.side];
+    // a fast swipe moves the finger far between two touch events: stamp the tool all along
+    // the way it went, or it leaves stripes of dirt between the stamps
+    const ldx = dx / (p.sc * p.flipX), ldy = dy / p.sc;
+    const n = Math.max(1, Math.min(6, Math.ceil(Math.hypot(ldx, ldy) / (R * 0.45))));
+    const got = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
+    for (let i = 1; i <= n; i++) {
+      const k = i / n - 1;
+      const g = apply(face, st.act, lx + ldx * k, ly + ldy * k, ldx, ldy, moved / 10 / n, R, this.scrubR);
+      for (const l of Object.keys(got) as Layer[]) got[l] += g[l];
     }
-    if (hit && moved > 2) {
-      tp.scrub = 1;
-      if (Math.random() < 0.35) {
-        if ((p.def.tool ?? 'brush') === 'sponge') { emit('bubble', cx + (Math.random() - 0.5) * 40 * U, cy, 1, { speed: 40, size: 5 * U, life: 0.9 }); if (Math.random() < 0.3) sfx.bubble(); }
-        else emit('dust', cx + (Math.random() - 0.5) * 40 * U, cy + 6 * U, 2, { color: 'rgba(150,120,80,0.8)', speed: 70, size: 3 * U, life: 0.5 });
-      }
-      if (Math.random() < 0.3) sfx.scrub();
+    p.dirtVer++;
+    if (moved < 1.5) return;
+    tp.scrub = 1;
+    // what comes off shows what the tool is doing
+    if (st.act === 'brush' && got.dust > 0.002 && Math.random() < 0.7) {
+      emit('dust', cx + (Math.random() - 0.5) * 44 * U, cy + 4 * U, 2 + Math.floor(Math.random() * 2), {
+        color: ['rgba(176,166,146,0.85)', 'rgba(140,130,114,0.8)', 'rgba(205,198,182,0.75)'],
+        speed: 55, size: (3 + Math.random() * 3) * U, life: 0.9, dir: -Math.PI / 2 + (Math.random() - 0.5) * 0.8, spread: 1.6, g: -30,
+      });
     }
-    const done = spots.reduce((s, q) => s + (1 - q.a), 0) / spots.length;
-    if (done >= 0.95) {
-      for (const q of spots) q.a = 0;
-      p.dirtVer++;
-      sfx.sparkle();
-      haptic(20);
-      emit('spark', p.x, p.y, 16, { color: ['#fff', '#c8f0ff'], speed: 200, size: 7 });
-      if (p.side < p.dirt.length - 1) {
-        // turn the part over: its back face comes up, dirty in its own way
-        this.toolPos.rest = true;
-        this.drag.kind = 'none';
-        p.flipX = 0.98;
-        tween(p, { lift: 1 }, 0.2, ease.outCubic);
-        animate(0.55, (k) => {
-          p.flipX = Math.cos(k * Math.PI);
-          if (k >= 0.5) p.side = 1;
-        }, ease.inOutSine, () => { p.flipX = -1; p.side = 1; tween(p, { lift: 0.4 }, 0.2, ease.inCubic); });
-        sfx.flip();
-      } else {
-        p.dirt = null;
-        this.drag.kind = 'none';
-        this.toolPos.rest = true;
-        toast(t('spotless'), view.W / 2, p.y + (p.def.h * p.sc) / 2 + 30 * U, 16 * U);
-        // a part turned over goes back face up before it returns to the mat
-        if (p.flipX < 0) wait(0.25, () => animate(0.4, (k) => { p.flipX = -Math.cos(k * Math.PI); }, ease.inOutSine, () => { p.flipX = 1; }));
-        wait(p.flipX < 0 ? 0.75 : 0.6, () => {
-          this.focus = null;
-          tween(this.toolPos, { y: view.H + 80 }, 0.25);
-          this.toSlot(p, () => {
-            this.notePulse = 1;
-            if (this.parts.every((q) => !q.dirt)) this.advance();
-          });
-        });
-      }
+    if (st.act === 'scrub') {
+      if (Math.random() < 0.45) emit('bubble', cx + (Math.random() - 0.5) * 40 * U, cy, 1, { speed: 40, size: 5 * U, life: 1.1, color: ['rgba(255,255,255,0.9)', 'rgba(210,235,255,0.9)'] });
+      if (got.grime > 0.002 && Math.random() < 0.35) emit('dust', cx + (Math.random() - 0.5) * 30 * U, cy + 8 * U, 1, { color: 'rgba(130,84,36,0.7)', speed: 30, size: 3 * U, life: 0.5, g: 200 });
+      if (Math.random() < 0.12) sfx.squish();
     }
+    if ((st.act === 'wipe' || st.act === 'polish') && Math.random() < 0.35) {
+      emit('spark', cx + (Math.random() - 0.5) * 50 * U, cy + (Math.random() - 0.5) * 20 * U, 1, { color: ['#ffffff', '#eaf6ff'], speed: 10, size: 6 * U, life: 0.45 });
+    }
+    if (Math.random() < 0.3) sfx.scrub();
+  }
+
+  /** A spraying step: works every frame the finger holds the tool on the part. */
+  sprayTick(dt: number): void {
+    const p = this.focus;
+    const st = this.step();
+    if (!p || !p.dirt || !st) return;
+    const U = view.U;
+    const tp = this.toolPos;
+    const cx = tp.x, cy = tp.y;
+    const nx = cx + 16 * U, ny = cy - 18 * U;
+    const dir = Math.atan2(cy - ny, cx - nx);
+    const lx = (cx - p.x) / (p.sc * p.flipX), ly = (cy - p.y) / p.sc;
+    const onPart = Math.abs(lx) <= p.def.w * 0.62 && Math.abs(ly) <= p.def.h * 0.62;
+    const R = ((st.act === 'dry' || st.act === 'mist' ? 40 : st.act === 'air' ? 26 : 32) * U) / p.sc;
+    const roll = Math.random();
+    // the stream from the nozzle to the spot
+    switch (st.act) {
+      case 'foam':
+        if (roll < dt * 40) emit('bubble', nx, ny, 2, { dir, spread: 0.35, speed: 170, size: 6 * U, life: 0.35, color: ['rgba(255,255,255,0.95)', 'rgba(255,214,230,0.9)'] });
+        break;
+      case 'rinse':
+        if (roll < dt * 50) emit('spark', nx, ny, 3, { dir, spread: 0.18, speed: 340, size: 4 * U, life: 0.18, color: ['#d8efff', '#9fd2ff'] });
+        if (roll < dt * 20) emit('bubble', cx, cy, 1, { speed: 60, size: 3 * U, life: 0.4, color: 'rgba(200,230,255,0.9)' });
+        break;
+      case 'mist':
+        if (roll < dt * 40) emit('spark', nx, ny, 3, { dir, spread: 0.55, speed: 150, size: 2.5 * U, life: 0.35, color: ['#e8fbff', '#bfeee8'] });
+        break;
+      case 'dry':
+        if (roll < dt * 25) emit('steam', cx + (Math.random() - 0.5) * 30 * U, cy, 1, { dir: -Math.PI / 2, spread: 0.8, speed: 40, size: 9 * U, life: 0.9, color: 'rgba(255,255,255,0.55)' });
+        break;
+      case 'air':
+        if (roll < dt * 25) emit('dust', cx, cy, 2, { dir: dir, spread: 1.0, speed: 110, size: 4 * U, life: 0.6, color: ['rgba(176,166,146,0.8)', 'rgba(205,198,182,0.7)'] });
+        break;
+      default: break;
+    }
+    this.sprayT -= dt;
+    if (this.sprayT <= 0) {
+      this.sprayT = st.act === 'foam' ? 0.28 : 0.4;
+      if (st.act === 'foam') sfx.squish();
+      else if (st.act === 'dry' || st.act === 'air') sfx.blow();
+      else sfx.sizzle();
+    }
+    if (!onPart) return;
+    apply(p.dirt[p.side], st.act, lx, ly, 0, 0, dt * 60, R, this.scrubR);
+    p.dirtVer++;
+  }
+
+  /** One face is spotless: turn the part over, or send it back shining. */
+  faceDone(p: RT, face: GrimeFace): void {
+    if (!p.dirt) return;
+    clearAll(face);
+    p.dirtVer++;
+    sfx.sparkle();
+    haptic(20);
+    emit('spark', p.x, p.y, 18, { color: ['#fff', '#c8f0ff', '#fff6c8'], speed: 200, size: 7 });
+    p.shine = 0.01;
+    this.toolPos.rest = true;
+    this.drag.kind = 'none';
+    if (p.side < p.dirt.length - 1) {
+      // turn the part over: its back face comes up, dirty in its own way
+      p.flipX = 0.98;
+      tween(p, { lift: 1 }, 0.2, ease.outCubic);
+      animate(0.55, (k) => {
+        p.flipX = Math.cos(k * Math.PI);
+        if (k >= 0.5) p.side = 1;
+      }, ease.inOutSine, () => {
+        p.flipX = -1;
+        p.side = 1;
+        tween(p, { lift: 0.4 }, 0.2, ease.inCubic);
+        const next = p.dirt?.[1];
+        if (next) { measure(next); p.stepI = 0; this.beginStep(p, next); }
+      });
+      sfx.flip();
+      return;
+    }
+    p.dirt = null;
+    p.polished = true;
+    toast(t('spotless'), view.W / 2, p.y + (p.def.h * p.sc) / 2 + 30 * view.U, 16 * view.U);
+    // a part turned over goes back face up before it returns to the mat
+    if (p.flipX < 0) wait(0.25, () => animate(0.4, (k) => { p.flipX = -Math.cos(k * Math.PI); }, ease.inOutSine, () => { p.flipX = 1; }));
+    wait(p.flipX < 0 ? 1.0 : 0.85, () => {
+      this.focus = null;
+      tween(this.toolPos, { y: view.H + 80 }, 0.25);
+      this.toSlot(p, () => this.afterJob());
+    });
   }
 
   pack(): void {
@@ -1732,22 +1973,5 @@ export class Bench {
   }
 }
 
-function makeDirt(def: PartDef, r: () => number): Spot[] {
-  const spots: Spot[] = [];
-  const g = mainCtx;
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  const n = Math.round(clamp((def.w * def.h) / 160, 18, 110));
-  let guard = 0;
-  while (spots.length < n && guard++ < n * 20) {
-    const x = (r() - 0.5) * def.w, y = (r() - 0.5) * def.h;
-    if (!g.isPointInPath(def.shape, x, y)) continue;
-    const cols = ['#7a5a38', '#8d6b45', '#5f4a33', '#9a7a50', '#6e5a40'];
-    const big = r() < 0.15;
-    spots.push({ x, y, r: big ? 4 + r() * 4 : 1.5 + r() * 2.8, a: 1, col: cols[Math.floor(r() * cols.length)] });
-  }
-  g.restore();
-  return spots;
-}
 
 void rgba;

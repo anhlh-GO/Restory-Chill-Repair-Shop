@@ -7,6 +7,7 @@
 import { type C, type Pts, shade, rrc, rrPath, ellPath, rng, shapeFrom, roundedPts, ellPts } from '../core/draw';
 import { type DeviceDef, type PartDef, type Bump, screw } from './device';
 import { pcb, coil } from './kit';
+import { drawScreen } from './skins';
 
 const CASE = '#2c2f36'; // charcoal polymer
 const BEZEL = '#3a3e47';
@@ -84,6 +85,7 @@ const PUSHERS: Bump[] = KEYS.filter((k) => k.id !== 'START').flatMap((k) => {
 
 // Display content: off = dead grey glass; on = time, date, heart rate, a step ring.
 function face(c: C, r: number, t: number, power: number): void {
+  if (drawScreen(c, 'screen_watch', r * 2, r * 2, power, true)) return;
   const g = c.createRadialGradient(-r * 0.3, -r * 0.4, 2, 0, 0, r);
   g.addColorStop(0, '#2a2e33'); g.addColorStop(1, '#0d0f12');
   c.fillStyle = g;

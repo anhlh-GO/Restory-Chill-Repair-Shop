@@ -21,12 +21,21 @@ Mỗi lần push lên `main`, GitHub Actions (`.github/workflows/build.yml`) t�
 1. **Quầy tiệm:** khách bước vào, kể chuyện qua hộp thoại gõ chữ, rồi để hộp lên quầy. Camera pan xuống bàn làm việc.
 2. **Mở hộp:** máy nảy ra kèm hiệu ứng lấp lánh.
 3. **Tháo rời:** kéo tua vít tới con vít để vặn ra, vít bay vào đĩa. Sau đó kéo linh kiện ra khỏi máy. Phải tháo theo thứ tự ("Tháo vít trước", "X trước"). Kéo trên nền thảm để xoay máy 3D tự do 360° (kéo ngang: xoay quanh trục dọc, kéo dọc: lộn qua cạnh). Máy có hai mặt thật: xoay qua là tới mặt sau và tháo tiếp ở đó; chạm 2 lần để lật nhanh.
-4. **Sửa chữa:** chạm vào linh kiện có huy hiệu để làm việc của nó. Một level có thể có nhiều việc, mỗi việc trên một linh kiện:
+4. **Sửa & lau (thứ tự tự do):** sửa và lau là một bước chung. Linh kiện nào đã nằm trên thảm, kể cả khi chưa tháo hết máy, đều chạm vào làm được ngay, theo thứ tự tùy ý. Bước này xong khi mọi linh kiện đã được sửa và lau sạch.
+
+   **Sửa chữa:** chạm vào linh kiện có huy hiệu để làm việc của nó. Một level có thể có nhiều việc, mỗi việc trên một linh kiện:
    - minigame mạch (huy hiệu ⚡ đỏ): vẽ một nét, nối màu, xoay ô
    - việc tay (huy hiệu cam, trong `src/scenes/asmr.ts`): hàn chấm thiếc 🔥, đấu dây 🔌, bấm phím cao su (pop-it) 🫧, bóc màng bảo vệ ✨, thổi bụi 💨, gel lau khe 🟢, quấn băng / lên dây cót 📼
 
    Có thể bỏ qua bằng "Mua linh kiện mới".
-5. **Lau chùi:** chạm vào linh kiện bẩn, rồi chà bằng bàn chải hoặc miếng bọt biển. Mỗi linh kiện có 2 mặt, tự hoàn tất khi đạt 95%.
+5. **Lau chùi theo quy trình** (`src/scenes/clean.ts`, bẩn trong `src/scenes/grime.ts`): mỗi mặt linh kiện có một chuỗi bước cố định theo chất liệu và loại bẩn, giống dòng game clean. Mỗi bước tự đưa đúng dụng cụ; người chơi không tự chọn dụng cụ.
+   - **Nhựa / cao su bám dầu:** xịt bọt (giữ) → chà bằng bọt biển (chỉ ăn ở chỗ đã có bọt) → xịt nước trôi bọt (giữ) → sấy khô (giữ) → đánh bóng nếu có vân tay.
+   - **Kim loại bám dầu:** xịt bọt → chà → lau khăn (không xịt nước).
+   - **Bụi:** chải bàn chải; mặt bóng có vân tay thì thêm xịt dung dịch → lau khăn.
+   - **Kính / màn hình:** (chải bụi) → xịt dung dịch → lau khăn.
+   - **Bo mạch:** chải bụi → bóng thổi khí (không bao giờ dùng nước).
+
+   Bước "giữ" là dụng cụ xịt (bình bọt, vòi nước, máy sấy, bóng thổi, bình xịt kính) bám theo ngón tay và phun liên tục; bước "kéo" là bàn chải, bọt biển, khăn. Dưới linh kiện có dải bong bóng các bước (xong thì ✓), câu hướng dẫn và thanh tiến độ của bước. Xong bước nào thì tự sang bước sau; hết các bước thì có vệt sáng quét qua, linh kiện 2 mặt tự lật sang mặt sau với quy trình riêng. Nút bóng đèn chỉ chỗ cần làm nhất cho bước hiện tại.
 6. **Lắp lại:** kéo linh kiện về chỗ cũ (có bóng mờ chỉ vị trí), rồi bắt vít lại.
 7. **Xong:** máy bật lên, có hiệu ứng riêng cho từng loại. Bấm "Xong ✓" để đóng hộp, khách quay lại phản ứng, nhận hóa đơn có dấu PAID và tiền.
 

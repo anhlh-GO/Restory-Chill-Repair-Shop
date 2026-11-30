@@ -18,6 +18,7 @@ import { drawWindowDecor, drawCounterDecor, drawShopSign } from './decor';
 import type { Gift } from '../content/meta';
 import { showcaseThumb } from '../three/showcase3d';
 import { TRY_DURATION, tryOutSounds, tryOutMotion, drawTryOut } from './handover';
+import { skin, nine, threeV, INSETS, preloadSkins, releaseSkins, drawIcon } from '../content/skins';
 
 /** What the room wears right now. */
 export interface CounterLook {
@@ -83,6 +84,9 @@ export class Counter {
     this.L = level;
     this.mode = mode;
     this.host = host;
+    // this customer's painted sprites start decoding now; earlier customers' are let go
+    const art = level.look.art;
+    if (art) { releaseSkins('char_', `char_${art}_`); preloadSkins(`char_${art}_`); }
     this.lines = mode === 'arrive' ? level.arrive : level.leave;
     this.look = host.look();
     this.boxOnCounter = mode === 'arrive';
@@ -234,7 +238,7 @@ export class Counter {
     const hp = holdPoint(this.L.look);
     // the gadget spans the gap between the two hands
     const s = hp.x * 2 * cu.s;
-    const hx = cu.x, hy = cu.y + (hp.y + breatheAt(this.time)) * cu.s;
+    const hx = cu.x + (hp.cx ?? 0) * cu.s, hy = cu.y + (hp.y + breatheAt(this.time)) * cu.s;
     const rx = cu.x, ry = yC - s * 0.32;
     const k = this.hold;
     return { x: rx + (hx - rx) * k, y: ry + (hy - ry) * k, s };
@@ -335,6 +339,30 @@ export class Counter {
   drawShelfSign(c: C, r = this.shelfSign(), label = t('collectionBtn'), glow = 0): void {
     const { U } = this.layout;
     const sway = Math.sin(this.time * 1.6) * 0.03;
+    const art = skin('ui_hanging_sign');
+    if (art) {
+      // painted board on its rope; the board (below the rope, ~38% down the image) spans r
+      const k = r.h / 266;
+      const rope = 165 * k;
+      c.save();
+      c.translate(r.x, r.y - r.h / 2 - rope);
+      c.rotate(sway);
+      if (glow > 0) {
+        c.shadowColor = `rgba(255,226,120,${glow})`;
+        c.shadowBlur = 14 * U;
+      }
+      nine(c, art, -r.w / 2 - 4 * U, 0, r.w + 8 * U, r.h + rope + 2 * U, INSETS.ui_hanging_sign, k);
+      c.shadowBlur = 0;
+      // the painted icon in place of the label's emoji
+      const iconName = label === t('collectionBtn') ? 'icon_collection' : label === t('shopBtn') ? 'icon_renovate' : '';
+      const ix = -r.w / 2 + 15 * U;
+      if (iconName && drawIcon(c, iconName, ix, rope + r.h / 2, r.h * 0.95)) {
+        const words = label.replace(/^\S+\s+/, '');
+        text(c, words, ix + (r.w / 2 - ix) / 2 + 8 * U, rope + r.h / 2 + 1, 13 * U, '#4a2c16', { font: 'bold', maxW: r.w - 36 * U });
+      } else text(c, label, 0, rope + r.h / 2 + 1, 13 * U, '#4a2c16', { font: 'bold', maxW: r.w - 14 * U });
+      c.restore();
+      return;
+    }
     c.save();
     c.translate(r.x, r.y - r.h / 2 - 8 * U);
     c.rotate(sway);
@@ -417,23 +445,43 @@ export class Counter {
     drawWindowDecor(c, this.look, W, U, winY0, winY1, this.time);
 
     // wall band with shelf, calendar, clock
-    const wg = c.createLinearGradient(0, 0, 0, wallH);
-    wg.addColorStop(0, '#3a2620'); wg.addColorStop(1, '#5c3c2c');
-    c.fillStyle = wg;
-    c.fillRect(0, 0, W, wallH);
-    c.strokeStyle = 'rgba(0,0,0,0.2)';
-    for (let yy = 8 * U; yy < wallH; yy += 14 * U) {
-      c.beginPath(); c.moveTo(0, yy); c.lineTo(W, yy); c.stroke();
-      for (let xx = ((yy / (14 * U)) % 2) * 20 * U; xx < W; xx += 40 * U) { c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy + 14 * U); c.stroke(); }
+    const wallArt = skin('tex_wall_interior');
+    if (wallArt) {
+      // painted honey-wood planks, a little darker towards the ceiling
+      const tile = 150 * U;
+      for (let x = 0; x < W; x += tile) for (let y = wallH - tile; y > -tile; y -= tile) c.drawImage(wallArt, x, y, tile + 0.5, tile + 0.5);
+      const shade = c.createLinearGradient(0, 0, 0, wallH);
+      shade.addColorStop(0, 'rgba(40,20,10,0.45)'); shade.addColorStop(1, 'rgba(40,20,10,0.05)');
+      c.fillStyle = shade;
+      c.fillRect(0, 0, W, wallH);
+    } else {
+      const wg = c.createLinearGradient(0, 0, 0, wallH);
+      wg.addColorStop(0, '#3a2620'); wg.addColorStop(1, '#5c3c2c');
+      c.fillStyle = wg;
+      c.fillRect(0, 0, W, wallH);
+      c.strokeStyle = 'rgba(0,0,0,0.2)';
+      for (let yy = 8 * U; yy < wallH; yy += 14 * U) {
+        c.beginPath(); c.moveTo(0, yy); c.lineTo(W, yy); c.stroke();
+        for (let xx = ((yy / (14 * U)) % 2) * 20 * U; xx < W; xx += 40 * U) { c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy + 14 * U); c.stroke(); }
+      }
     }
     c.fillStyle = '#2a1b15';
     c.fillRect(0, wallH - 8 * U, W, 8 * U);
     // calendar
     const cx0 = W * 0.13, cy0 = wallH - 34 * U;
-    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); rr(c, cx0 - 22 * U + 3, cy0 - 18 * U + 4, 44 * U, 34 * U, 4 * U); c.fill();
-    c.fillStyle = '#f4f1ea'; c.beginPath(); rr(c, cx0 - 22 * U, cy0 - 18 * U, 44 * U, 34 * U, 4 * U); c.fill();
-    c.fillStyle = '#8a8f99'; c.fillRect(cx0 - 22 * U, cy0 - 18 * U, 44 * U, 7 * U);
-    text(c, String(this.L.day), cx0, cy0 + 3 * U, 20 * U, '#2b2b33', { font: 'bold' });
+    const cal = skin('ui_calendar');
+    if (cal) {
+      // painted tear-off calendar: the day sits on its cream page, under the red binding
+      const ch = 46 * U, cw = ch * (cal.naturalWidth / cal.naturalHeight);
+      c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); rr(c, cx0 - cw / 2 + 3, cy0 - ch / 2 + 2, cw, ch, 5 * U); c.fill();
+      c.drawImage(cal, cx0 - cw / 2, cy0 - ch / 2 - 4 * U, cw, ch);
+      text(c, String(this.L.day), cx0, cy0 + 5 * U, 19 * U, '#2b2b33', { font: 'bold' });
+    } else {
+      c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); rr(c, cx0 - 22 * U + 3, cy0 - 18 * U + 4, 44 * U, 34 * U, 4 * U); c.fill();
+      c.fillStyle = '#f4f1ea'; c.beginPath(); rr(c, cx0 - 22 * U, cy0 - 18 * U, 44 * U, 34 * U, 4 * U); c.fill();
+      c.fillStyle = '#8a8f99'; c.fillRect(cx0 - 22 * U, cy0 - 18 * U, 44 * U, 7 * U);
+      text(c, String(this.L.day), cx0, cy0 + 3 * U, 20 * U, '#2b2b33', { font: 'bold' });
+    }
     // clock
     const kx = W * 0.82, ky = wallH - 30 * U;
     c.fillStyle = '#c86a2a'; c.beginPath(); rrc(c, kx, ky, 62 * U, 28 * U, 7 * U); c.fill();
@@ -573,10 +621,14 @@ export class Counter {
     c.translate(0, (1 - this.dialogA) * 20 * U);
     c.fillStyle = 'rgba(0,0,0,0.35)';
     c.beginPath(); rr(c, bx - 2, by + 6, bw, bh, 14 * U); c.fill();
-    c.fillStyle = '#c99a5a';
-    c.beginPath(); rr(c, bx, by, bw, bh, 14 * U); c.fill();
-    c.fillStyle = '#fbf2dc';
-    c.beginPath(); rr(c, bx + 6 * U, by + 6 * U, bw - 12 * U, bh - 12 * U, 10 * U); c.fill();
+    const box = skin('ui_dialog');
+    if (box) nine(c, box, bx - 4 * U, by - 10 * U, bw + 8 * U, bh + 14 * U, INSETS.ui_dialog, 0.36 * U);
+    else {
+      c.fillStyle = '#c99a5a';
+      c.beginPath(); rr(c, bx, by, bw, bh, 14 * U); c.fill();
+      c.fillStyle = '#fbf2dc';
+      c.beginPath(); rr(c, bx + 6 * U, by + 6 * U, bw - 12 * U, bh - 12 * U, 10 * U); c.fill();
+    }
     // name tag
     setFont(c, 17 * U, 'bold');
     const nw = c.measureText(this.L.name).width + 26 * U;
@@ -597,7 +649,7 @@ export class Counter {
       if (left <= 0) return;
       const part = ln.slice(0, left);
       left -= ln.length + 1;
-      c.fillText(part, bx + 22 * U, by + 26 * U + i * 24 * U);
+      c.fillText(part, bx + 24 * U, by + (box ? 34 : 26) * U + i * 24 * U);
     });
     if (this.chars >= s.length) {
       const b = Math.sin(this.time * 6) * 3 * U;
@@ -624,12 +676,19 @@ export class Counter {
     c.rotate(-0.02);
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.fillRect(4, 8, rw, rh);
-    c.fillStyle = '#fbf5e6';
-    c.beginPath();
-    c.moveTo(0, 0); c.lineTo(rw, 0); c.lineTo(rw, rh);
-    for (let i = 0; i <= 14; i++) c.lineTo(rw - (rw / 14) * i, rh + (i % 2 ? 6 * U : 0));
-    c.closePath();
-    c.fill();
+    const paper = skin('ui_receipt');
+    if (paper) {
+      // the painted roll: its curled top sits a little above the printed lines, the torn edge below
+      const k = rw / paper.naturalWidth;
+      threeV(c, paper, 0, -30 * k, rw, rh + 30 * k + 8 * U, 60, 40);
+    } else {
+      c.fillStyle = '#fbf5e6';
+      c.beginPath();
+      c.moveTo(0, 0); c.lineTo(rw, 0); c.lineTo(rw, rh);
+      for (let i = 0; i <= 14; i++) c.lineTo(rw - (rw / 14) * i, rh + (i % 2 ? 6 * U : 0));
+      c.closePath();
+      c.fill();
+    }
     text(c, t('shopName'), rw / 2, 26 * U, 18 * U, '#2b2b33', { font: 'bold' });
     const d = `${String(10 + this.L.day).padStart(2, '0')}/10/2026`;
     text(c, d, rw / 2, 46 * U, 12 * U, '#6a6a72');
@@ -656,6 +715,7 @@ export class Counter {
     // stars
     for (let i = 0; i < 5; i++) {
       c.fillStyle = '#ffc93a';
+      if (drawIcon(c, 'icon_star', rw / 2 + (i - 2) * 22 * U, 254 * U, 20 * U)) continue;
       star5(c, rw / 2 + (i - 2) * 20 * U, 254 * U, 7 * U);
       c.fill();
     }

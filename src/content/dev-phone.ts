@@ -6,6 +6,7 @@
 import { type C, shade, rrc, rrPath, rng, shapeFrom, roundedPts, rrPts } from '../core/draw';
 import { type DeviceDef, type PartDef, screw } from './device';
 import { pcb, cylH, boss, ribbon } from './kit';
+import { drawScreen } from './skins';
 
 const WINE = '#8a2432';
 const CHASSIS = '#3d4048';
@@ -181,6 +182,7 @@ const keypad: PartDef = {
 const lcdPath = rrPath(0, 0, 92, 70, 5);
 /** The display itself: reflective grey-green, the snake when it powers on. */
 function lcdFace(c: C, w: number, h: number, power: number, t: number): void {
+  if (drawScreen(c, 'screen_phone', w, h, power)) return;
   const on = power > 0;
   const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
   g.addColorStop(0, on ? shade(LCD_ON, 0.18) : shade(LCD_OFF, 0.1));

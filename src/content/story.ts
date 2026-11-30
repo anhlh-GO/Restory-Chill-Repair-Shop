@@ -78,27 +78,27 @@ export interface Level {
   leave: Line[];
 }
 
-const KAI: Look = { masc: true, skin: '#f6d2b8', hair: '#3b3442', hair2: '#c9e86a', style: 'spiky', outfit: 'hoodie', top: '#5b2a86', age: 'teen', eyes: '#3a4a6a' };
+const KAI: Look = { art: 'kai', masc: true, skin: '#f6d2b8', hair: '#3b3442', hair2: '#c9e86a', style: 'spiky', outfit: 'hoodie', top: '#5b2a86', age: 'teen', eyes: '#3a4a6a' };
 
 // returning customers
-const BIN: Look = { masc: true, skin: '#9a6440', hair: '#1d1716', style: 'buzz', outfit: 'tee', top: '#f4c430', inner: '#e8573c', age: 'kid', eyes: '#2a1a12' };
-const LENA: Look = { makeup: '#a8806a', skin: '#f7d9c4', hair: '#6b3e26', style: 'bob', outfit: 'jacket', top: '#2c3e66', inner: '#f2f2f2', age: 'adult', earrings: true, eyes: '#4a3020' };
-const TUAN: Look = { masc: true, skin: '#d9a77c', hair: '#221a18', style: 'short', outfit: 'jacket', top: '#f07a1f', inner: '#2a2a2a', age: 'adult', hat: '#2f6f4f', eyes: '#2a1a12' };
-const SAU: Look = { skin: '#eac6a8', hair: '#cfcfd4', style: 'bun', outfit: 'apron', top: '#6f8f5a', inner: '#f3e6cf', age: 'old', glasses: true, eyes: '#3a2a20' };
-const KEN: Look = { masc: true, necklace: 'chain', skin: '#c88d64', hair: '#2a1d1a', style: 'curly', outfit: 'jacket', top: '#1f1f29', inner: '#e94f64', age: 'adult', earrings: true, eyes: '#2a1a12' };
-const NINA: Look = { skin: '#fbe0cf', hair: '#c8452c', style: 'pony', outfit: 'tee', top: '#f49ac1', age: 'teen', freckles: true, eyes: '#3d6a3a' };
-const LONG: Look = { masc: true, necklace: 'whistle', skin: '#d9a684', hair: '#1f1a17', style: 'buzz', outfit: 'jacket', top: '#2f8f4f', inner: '#f2f2f2', age: 'adult', beard: true, eyes: '#2a1a12' };
-const VY: Look = { skin: '#f4dcd0', hair: '#1c1620', style: 'braids', outfit: 'dress', top: '#3a2a5e', age: 'adult', choker: true, earrings: true, lipstick: '#4a1632', makeup: '#6a3a76', bow: '#5b3a9e', nails: '#1a1420', necklace: 'cross', eyes: '#5a3a3a' };
-const HOANG: Look = { masc: true, skin: '#e8c4a2', hair: '#d8d8d8', style: 'bald', outfit: 'cardigan', top: '#8a5a3b', inner: '#efe3cc', age: 'old', glasses: true, eyes: '#3a2a20' };
-const HANA: Look = { skin: '#f8dcc8', hair: '#a8744a', style: 'long', outfit: 'jacket', top: '#d9c3a0', inner: '#ffffff', age: 'adult', hat: '#e9dcc2', eyes: '#5a3a20' };
+const BIN: Look = { art: 'bin', masc: true, skin: '#9a6440', hair: '#1d1716', style: 'buzz', outfit: 'tee', top: '#f4c430', inner: '#e8573c', age: 'kid', eyes: '#2a1a12' };
+const LENA: Look = { art: 'lena', makeup: '#a8806a', skin: '#f7d9c4', hair: '#6b3e26', style: 'bob', outfit: 'jacket', top: '#2c3e66', inner: '#f2f2f2', age: 'adult', earrings: true, eyes: '#4a3020' };
+const TUAN: Look = { art: 'tuan', masc: true, skin: '#d9a77c', hair: '#221a18', style: 'short', outfit: 'jacket', top: '#f07a1f', inner: '#2a2a2a', age: 'adult', hat: '#2f6f4f', eyes: '#2a1a12' };
+const SAU: Look = { art: 'sau', skin: '#eac6a8', hair: '#cfcfd4', style: 'bun', outfit: 'apron', top: '#6f8f5a', inner: '#f3e6cf', age: 'old', glasses: true, eyes: '#3a2a20' };
+const KEN: Look = { art: 'ken', masc: true, necklace: 'chain', skin: '#c88d64', hair: '#2a1d1a', style: 'curly', outfit: 'jacket', top: '#1f1f29', inner: '#e94f64', age: 'adult', earrings: true, eyes: '#2a1a12' };
+const NINA: Look = { art: 'nina', skin: '#fbe0cf', hair: '#c8452c', style: 'pony', outfit: 'tee', top: '#f49ac1', age: 'teen', freckles: true, eyes: '#3d6a3a' };
+const LONG: Look = { art: 'long', masc: true, necklace: 'whistle', skin: '#d9a684', hair: '#1f1a17', style: 'buzz', outfit: 'jacket', top: '#2f8f4f', inner: '#f2f2f2', age: 'adult', beard: true, eyes: '#2a1a12' };
+const VY: Look = { art: 'vy', skin: '#f4dcd0', hair: '#1c1620', style: 'braids', outfit: 'dress', top: '#3a2a5e', age: 'adult', choker: true, earrings: true, lipstick: '#4a1632', makeup: '#6a3a76', bow: '#5b3a9e', nails: '#1a1420', necklace: 'cross', eyes: '#5a3a3a' };
+const HOANG: Look = { art: 'hoang', masc: true, skin: '#e8c4a2', hair: '#d8d8d8', style: 'bald', outfit: 'cardigan', top: '#8a5a3b', inner: '#efe3cc', age: 'old', glasses: true, eyes: '#3a2a20' };
+const HANA: Look = { art: 'hana', skin: '#f8dcc8', hair: '#a8744a', style: 'long', outfit: 'jacket', top: '#d9c3a0', inner: '#ffffff', age: 'adult', hat: '#e9dcc2', eyes: '#5a3a20' };
 // new faces
-const DUC: Look = { masc: true, skin: '#f1d0b5', hair: '#2a2430', style: 'short', outfit: 'hoodie', top: '#2a6fd6', age: 'teen', glasses: true, eyes: '#2a2a3a' };
-const BAO: Look = { masc: true, skin: '#d9a07a', hair: '#2a1d18', style: 'buzz', outfit: 'apron', top: '#f4f1ea', inner: '#d9772b', age: 'adult', beard: true, hat: '#ffffff', hatKind: 'chef', eyes: '#2a1a12' };
-const LINH: Look = { skin: '#f7dccb', hair: '#4a2c20', style: 'curly', outfit: 'cardigan', top: '#e9a23b', inner: '#fff6e0', age: 'teen', freckles: true, eyes: '#4a3020' };
-const HA: Look = { necklace: 'chain', makeup: '#9a7a8a', skin: '#f0d2bc', hair: '#2a2228', style: 'bun', outfit: 'shirt', top: '#6a8fd0', age: 'adult', glasses: true, earrings: true, eyes: '#3a2a30' };
-const MAI: Look = { makeup: '#c48a9a', nails: '#e0569b', skin: '#f6d6c2', hair: '#3a2420', style: 'pony', outfit: 'shirt', top: '#e0569b', inner: '#ffffff', age: 'adult', earrings: true, lipstick: '#c4405a', eyes: '#3a2a20' };
-const NHI: Look = { bow: '#ff6fa0', skin: '#f6d2b8', hair: '#2a1d1a', style: 'pony', outfit: 'tee', top: '#ffb3c7', inner: '#ffffff', age: 'kid', eyes: '#2a1a12' };
-const TU: Look = { masc: true, skin: '#c9946c', hair: '#bdbdc2', style: 'short', outfit: 'jacket', top: '#4a6a8a', inner: '#e8e2d0', age: 'old', beard: true, hat: '#c9a46a', hatKind: 'bucket', eyes: '#2a1a12' };
+const DUC: Look = { art: 'duc', masc: true, skin: '#f1d0b5', hair: '#2a2430', style: 'short', outfit: 'hoodie', top: '#2a6fd6', age: 'teen', glasses: true, eyes: '#2a2a3a' };
+const BAO: Look = { art: 'bao', masc: true, skin: '#d9a07a', hair: '#2a1d18', style: 'buzz', outfit: 'apron', top: '#f4f1ea', inner: '#d9772b', age: 'adult', beard: true, hat: '#ffffff', hatKind: 'chef', eyes: '#2a1a12' };
+const LINH: Look = { art: 'linh', skin: '#f7dccb', hair: '#4a2c20', style: 'curly', outfit: 'cardigan', top: '#e9a23b', inner: '#fff6e0', age: 'teen', freckles: true, eyes: '#4a3020' };
+const HA: Look = { art: 'ha', necklace: 'chain', makeup: '#9a7a8a', skin: '#f0d2bc', hair: '#2a2228', style: 'bun', outfit: 'shirt', top: '#6a8fd0', age: 'adult', glasses: true, earrings: true, eyes: '#3a2a30' };
+const MAI: Look = { art: 'mai', makeup: '#c48a9a', nails: '#e0569b', skin: '#f6d6c2', hair: '#3a2420', style: 'pony', outfit: 'shirt', top: '#e0569b', inner: '#ffffff', age: 'adult', earrings: true, lipstick: '#c4405a', eyes: '#3a2a20' };
+const NHI: Look = { art: 'nhi', bow: '#ff6fa0', skin: '#f6d2b8', hair: '#2a1d1a', style: 'pony', outfit: 'tee', top: '#ffb3c7', inner: '#ffffff', age: 'kid', eyes: '#2a1a12' };
+const TU: Look = { art: 'tu', masc: true, skin: '#c9946c', hair: '#bdbdc2', style: 'short', outfit: 'jacket', top: '#4a6a8a', inner: '#e8e2d0', age: 'old', beard: true, hat: '#c9a46a', hatKind: 'bucket', eyes: '#2a1a12' };
 
 export const LEVELS: Level[] = [
   {
@@ -121,7 +121,7 @@ export const LEVELS: Level[] = [
   },
   {
     name: 'Bin', tag: '#e0569b', voice: 1.35,
-    look: { masc: true, skin: '#9a6440', hair: '#1d1716', style: 'buzz', outfit: 'tee', top: '#f4c430', inner: '#e8573c', age: 'kid', eyes: '#2a1a12' },
+    look: { art: 'bin', masc: true, skin: '#9a6440', hair: '#1d1716', style: 'buzz', outfit: 'tee', top: '#f4c430', inner: '#e8573c', age: 'kid', eyes: '#2a1a12' },
     device: handheld, broken: 'board', puzzle: { kind: 'flow', grid: 0 }, dirty: ['front', 'bezel'],
     symptom: { en: "Screen goes stripy, then black.", vi: "Màn hình sọc sọc rồi tối thui." },
     pay: 17, partPrice: 7, day: 2, timeIn: [8, 2], timeOut: [12, 0],

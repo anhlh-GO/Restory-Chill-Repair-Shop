@@ -4,7 +4,8 @@
 
 import { THREE, initStage, resizeStage, setCounterView, renderOnly, disposeObject } from './stage';
 import { BoxModel, std } from './models';
-import { makeLamp, makePenCup, makeFrame, makeBell, makePlant, woodTexture } from './props';
+import { makeLamp, makePenCup, makeFrame, makeBell, makePlant, woodTexture, artTex } from './props';
+import { skin } from '../content/skins';
 import { view } from '../core/view';
 
 export interface CounterPose {
@@ -35,14 +36,16 @@ class Counter3D {
   }
 
   layout(W: number, H: number, U: number): void {
-    const key = `${W}x${H}`;
+    const art = skin('tex_counter_wood') ? 1 : 0;
+    const key = `${W}x${H}:${art}`;
     if (key === this.key) return;
+    this.shotKey = '';
     this.key = key;
     for (const ch of [...this.top.children, ...this.props.children]) disposeObject(ch);
 
     // counter: top surface at y = 0, front face at z = 0
     const depth = 84 * U, height = 70 * U, len = W * 2.6;
-    const topTex = woodTexture(1024, 256, 4, '#9a6a42');
+    const topTex = artTex('tex_counter_wood', 1024, 256, 256) ?? woodTexture(1024, 256, 4, '#9a6a42');
     topTex.wrapS = THREE.RepeatWrapping;
     topTex.repeat.set(len / (300 * U), 1);
     const frontTex = woodTexture(512, 256, 8, '#6a4229', true);
@@ -80,7 +83,8 @@ class Counter3D {
 
   render(c: CanvasRenderingContext2D, pose: CounterPose): void {
     const { W, H, U, dpr } = view;
-    const still = `${W}x${H}@${dpr}:${pose.yC}:${pose.boxOn}:${pose.boxY.toFixed(3)}:${pose.ding.toFixed(2)}`;
+    this.box.artCheck();
+    const still = `${W}x${H}@${dpr}:${pose.yC}:${pose.boxOn}:${pose.boxY.toFixed(3)}:${pose.ding.toFixed(2)}:${skin('tex_counter_wood') ? 1 : 0}:${this.box.artDone ? 1 : 0}`;
     if (still === this.shotKey) { c.drawImage(this.shot, 0, 0, W, H); return; }
     resizeStage(W, H, dpr);
     setCounterView(pose.yC);

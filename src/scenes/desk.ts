@@ -3,6 +3,7 @@
 
 import { type C, rr, rrc, shade, text, screwHead, rng, setFont, FONT_BOLD } from '../core/draw';
 import { view } from '../core/view';
+import { skin, three, nine, CAPS, INSETS, drawIcon } from '../content/skins';
 
 let bgCache: HTMLCanvasElement | null = null;
 let bgKey = '';
@@ -346,6 +347,46 @@ export function drawSponge(c: C, x: number, y: number, s: number, ang = 0, scrub
   c.restore();
 }
 
+/** A folded microfibre polishing cloth (lavender, stitched paw label). */
+export function drawCloth(c: C, x: number, y: number, s: number, ang = 0, scrub = 0): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(ang + Math.sin(scrub * 26) * 0.07 * Math.min(1, scrub));
+  const sq = 1 - Math.min(1, scrub) * 0.06; // it flattens a little under the hand
+  c.scale(1 / sq, sq);
+  c.fillStyle = 'rgba(10,20,50,0.28)';
+  c.beginPath(); rrc(c, -5 * s, 14 * s, 64 * s, 44 * s, 12 * s); c.fill();
+  // bottom layer, then the fold on top
+  c.fillStyle = '#a58fd6';
+  c.beginPath(); rrc(c, 0, 8 * s, 62 * s, 40 * s, 12 * s); c.fill();
+  const g = c.createLinearGradient(0, -14 * s, 0, 16 * s);
+  g.addColorStop(0, '#d9ccf5'); g.addColorStop(1, '#b8a4e6');
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(-30 * s, -10 * s);
+  c.quadraticCurveTo(-31 * s, -16 * s, -24 * s, -16 * s);
+  c.lineTo(24 * s, -14 * s);
+  c.quadraticCurveTo(31 * s, -13 * s, 30 * s, -6 * s);
+  c.lineTo(28 * s, 14 * s);
+  c.quadraticCurveTo(10 * s, 20 * s, -27 * s, 15 * s);
+  c.closePath();
+  c.fill();
+  // fibre texture
+  c.strokeStyle = 'rgba(255,255,255,0.22)';
+  c.lineWidth = 0.8 * s;
+  for (let i = -26; i <= 26; i += 4) { c.beginPath(); c.moveTo(i * s, -13 * s); c.lineTo((i + 2) * s, 14 * s); c.stroke(); }
+  // the fold edge and a stitched label
+  c.strokeStyle = 'rgba(110,80,170,0.55)';
+  c.lineWidth = 1.6 * s;
+  c.beginPath(); c.moveTo(-27 * s, 15 * s); c.quadraticCurveTo(10 * s, 20 * s, 28 * s, 14 * s); c.stroke();
+  c.fillStyle = '#fff6e8';
+  c.beginPath(); rrc(c, 16 * s, -6 * s, 12 * s, 9 * s, 2 * s); c.fill();
+  c.fillStyle = '#e09a5a';
+  c.beginPath(); c.arc(16 * s, -5.5 * s, 1.8 * s, 0, Math.PI * 2); c.fill();
+  for (const [dx, dy] of [[-2.2, -8.6], [0, -9.4], [2.2, -8.6]]) { c.beginPath(); c.arc((16 + dx) * s, dy * s, 0.9 * s, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+}
+
 // ---------- HUD ----------
 
 export function drawCash(c: C, x: number, y: number, amount: number, s: number, pulse = 0): void {
@@ -353,6 +394,26 @@ export function drawCash(c: C, x: number, y: number, amount: number, s: number, 
   c.save();
   c.translate(x + w / 2, y + h / 2);
   c.scale(1 + pulse * 0.12, 1 + pulse * 0.12);
+  const bar = skin('ui_cash_bar');
+  if (bar) {
+    // the painted wooden money bar: coin slot on the left, amount on the green screen
+    const bh = h * 1.12, bw = w * 1.18;
+    c.fillStyle = 'rgba(0,0,0,0.22)';
+    c.beginPath(); rrc(c, 0, 4 * s, bw * 0.96, bh * 0.8, bh * 0.4); c.fill();
+    three(c, bar, -bw / 2, -bh / 2, bw, bh, ...CAPS.ui_cash_bar);
+    c.font = `800 ${19 * s}px ${FONT_BOLD}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#2c4a1c';
+    c.fillText(`$${amount}`, bw / 2 - 16 * s, 2 * s);
+    c.fillStyle = '#e8743a';
+    c.beginPath(); c.arc(bw / 2 - 4 * s, -bh / 2 + 3 * s, 8 * s, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 2 * s;
+    c.beginPath(); c.moveTo(bw / 2 - 8 * s, -bh / 2 + 3 * s); c.lineTo(bw / 2, -bh / 2 + 3 * s);
+    c.moveTo(bw / 2 - 4 * s, -bh / 2 - 1 * s); c.lineTo(bw / 2 - 4 * s, -bh / 2 + 7 * s); c.stroke();
+    c.restore();
+    return;
+  }
   c.fillStyle = 'rgba(0,0,0,0.35)';
   c.beginPath(); rrc(c, 0, 4 * s, w, h, 10 * s); c.fill();
   c.fillStyle = '#3e4a52';
@@ -380,6 +441,26 @@ export function drawCash(c: C, x: number, y: number, amount: number, s: number, 
 export function drawGear(c: C, x: number, y: number, s: number): void {
   c.save();
   c.translate(x, y);
+  const round = skin('ui_btn_round');
+  if (round) {
+    // a cream candy button with a caramel cog on it
+    const d = 40 * s;
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.beginPath(); c.arc(0, 3 * s, d * 0.46, 0, Math.PI * 2); c.fill();
+    c.drawImage(round, -d / 2, -d / 2, d, d);
+    if (drawIcon(c, 'icon_settings', 0, 0, d * 0.7)) { c.restore(); return; }
+    c.fillStyle = '#b8742f';
+    for (let i = 0; i < 8; i++) {
+      c.save(); c.rotate((i / 8) * Math.PI * 2);
+      c.fillRect(-2.5 * s, -11 * s, 5 * s, 6 * s);
+      c.restore();
+    }
+    c.beginPath(); c.arc(0, 0, 8 * s, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fbeed2';
+    c.beginPath(); c.arc(0, 0, 3.5 * s, 0, Math.PI * 2); c.fill();
+    c.restore();
+    return;
+  }
   c.fillStyle = 'rgba(0,0,0,0.35)';
   c.beginPath(); rrc(c, 0, 3 * s, 34 * s, 34 * s, 8 * s); c.fill();
   c.fillStyle = '#3e4a52';
@@ -405,18 +486,22 @@ export function drawNotepad(c: C, x: number, y: number, w: number, s: number, ti
   c.translate(-w / 2, -h / 2);
   c.fillStyle = 'rgba(0,0,0,0.35)';
   c.beginPath(); rr(c, -3 * s, 6 * s, w, h, 10 * s); c.fill();
-  c.fillStyle = '#d99a3f';
-  c.beginPath(); rr(c, 0, 0, w, h, 10 * s); c.fill();
-  c.fillStyle = '#fbf2dc';
-  c.beginPath(); rr(c, 4 * s, 6 * s, w - 8 * s, h - 12 * s, 7 * s); c.fill();
-  c.strokeStyle = 'rgba(180,150,100,0.25)'; c.lineWidth = 1;
-  for (let ly = 30; ly < 70; ly += 13) { c.beginPath(); c.moveTo(8 * s, ly * s); c.lineTo(w - 8 * s, ly * s); c.stroke(); }
-  // spiral rings
-  for (let i = 0; i < 6; i++) {
-    const rx = 18 * s + i * ((w - 36 * s) / 5);
-    c.fillStyle = '#8a5a2a'; c.beginPath(); c.arc(rx, 4 * s, 3 * s, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#c9cdd3'; c.lineWidth = 2.4 * s;
-    c.beginPath(); c.arc(rx, 1 * s, 4 * s, Math.PI * 0.9, Math.PI * 2.1); c.stroke();
+  const pad = skin('ui_notepad');
+  if (pad) nine(c, pad, -4 * s, -10 * s, w + 8 * s, h + 16 * s, INSETS.ui_notepad, 0.3 * s);
+  else {
+    c.fillStyle = '#d99a3f';
+    c.beginPath(); rr(c, 0, 0, w, h, 10 * s); c.fill();
+    c.fillStyle = '#fbf2dc';
+    c.beginPath(); rr(c, 4 * s, 6 * s, w - 8 * s, h - 12 * s, 7 * s); c.fill();
+    c.strokeStyle = 'rgba(180,150,100,0.25)'; c.lineWidth = 1;
+    for (let ly = 30; ly < 70; ly += 13) { c.beginPath(); c.moveTo(8 * s, ly * s); c.lineTo(w - 8 * s, ly * s); c.stroke(); }
+    // spiral rings
+    for (let i = 0; i < 6; i++) {
+      const rx = 18 * s + i * ((w - 36 * s) / 5);
+      c.fillStyle = '#8a5a2a'; c.beginPath(); c.arc(rx, 4 * s, 3 * s, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c9cdd3'; c.lineWidth = 2.4 * s;
+      c.beginPath(); c.arc(rx, 1 * s, 4 * s, Math.PI * 0.9, Math.PI * 2.1); c.stroke();
+    }
   }
   text(c, title, 12 * s, 22 * s, 17 * s, '#3b2a1e', { font: 'hand', align: 'left', maxW: w - 24 * s });
   text(c, (done ? '✓ ' : '') + line, 12 * s, 41 * s, 15 * s, done ? '#3f8a2e' : '#b4542a', { align: 'left', maxW: w - 24 * s });
@@ -444,6 +529,22 @@ export function badge(c: C, x: number, y: number, s: number, kind: 'broken' | 'd
   c.translate(x, y);
   const b = 1 + Math.sin(time * 5) * 0.06;
   c.scale(b, b);
+  // painted badges: a red bolt (repair puzzle), orange sparkles (dirty); a hands-on job shows its glyph on a round button
+  const art = glyph ? skin('ui_btn_round') : skin(kind === 'broken' ? 'ui_badge_broken' : 'ui_badge_dirty');
+  if (art) {
+    const d = 30 * s;
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.beginPath(); c.arc(0, 2.5 * s, d * 0.45, 0, Math.PI * 2); c.fill();
+    c.drawImage(art, -d / 2, -d / 2, d, d);
+    if (glyph) {
+      c.font = `${15 * s}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(glyph, 0, 1 * s);
+    }
+    c.restore();
+    return;
+  }
   c.fillStyle = 'rgba(0,0,0,0.3)';
   c.beginPath(); rrc(c, -1, 2 * s, 24 * s, 24 * s, 6 * s); c.fill();
   c.fillStyle = glyph ? '#f08a24' : kind === 'broken' ? '#e0443a' : '#4aa3d8';
@@ -483,6 +584,21 @@ export function drawBulbBtn(c: C, x: number, y: number, s: number, glow = 0, pre
     g.addColorStop(1, 'rgba(255,226,120,0)');
     c.fillStyle = g;
     c.beginPath(); c.arc(0, 0, 34 * s, 0, Math.PI * 2); c.fill();
+  }
+  const art = skin('icon_hint');
+  if (art) {
+    // the painted bulb on a cream candy button
+    const round = skin('ui_btn_round');
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.beginPath(); c.arc(0, 3 * s, 21 * s, 0, Math.PI * 2); c.fill();
+    if (round) c.drawImage(round, -22 * s, -22 * s, 44 * s, 44 * s);
+    drawIcon(c, 'icon_hint', 0, -1 * s, 34 * s);
+    c.fillStyle = '#5cbf3a';
+    c.beginPath(); rrc(c, 0, 21 * s, 30 * s, 12 * s, 6 * s); c.fill();
+    c.strokeStyle = '#2f7a1c'; c.lineWidth = 1.2 * s; c.stroke();
+    text(c, 'FREE', 0, 21.5 * s, 8.5 * s, '#ffffff', { font: 'bold' });
+    c.restore();
+    return;
   }
   c.fillStyle = 'rgba(0,0,0,0.35)';
   c.beginPath(); c.arc(0, 3 * s, 20 * s, 0, Math.PI * 2); c.fill();

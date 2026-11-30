@@ -1,6 +1,8 @@
 // Drawing helpers: the "chunky toy 3D" look of the reference — a lit top face,
 // a darker extruded side, a soft shadow thrown down-left by the desk lamp.
 
+import { skin, three, CAPS } from '../content/skins';
+
 export type C = CanvasRenderingContext2D;
 
 export const FONT_HAND = '"Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive';
@@ -382,7 +384,29 @@ export function pill(c: C, cx: number, cy: number, s: string, size: number, alph
 }
 
 /** Chunky 3D button. Returns nothing; hit-test with the same rect. */
+/** Painted candy buttons, by the colour the code asks for: [art, label outline]. */
+const BTN_ART: Record<string, [string, string]> = {
+  '#7ccf3c': ['ui_btn_green', '#2f7a3a'],
+  '#4a90e2': ['ui_btn_blue', '#2a64a8'],
+  '#d99a3f': ['ui_btn_orange', '#a8560f'],
+};
+
 export function button(c: C, cx: number, cy: number, w: number, h: number, label: string, color = '#7ccf3c', pressed = false, size?: number, disabled = false): void {
+  const pick = disabled ? ['ui_btn_gray', '#6a6560'] : BTN_ART[color.toLowerCase()];
+  const art = pick ? skin(pick[0]) : null;
+  if (art && pick) {
+    c.save();
+    const y = cy + (pressed ? 3 : 0);
+    // the art carries its own bevel; a soft drop shadow lifts it off the screen
+    c.fillStyle = 'rgba(0,0,0,0.22)';
+    c.beginPath(); rrc(c, cx, cy + 6, w * 0.96, h * 0.9, h * 0.45); c.fill();
+    const bh = h * 1.12;
+    three(c, art, cx - w / 2, y - bh / 2, w, bh, ...CAPS[pick[0]]);
+    const fs = size ?? h * 0.42;
+    text(c, label, cx, y - h * 0.02, fs, '#fff', { font: 'bold', stroke: pick[1], strokeW: fs * 0.22 });
+    c.restore();
+    return;
+  }
   c.save();
   const d = pressed ? 2 : 5;
   const col = disabled ? '#9aa0a6' : color;
@@ -413,6 +437,18 @@ export function button(c: C, cx: number, cy: number, w: number, h: number, label
 
 /** Cartoon pointing hand (tutorial). Tip of the finger at (x, y). */
 export function hand(c: C, x: number, y: number, s: number, press = 0): void {
+  const paw = skin('ui_paw_pointer');
+  if (paw) {
+    // the painted paw: its fingertip (about a quarter in from the left, at the top) on (x, y)
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.22);
+    const k = s * (1 - press * 0.08) * (64 / paw.naturalHeight);
+    c.scale(k, k);
+    c.drawImage(paw, -paw.naturalWidth * 0.24, -paw.naturalHeight * 0.01);
+    c.restore();
+    return;
+  }
   c.save();
   c.translate(x, y);
   c.scale(s * (1 - press * 0.08), s * (1 - press * 0.08));

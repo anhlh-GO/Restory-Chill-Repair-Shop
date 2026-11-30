@@ -7,7 +7,8 @@ export const ctx = canvas.getContext('2d')!;
 export const view = { W: 390, H: 800, U: 1, dpr: 1, top: 0 };
 
 export function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // 2x is as sharp as the eye can tell on a phone; 3x screens would paint 2.25x the pixels for nothing
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = canvas.clientWidth || window.innerWidth;
   const H = canvas.clientHeight || window.innerHeight;
   canvas.width = Math.round(W * dpr);

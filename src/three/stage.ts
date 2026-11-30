@@ -41,14 +41,14 @@ export function initStage(): boolean {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // the shadow map is redrawn only by the passes that ask for it (see renderPass)
   renderer.shadowMap.autoUpdate = false;
 
   scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.5;
+  scene.environmentIntensity = 0.68;
 
   camera = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
   counterCam = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);

@@ -1,6 +1,7 @@
 // The street seen through the shop window. Painted once per size + sky.
 
 import { type C, rr, shade, rng, setFont } from '../core/draw';
+import { skin } from '../content/skins';
 
 export type Sky = 'morning' | 'noon' | 'sunset' | 'night';
 
@@ -21,7 +22,19 @@ const SKIES: Record<Sky, [string, string, string]> = {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
+const ART: Record<Sky, string> = { morning: 'bg_street_morning', noon: 'bg_street_noon', sunset: 'bg_street_evening', night: 'bg_street_night' };
+
 export function drawStreet(c: C, x: number, y: number, w: number, h: number, sky: Sky, dpr: number, U: number): void {
+  // the painted street of the animal town, cropped to fill the window (centred, a little low:
+  // the shopfronts sit in the middle band of the picture)
+  const art = skin(ART[sky]);
+  if (art) {
+    const k = Math.max(w / art.naturalWidth, h / art.naturalHeight);
+    const sw = w / k, sh = h / k;
+    const sx = (art.naturalWidth - sw) / 2, sy = Math.min(art.naturalHeight - sh, (art.naturalHeight - sh) * 0.4);
+    c.drawImage(art, sx, sy, sw, sh, x, y, w, h);
+    return;
+  }
   const key = `${Math.round(w)}x${Math.round(h)}@${dpr}:${sky}`;
   let cv = cache.get(key);
   if (!cv) {

@@ -6,6 +6,7 @@
 
 import { type C, shade, mix } from '../core/draw';
 import { view } from '../core/view';
+import { skin, hasSkin } from './skins';
 
 export type HairStyle = 'spiky' | 'short' | 'bob' | 'long' | 'bun' | 'pony' | 'curly' | 'buzz' | 'bald' | 'braids';
 export type Outfit = 'hoodie' | 'tee' | 'shirt' | 'dress' | 'jacket' | 'cardigan' | 'apron';
@@ -13,6 +14,8 @@ export type Pose = 'idle' | 'cheer' | 'peace' | 'think' | 'cross' | 'wave' | 'sh
 export type Expr = 'neutral' | 'happy' | 'sad' | 'surprised' | 'wink' | 'grin' | 'annoyed';
 
 export interface Look {
+  /** Reskin id: painted sprites char_<art>_<state>.webp replace the drawn bust when present. */
+  art?: string;
   skin: string;
   hair: string;
   hair2?: string; // dyed tips / streak
@@ -1208,8 +1211,71 @@ function hand(c: C, L: Look, B: Build, x: number, y: number, kind: HandKind, ang
 
 // ---------- the customer ----------
 
+// ---------- painted sprites (the reskin) ----------
+
+export type ArtState = 'idle' | 'happy' | 'sad' | 'surprised' | 'hold' | 'cheer' | 'annoyed' | 'wink';
+
+/** Which painted state shows a pose + expression. */
+function artState(st: CharState): ArtState {
+  const { pose, expr } = st;
+  if (pose === 'hold') return 'hold';
+  if (expr === 'wink' || pose === 'peace' || pose === 'rock') return 'wink';
+  if (pose === 'cheer' || pose === 'laugh') return 'cheer';
+  if (pose === 'cross' || expr === 'annoyed') return 'annoyed';
+  if (expr === 'sad' || pose === 'shy') return 'sad';
+  if (expr === 'surprised' || pose === 'think') return 'surprised';
+  if (expr === 'happy' || expr === 'grin' || pose === 'wave') return 'happy';
+  return 'idle';
+}
+/** What to show when a state was not painted (yet). */
+const FALLBACK: Record<ArtState, ArtState[]> = {
+  idle: [], happy: ['idle'], sad: ['idle'], surprised: ['idle'], hold: ['happy', 'idle'],
+  cheer: ['happy', 'idle'], annoyed: ['sad', 'idle'], wink: ['happy', 'idle'],
+};
+/** The sprite frame in bust units: 2:3, bottom edge just under the waist (the counter hides it). */
+const ART_H = 326, ART_W = ART_H * (2 / 3), ART_BOTTOM = 18;
+/** Where the hands meet in each character's 'hold' image (fraction of the frame). */
+const ART_HOLD: Record<string, { x: number; y: number; half: number }> = {
+  kai: { x: 0.48, y: 0.7, half: 0.25 },
+  bin: { x: 0.5, y: 0.68, half: 0.25 },
+  vy: { x: 0.5, y: 0.66, half: 0.25 },
+  hoang: { x: 0.5, y: 0.7, half: 0.25 },
+  nina: { x: 0.5, y: 0.66, half: 0.25 },
+  lena: { x: 0.52, y: 0.73, half: 0.25 },
+  tuan: { x: 0.45, y: 0.73, half: 0.25 },
+  sau: { x: 0.5, y: 0.72, half: 0.25 },
+  ken: { x: 0.5, y: 0.7, half: 0.25 },
+  hana: { x: 0.5, y: 0.66, half: 0.25 },
+  long: { x: 0.5, y: 0.64, half: 0.25 },
+  duc: { x: 0.5, y: 0.71, half: 0.25 },
+  bao: { x: 0.5, y: 0.73, half: 0.25 },
+  linh: { x: 0.5, y: 0.76, half: 0.25 },
+  ha: { x: 0.5, y: 0.76, half: 0.25 },
+  mai: { x: 0.5, y: 0.78, half: 0.25 },
+  nhi: { x: 0.5, y: 0.78, half: 0.25 },
+  tu: { x: 0.55, y: 0.77, half: 0.25 },
+};
+
+function artImage(art: string, s: ArtState): HTMLImageElement | null {
+  for (const k of [s, ...FALLBACK[s]]) {
+    const im = skin(`char_${art}_${k}`);
+    if (im) return im;
+    if (hasSkin(`char_${art}_${k}`)) return null; // still decoding: wait for it rather than flash another state
+  }
+  return null;
+}
+
+/** Does this customer have painted art (at least the idle state)? */
+export function hasArt(L: Look): boolean {
+  return !!L.art && hasSkin(`char_${L.art}_idle`);
+}
+
 /** Where the hands are in the 'hold' pose (bust units, waist at 0): ±x, y. */
-export function holdPoint(L: Look): { x: number; y: number } {
+export function holdPoint(L: Look): { x: number; y: number; cx?: number } {
+  if (hasArt(L)) {
+    const h = ART_HOLD[L.art!] ?? { x: 0.5, y: 0.7, half: 0.25 };
+    return { x: h.half * ART_W, y: ART_BOTTOM - ART_H + h.y * ART_H, cx: (h.x - 0.5) * ART_W };
+  }
   const B = build(L);
   return { x: B.sw * 0.95, y: B.shoulderY + 58 };
 }
@@ -1332,6 +1398,11 @@ let nextId = 1;
  * talk = 0..1 mouth openness.
  */
 export function drawCustomer(c: C, L: Look, x: number, y: number, s: number, st: CharState, talk: number): void {
+  if (hasArt(L)) {
+    const im = artImage(L.art!, artState(st));
+    if (im) { drawArt(c, im, x, y, s, st, talk); return; }
+    if (hasSkin(`char_${L.art}_idle`)) return; // decoding: one blank frame beats a flash of the old drawing
+  }
   const dpr = view.dpr || 1;
   const res = s * dpr;
   if (!looksId.has(L)) looksId.set(L, nextId++);
@@ -1361,5 +1432,21 @@ export function drawCustomer(c: C, L: Look, x: number, y: number, s: number, st:
   c.scale(1 / sq, sq);
   c.translate(0, breathe * 0.5 * s);
   c.drawImage(spr, BOX.x0 * s, BOX.y0 * s, BOX.w * s, BOX.h * s);
+  c.restore();
+}
+
+/** A painted customer: breathing, a little bounce on each new line, a nod while talking. */
+function drawArt(c: C, im: HTMLImageElement, x: number, y: number, s: number, st: CharState, talk: number): void {
+  const breathe = Math.sin(st.time * 2) * 1.4;
+  const sq = 1 + st.bounce * 0.05;
+  // talking: a soft bob of the whole bust (the painted mouth does not move)
+  const nod = talk > 0.2 ? Math.sin(st.time * 11) * 1.2 : 0;
+  c.save();
+  c.translate(x, y + (breathe * 0.5 + nod) * s);
+  c.scale(1 / sq, sq);
+  // stand on the waist line; a slight lean for the moving poses
+  const sway = st.pose === 'wave' || st.pose === 'cheer' || st.pose === 'laugh' ? Math.sin(st.time * 4) * 0.015 : 0;
+  c.rotate(sway);
+  c.drawImage(im, -ART_W / 2 * s, (ART_BOTTOM - ART_H) * s, ART_W * s, ART_H * s);
   c.restore();
 }

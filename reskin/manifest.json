@@ -4,10 +4,10 @@
   {
    "file": "char_kai_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_kai_idle.png",
@@ -76,10 +76,10 @@
   {
    "file": "char_bin_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_bin_idle.png",
@@ -148,10 +148,10 @@
   {
    "file": "char_vy_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_vy_idle.png",
@@ -220,10 +220,10 @@
   {
    "file": "char_hoang_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_hoang_idle.png",
@@ -292,10 +292,10 @@
   {
    "file": "char_nina_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_nina_idle.png",
@@ -364,10 +364,10 @@
   {
    "file": "char_lena_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_lena_idle.png",
@@ -436,10 +436,10 @@
   {
    "file": "char_tuan_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_tuan_idle.png",
@@ -508,10 +508,10 @@
   {
    "file": "char_sau_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_sau_idle.png",
@@ -580,10 +580,10 @@
   {
    "file": "char_ken_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_ken_idle.png",
@@ -652,10 +652,10 @@
   {
    "file": "char_hana_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_hana_idle.png",
@@ -724,10 +724,10 @@
   {
    "file": "char_long_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_long_idle.png",
@@ -796,10 +796,10 @@
   {
    "file": "char_duc_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_duc_idle.png",
@@ -868,10 +868,10 @@
   {
    "file": "char_bao_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_bao_idle.png",
@@ -940,10 +940,10 @@
   {
    "file": "char_linh_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_linh_idle.png",
@@ -1012,10 +1012,10 @@
   {
    "file": "char_ha_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_ha_idle.png",
@@ -1084,10 +1084,10 @@
   {
    "file": "char_mai_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_mai_idle.png",
@@ -1156,10 +1156,10 @@
   {
    "file": "char_nhi_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_nhi_idle.png",
@@ -1228,10 +1228,10 @@
   {
    "file": "char_tu_ref.png",
    "size": "1024x1536",
-   "alpha": false,
+   "alpha": true,
    "priority": 1,
    "group": "character",
-   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+   "use": "reference sheet; transparent so it can double as the idle image"
   },
   {
    "file": "char_tu_idle.png",
@@ -1736,6 +1736,182 @@
    "priority": 3,
    "group": "icon",
    "use": "interior track decor"
+  },
+  {
+   "file": "decal_sticker_paw.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sticker on a gadget"
+  },
+  {
+   "file": "decal_sticker_heart.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sticker on a gadget"
+  },
+  {
+   "file": "decal_sticker_star.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sticker on a gadget"
+  },
+  {
+   "file": "decal_sticker_leaf.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sticker on a gadget"
+  },
+  {
+   "file": "decal_sticker_fruit.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sticker on a gadget"
+  },
+  {
+   "file": "decal_brand_badge.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "brand plaque on gadgets"
+  },
+  {
+   "file": "decal_box_label.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "shipping label on the parcel"
+  },
+  {
+   "file": "decal_box_tape.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "packing tape on the parcel"
+  },
+  {
+   "file": "tex_box_cardboard.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "parcel cardboard (seamless)"
+  },
+  {
+   "file": "tex_cutting_mat.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "workbench cutting mat (seamless)"
+  },
+  {
+   "file": "screen_phone.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "phone screen when powered on"
+  },
+  {
+   "file": "screen_handheld.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "handheld console screen when powered on"
+  },
+  {
+   "file": "screen_watch.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "watch face when powered on"
+  },
+  {
+   "file": "screen_camera.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "detail",
+   "use": "camera viewfinder when powered on"
+  },
+  {
+   "file": "fx_dust_tile.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "dust layer to clean (seamless)"
+  },
+  {
+   "file": "fx_grime_tile.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "grime layer to clean (seamless)"
+  },
+  {
+   "file": "fx_fingerprint.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "fingerprints to polish off"
+  },
+  {
+   "file": "fx_foam.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "soap foam left by the sponge"
+  },
+  {
+   "file": "tool_brush.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "cleaning brush (top view)"
+  },
+  {
+   "file": "tool_sponge.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "sponge (top view)"
+  },
+  {
+   "file": "tool_cloth.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "polishing cloth (top view)"
+  },
+  {
+   "file": "tool_screwdriver.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "detail",
+   "use": "screwdriver (top view)"
   }
  ]
 }

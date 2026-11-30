@@ -2,6 +2,7 @@
 // (two taps: the second one within a few seconds erases everything).
 
 import { type C, rrc, text, button, shade } from '../core/draw';
+import { panel, drawIcon, skin } from '../content/skins';
 import { view } from '../core/view';
 import { audioSettings, sfx } from '../core/audio';
 import { t, lang, setLang } from '../core/i18n';
@@ -45,11 +46,19 @@ export class Settings {
     c.globalAlpha = this.open;
     c.fillStyle = 'rgba(0,0,0,0.35)';
     c.beginPath(); rrc(c, -3, 6, r.w, r.h, 16 * U); c.fill();
-    c.fillStyle = '#d99a3f';
-    c.beginPath(); rrc(c, 0, 0, r.w, r.h, 16 * U); c.fill();
-    c.fillStyle = '#fbf2dc';
-    c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 12 * U); c.fill();
-    text(c, t('settings'), 0, -r.h / 2 + 34 * U, 26 * U, '#3b2a1e', { font: 'hand' });
+    if (!panel(c, -r.w / 2, -r.h / 2, r.w, r.h, 0.42 * U)) {
+      c.fillStyle = '#d99a3f';
+      c.beginPath(); rrc(c, 0, 0, r.w, r.h, 16 * U); c.fill();
+      c.fillStyle = '#fbf2dc';
+      c.beginPath(); rrc(c, 0, 0, r.w - 12 * U, r.h - 12 * U, 12 * U); c.fill();
+    }
+    // the game's logo crowns the settings card
+    const logo = skin('logo_title');
+    if (logo) {
+      const lw = Math.min(r.w * 0.86, 250 * U), lh = (lw * logo.naturalHeight) / logo.naturalWidth;
+      c.drawImage(logo, -lw / 2, -r.h / 2 - lh * 0.62, lw, lh);
+    }
+    text(c, t('settings'), 0, -r.h / 2 + (logo ? 44 : 34) * U, 26 * U, '#3b2a1e', { font: 'hand' });
     // close
     c.fillStyle = '#e0443a';
     c.beginPath(); rrc(c, r.w / 2 - 8 * U, -r.h / 2 + 8 * U, 30 * U, 30 * U, 8 * U); c.fill();
@@ -89,6 +98,7 @@ export class Settings {
   }
 
   icon(c: C, k: 'sound' | 'music' | 'haptic', x: number, y: number, U: number): void {
+    if (drawIcon(c, k === 'sound' ? 'icon_sound' : k === 'music' ? 'icon_music' : 'icon_vibrate', x, y, 34 * U)) return;
     c.fillStyle = '#fff';
     c.strokeStyle = '#fff';
     c.lineWidth = 2.5 * U;

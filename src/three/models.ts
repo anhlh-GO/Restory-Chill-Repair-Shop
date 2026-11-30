@@ -8,18 +8,89 @@ import { outlineOf, shapeFrom, paintMode, screwHead, rng, type Pts } from '../co
 import type { PartDef, DrawState, DeviceDef, Bump } from '../content/device';
 import { SCREW_R } from '../content/device';
 import { buildVolume, surfaceOf, type Surface } from './volume';
+import { skin } from '../content/skins';
 
 const MATS: Record<string, { rough: number; metal: number }> = {
-  plastic: { rough: 0.3, metal: 0.0 },
-  metal: { rough: 0.32, metal: 0.65 },
-  rubber: { rough: 0.85, metal: 0.0 },
-  glass: { rough: 0.08, metal: 0.1 },
-  pcb: { rough: 0.6, metal: 0.05 },
+  plastic: { rough: 0.38, metal: 0.0 },
+  metal: { rough: 0.3, metal: 0.8 },
+  rubber: { rough: 0.88, metal: 0.0 },
+  glass: { rough: 0.06, metal: 0.05 },
+  pcb: { rough: 0.5, metal: 0.05 },
 };
 
+// ---- surface feel: tiny procedural textures that make each material read as real ----
+
+const texCache = new Map<string, THREE.Texture>();
+function noiseTex(key: string, paint: (c: CanvasRenderingContext2D, n: number) => void, repeat: number): THREE.Texture {
+  const hit = texCache.get(key);
+  if (hit) return hit;
+  const n = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const c = cv.getContext('2d')!;
+  paint(c, n);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 4;
+  texCache.set(key, t);
+  return t;
+}
+/** Fine moulded-plastic grain (bump). */
+const grain = () => noiseTex('grain', (c, n) => {
+  const r = rng(11);
+  c.fillStyle = '#808080'; c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 9000; i++) { const v = 110 + Math.floor(r() * 40); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(r() * n, r() * n, 1.4, 1.4); }
+}, 6);
+/** Brushed-metal streaks (roughness): fine lines along one direction. */
+const brushed = () => noiseTex('brushed', (c, n) => {
+  const r = rng(23);
+  c.fillStyle = '#5a5a5a'; c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 1400; i++) {
+    const v = 60 + Math.floor(r() * 90);
+    c.strokeStyle = `rgba(${v},${v},${v},0.55)`;
+    c.lineWidth = 0.6 + r() * 0.8;
+    const y = r() * n;
+    c.beginPath(); c.moveTo(-10, y); c.lineTo(n + 10, y + (r() - 0.5) * 3); c.stroke();
+  }
+}, 3);
+/** Pebbled rubber (bump). */
+const pebble = () => noiseTex('pebble', (c, n) => {
+  const r = rng(37);
+  c.fillStyle = '#7a7a7a'; c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * n, y = r() * n, rad = 1 + r() * 2.2;
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, 'rgba(200,200,200,0.9)'); g.addColorStop(1, 'rgba(120,120,120,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, rad, 0, Math.PI * 2); c.fill();
+  }
+}, 5);
+
+/**
+ * A physically based material for one kind of surface: moulded plastic with a
+ * light clear coat and grain, brushed metal, pebbled rubber, glass, and a
+ * circuit board's glossy solder mask.
+ */
 export function std(color: THREE.ColorRepresentation, kind = 'plastic', extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = MATS[kind] ?? MATS.plastic;
-  return new THREE.MeshStandardMaterial({ color, roughness: m.rough, metalness: m.metal, ...extra });
+  const p: THREE.MeshPhysicalMaterialParameters = { color, roughness: m.rough, metalness: m.metal };
+  switch (kind) {
+    case 'metal':
+      Object.assign(p, { roughnessMap: brushed(), envMapIntensity: 1.3 });
+      break;
+    case 'rubber':
+      Object.assign(p, { bumpMap: pebble(), bumpScale: 0.6 });
+      break;
+    case 'glass':
+      Object.assign(p, { clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.6 });
+      break;
+    case 'pcb':
+      Object.assign(p, { clearcoat: 0.7, clearcoatRoughness: 0.18, bumpMap: grain(), bumpScale: 0.25 });
+      break;
+    default:
+      Object.assign(p, { clearcoat: 0.35, clearcoatRoughness: 0.32, bumpMap: grain(), bumpScale: 0.18, envMapIntensity: 1.1 });
+  }
+  return new THREE.MeshPhysicalMaterial({ ...p, ...(extra as THREE.MeshPhysicalMaterialParameters) });
 }
 
 export function shadowed<T extends THREE.Object3D>(o: T): T {
@@ -199,7 +270,8 @@ export class PartModel {
   }
 
   /** Repaint the face when anything that shows on it changed. */
-  paint(state: DrawState, key: string, overlays: (c: CanvasRenderingContext2D) => void): void {
+  /** `key` = everything the picture depends on; `baseKey` = the same without the dirt (see faces). */
+  paint(state: DrawState, key: string, overlays: (c: CanvasRenderingContext2D) => void, baseKey = key): void {
     if (this.dual) {
       // both faces are real geometry: the back body only exists while assembled
       const backOn = state.inDevice || this.showBack;
@@ -209,24 +281,37 @@ export class PartModel {
     if (this.cordIn && this.cordOut) { this.cordIn.visible = state.inDevice; this.cordOut.visible = !state.inDevice; }
     if (this.bellyMesh) this.bellyMesh.visible = state.inDevice;
     if (this.def.kind === 'screw') return;
-    const onBack = this.dual && this.back && (state.inDevice || this.showBack) && state.view === 'B';
-    if (onBack) { if (key === this.back!.key) return; this.back!.key = key; }
-    else { if (key === this.key) return; this.key = key; }
+    const onBack = !!(this.dual && this.back && (state.inDevice || this.showBack) && state.view === 'B');
+    const face = this.faces[onBack ? 1 : 0];
+    if (key === (onBack ? this.back!.key : this.key)) return;
+    // Only the dirt changed (scrubbing, spraying, the shine): the face itself is cached, and
+    // the texture goes to the GPU at most ~30 times a second, not on every touch event.
+    const now = performance.now();
+    if (baseKey === face.key && now - face.at < 33) return; // retried next frame
+    face.at = now;
+    if (onBack) this.back!.key = key; else this.key = key;
     const canvas = onBack ? this.back!.canvas : this.canvas;
+    const bb = onBack ? this.back!.bb : this.bb;
+    if (baseKey !== face.key || !face.canvas) {
+      // the clean face: its own drawing plus a real-material finish, drawn once per state
+      face.key = baseKey;
+      face.canvas ??= document.createElement('canvas');
+      face.canvas.width = canvas.width; face.canvas.height = canvas.height;
+      const b = face.canvas.getContext('2d')!;
+      b.fillStyle = typeof this.side.color === 'object' ? `#${this.side.color.getHexString()}` : '#888';
+      b.fillRect(0, 0, canvas.width, canvas.height);
+      b.setTransform(this.res, 0, 0, this.res, -bb.x0 * this.res, -bb.y0 * this.res);
+      paintMode.flat = true;
+      try { this.def.draw(b, state); } finally { paintMode.flat = false; }
+      finishFace(b, this.def, this.res);
+    }
     const c = canvas.getContext('2d')!;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
-    c.fillStyle = typeof this.side.color === 'object' ? `#${this.side.color.getHexString()}` : '#888';
-    c.fillRect(0, 0, canvas.width, canvas.height);
-    const bb = onBack ? this.back!.bb : this.bb;
+    c.drawImage(face.canvas, 0, 0);
     c.setTransform(this.res, 0, 0, this.res, -bb.x0 * this.res, -bb.y0 * this.res);
     paintMode.flat = true;
-    try {
-      this.def.draw(c, state);
-      overlays(c);
-    } finally {
-      paintMode.flat = false;
-    }
+    try { overlays(c); } finally { paintMode.flat = false; }
     if (onBack) { this.back!.tex.needsUpdate = true; return; }
     if (!this.sampled && !this.def.body) {
       // side walls take the face's own colour, a touch darker
@@ -234,16 +319,104 @@ export class PartModel {
       const d = c.getImageData(Math.floor(this.canvas.width / 2), Math.floor(this.canvas.height * 0.2), 1, 1).data;
       this.side.color.setRGB(d[0] / 255 * 0.78, d[1] / 255 * 0.78, d[2] / 255 * 0.78, THREE.SRGBColorSpace);
       this.key = '';
-      this.paint(state, key, overlays);
+      face.key = '';
+      face.at = 0;
+      this.paint(state, key, overlays, baseKey);
       return;
     }
     this.tex.needsUpdate = true;
   }
+  /** The clean face of each side (front, back), cached by its state, and when it was last sent. */
+  faces: { canvas: HTMLCanvasElement | null; key: string; at: number }[] = [{ canvas: null, key: '', at: 0 }, { canvas: null, key: '', at: 0 }];
 
   dispose(): void {
     this.tex.dispose();
     this.back?.tex.dispose();
   }
+}
+
+// ---- the finish of a real part, baked into its face once ----
+
+let grainPat: CanvasPattern | null = null;
+function grainPattern(c: CanvasRenderingContext2D): CanvasPattern | null {
+  if (grainPat) return grainPat;
+  const n = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d')!;
+  const img = g.createImageData(n, n);
+  const r = rng(97);
+  for (let i = 0; i < n * n; i++) {
+    const v = 128 + Math.round((r() - 0.5) * 70);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  grainPat = c.createPattern(cv, 'repeat');
+  return grainPat;
+}
+
+/**
+ * What makes a flat drawing read as a moulded / machined part: soft occlusion
+ * along the inside of its outline, a broad sheen from the lamp's side, a fine
+ * material grain, and for metal and plastic a few hairline scratches.
+ */
+function finishFace(c: CanvasRenderingContext2D, def: PartDef, res: number): void {
+  const mat = def.mat ?? 'plastic';
+  const r = rng(def.id.split('').reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7) >>> 0);
+  const size = Math.max(def.w, def.h);
+  c.save();
+  c.clip(def.shape);
+  // occlusion where the face meets its rim
+  c.save();
+  c.filter = `blur(${(Math.max(2, size * 0.03) * res).toFixed(1)}px)`;
+  c.strokeStyle = mat === 'glass' ? 'rgba(0,0,0,0.12)' : 'rgba(20,14,10,0.26)';
+  c.lineWidth = Math.max(3, size * 0.07);
+  c.stroke(def.shape);
+  c.restore();
+  // a broad sheen from the top-left, where the lamp is
+  const g = c.createLinearGradient(-def.w / 2, -def.h / 2, def.w * 0.2, def.h * 0.4);
+  g.addColorStop(0, mat === 'rubber' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.14)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(-def.w, -def.h, def.w * 2, def.h * 2);
+  // material grain
+  const pat = grainPattern(c);
+  if (pat) {
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = mat === 'rubber' ? 0.22 : mat === 'glass' ? 0.04 : mat === 'pcb' ? 0.08 : 0.1;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = pat;
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    c.restore();
+  }
+  // a sticker the owner put on the big shell
+  if (def.z === 0 && def.kind !== 'screw' && (def.side === 'F' || def.side === 'A') && def.w * def.h > 9000) {
+    const kinds = ['decal_sticker_paw', 'decal_sticker_heart', 'decal_sticker_star', 'decal_sticker_leaf', 'decal_sticker_fruit'];
+    const st = skin(kinds[Math.floor(r() * kinds.length)]);
+    if (st) {
+      const sz = Math.min(def.w, def.h) * (0.2 + r() * 0.06);
+      c.save();
+      c.translate(def.w * (0.12 + r() * 0.12) * (r() < 0.5 ? -1 : 1), def.h * (0.18 + r() * 0.12));
+      c.rotate((r() - 0.5) * 0.6);
+      c.globalAlpha = 0.95;
+      c.drawImage(st, -sz / 2, -sz / 2, sz, sz * (st.naturalHeight / st.naturalWidth));
+      c.restore();
+    }
+  }
+  // hairline scratches from years of use
+  if (mat === 'metal' || mat === 'plastic') {
+    const n = mat === 'metal' ? 14 : 6;
+    for (let i = 0; i < n; i++) {
+      const x = (r() - 0.5) * def.w * 0.9, y = (r() - 0.5) * def.h * 0.9;
+      const L = size * (0.05 + r() * 0.15), a = r() * Math.PI;
+      c.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.14)';
+      c.lineWidth = Math.max(0.25, 0.6 / res * 2);
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke();
+    }
+  }
+  c.restore();
 }
 
 function bumpMesh(b: Bump): THREE.Object3D {
@@ -334,8 +507,39 @@ export class BoxModel {
   peanuts = new THREE.Group();
   W = 190; D = 160; Hh = 64;
 
+  card!: THREE.MeshStandardMaterial;
+  flapTex!: THREE.CanvasTexture;
+  artDone = false;
+
+  /** Swap in the painted cardboard, shipping label and paw tape as soon as they are decoded. */
+  artCheck(): void {
+    if (this.artDone) return;
+    const card = skin('tex_box_cardboard'), label = skin('decal_box_label'), tape = skin('decal_box_tape');
+    if (!card || !label || !tape) return;
+    this.artDone = true;
+    const cv = this.flapTex.image as HTMLCanvasElement;
+    const c = cv.getContext('2d')!;
+    for (let y = 0; y < cv.height; y += 160) for (let x = 0; x < cv.width; x += 160) c.drawImage(card, x, y, 160.5, 160.5);
+    c.drawImage(tape, 0, 134, cv.width, 52);
+    c.save();
+    c.translate(84, 70); c.rotate(-0.06);
+    c.drawImage(label, -64, -42, 128, 128 * (label.naturalHeight / label.naturalWidth));
+    c.restore();
+    this.flapTex.needsUpdate = true;
+    const side = document.createElement('canvas');
+    side.width = side.height = 256;
+    side.getContext('2d')!.drawImage(card, 0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(side);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    this.card.map = t;
+    this.card.color.set(0xffffff);
+    this.card.needsUpdate = true;
+  }
+
   constructor() {
     const card = std(0xd2a06a, 'rubber', { roughness: 0.9 });
+    this.card = card;
     const inner = std(0xa8743f, 'rubber', { roughness: 0.95 });
     const { W, D, Hh } = this;
     const t = 3;
@@ -349,6 +553,7 @@ export class BoxModel {
     this.group.add(floor, wall(W, t, 0, -D / 2), wall(W, t, 0, D / 2), wall(t, D, -W / 2, 0), wall(t, D, W / 2, 0));
     // flaps (closed = lying flat over the opening)
     const flapTex = boxTopTexture();
+    this.flapTex = flapTex;
     const flapMat = std(0xffffff, 'rubber', { map: flapTex, roughness: 0.9 });
     const mk = (w: number, d: number, px: number, pz: number, ox: number, oz: number, axis: 'x' | 'z', sign: number, uv: [number, number, number, number]) => {
       const pivot = new THREE.Group();
@@ -383,6 +588,7 @@ export class BoxModel {
   }
 
   setOpen(k: number): void {
+    this.artCheck();
     // side flaps go first, then the long ones; open = folded out and down
     for (const f of this.flaps) {
       const a = Math.min(Math.PI * 1.15, k * Math.PI * 1.15);
@@ -433,6 +639,24 @@ export function makeBrush(): THREE.Group {
     t.position.set(-24 + i * 6, 5, -7 + j * 7);
     g.add(t);
   }
+  return shadowed(g);
+}
+
+/** A folded microfibre cloth: a soft slab with a rolled fold and a little stitched label. */
+export function makeCloth(): THREE.Group {
+  const g = new THREE.Group();
+  const fabric = std(0xb9a6e8, 'rubber', { roughness: 0.95 });
+  const under = new THREE.Mesh(new RoundedBoxGeometry(62, 5, 42, 3, 2.4), std(0xa18bd3, 'rubber', { roughness: 0.95 }));
+  under.position.y = 2.5;
+  const top = new THREE.Mesh(new RoundedBoxGeometry(58, 5, 36, 3, 2.4), fabric);
+  top.position.set(-1, 7, -2);
+  top.rotation.y = 0.06;
+  const fold = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 58, 14), fabric);
+  fold.rotation.z = Math.PI / 2;
+  fold.position.set(-1, 5.5, 16);
+  const label = new THREE.Mesh(new RoundedBoxGeometry(11, 1.2, 8, 2, 0.5), std(0xfff6e8, 'rubber'));
+  label.position.set(18, 10, -10);
+  g.add(under, top, fold, label);
   return shadowed(g);
 }
 

@@ -5,6 +5,7 @@
 import { type C, slab, shade, rrc, rrPath, glossStreak, text, shapeFrom, roundedPts, rng, FONT_BOLD } from '../core/draw';
 import { type DeviceDef, type PartDef, type Bump, screw } from './device';
 import { cylH, boss, ribbon } from './kit';
+import { drawScreen } from './skins';
 
 const GREY = '#c9c7c1';
 // slab() shades its colour again, so it needs plain hex (not a shade() result)
@@ -85,6 +86,7 @@ function pillAt(c: C, x: number, y: number, w: number, h: number, a: number, fil
 const HERO = ['001100', '011110', '011010', '111111', '011110', '010010'];
 
 function lcdFace(c: C, w: number, h: number, power: number, t: number): void {
+  if (drawScreen(c, 'screen_handheld', w, h, power)) return;
   const g = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
   g.addColorStop(0, power > 0 ? '#b4c63a' : '#a7ad74');
   g.addColorStop(1, power > 0 ? '#8fae2a' : '#868d55');

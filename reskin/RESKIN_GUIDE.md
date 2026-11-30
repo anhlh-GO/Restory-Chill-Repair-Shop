@@ -61,11 +61,21 @@ friendly, warm cozy pastel palette. No outlines, no text, no letters, no waterma
 
 1. **Mỗi nhân vật dùng 1 cuộc chat riêng.** Ảnh đầu tiên luôn là **ảnh tham chiếu** (`char_<id>_ref.png`).
 2. Khi đã ưng ảnh tham chiếu, **trong cùng cuộc chat đó**, gửi từng prompt trạng thái (idle, happy, …). Nếu chat bị "trôi" phong cách, mở chat mới, **upload lại file `_ref`** rồi dán prompt trạng thái.
-3. Chọn khung ảnh **dọc 2:3 (1024×1536)** cho nhân vật, **vuông (1024×1024)** cho icon/nền phố, **ngang 3:2 (1536×1024)** cho nút/logo.
+3. Chọn khung ảnh **dọc 2:3 (1024×1536)** cho nhân vật, **vuông (1024×1024)** cho icon/nền phố, **ngang 3:2 (1536×1024)** cho nút/logo. Đây đúng là 3 kích thước ChatGPT xuất được, nên ảnh tải về dùng thẳng, không cần co/cắt.
+   Mỗi prompt kết thúc bằng một dòng **OUTPUT** chốt kích thước và nền (bản ghép sẵn đầy đủ cho từng file nằm trong `Restory_Reskin_Tracker.xlsx`):
+   ```
+   OUTPUT: exactly <W>x<H> pixels (<portrait 2:3 | square 1:1 | landscape 3:2>), PNG file,
+   <fully transparent background with a real alpha channel (no checkerboard pattern, no white or
+   colored background) | full opaque background filling the whole image>. <Keep exactly the framing
+   described in FRAME | Keep the whole subject inside the frame>; do not add borders, padding or extra canvas.
+   ```
 4. **Nền trong suốt** cho nhân vật, UI và icon: thêm câu `transparent background, PNG with real alpha channel`.
    - Nếu ChatGPT vẽ **nền ca-rô giả** (ô xám trắng in vào ảnh) hoặc không ra nền trong: yêu cầu lại `solid flat pure magenta #FF00FF background, nothing else`. Tôi sẽ tự tách nền. (Không dùng nền trắng vì thỏ, gấu trúc và đồ kem sẽ bị ăn mất viền.)
-5. Tải về dạng **PNG**, đặt **đúng tên** trong bảng ở mục 8, bỏ vào `restory/reskin/inbox/`.
-6. Báo tôi. Tôi chạy `node reskin/check.mjs`, sửa/nén ảnh, gắn vào game và gửi ảnh chụp kết quả.
+5. **Ảnh đính kèm:** cột "Ảnh đính kèm cho ChatGPT" trong `Restory_Reskin_Tracker.xlsx` ghi đường dẫn các ảnh cần upload kèm prompt, và đầu prompt có dòng `ATTACHED:` giải thích cho ChatGPT từng ảnh dùng để làm gì. Có 2 loại:
+   - Ảnh chụp game cũ trong `reskin/_ref/`: chỉ để ChatGPT hiểu bố cục và vị trí, không bắt chước nét vẽ cũ.
+   - Ảnh bạn đã làm trước trong `reskin/inbox/` (ví dụ `char_kai_ref.png`, `bg_street_noon.png`, `ui_panel.png`, `ui_btn_green.png`, `icon_coin.png`): để giữ đồng nhất. Cột "Ghi chú" ghi rõ ảnh nào phải làm trước.
+6. Tải về dạng **PNG**, lưu đúng đường dẫn ở cột "Vị trí lưu file", tức `restory/reskin/inbox/<tên file>`.
+7. Báo tôi. Tôi chạy `node reskin/check.mjs`, sửa/nén ảnh, gắn vào game và gửi ảnh chụp kết quả.
 
 **Mẹo giữ đồng nhất nhân vật:** luôn nhắc lại `same character as the reference image: identical species, colors, outfit, accessories, proportions, art style, lighting and camera framing. Change ONLY the expression and arms.`
 
@@ -157,7 +167,7 @@ Giữ nguyên tên, tính cách, lời thoại và màu nhận diện (màu th�
 
 Mỗi prompt bên dưới = mô tả nhân vật. Khi gửi, dán thêm **FRAME** và **STYLE** ở cuối, và đặt trạng thái `idle` cho ảnh tham chiếu. Lưu là `char_<id>_ref.png`. Nếu ảnh ref đã đạt chuẩn khung hình, bạn có thể lưu thêm một bản y hệt là `char_<id>_idle.png`.
 
-Ảnh ref **không cần** nền trong suốt (chỉ dùng làm tham chiếu), nhưng nên có để dùng luôn làm `idle`.
+Ảnh ref cũng làm **nền trong suốt**, để nếu đạt chuẩn có thể dùng luôn làm `idle`.
 
 **`char_kai_ref.png` — Kai, cáo đỏ teen**
 ```
@@ -441,6 +451,41 @@ Cùng đuôi prompt như 6.1.
 | `icon_track_shelf.png` | `A small wooden display cabinet.` |
 | `icon_track_decor.png` | `A potted plant with a heart-shaped leaf.` |
 
+### 6.3 Chi tiết phẳng trên đồ vật 3D (P2)
+
+Đồ vật 3D (20 thiết bị, linh kiện, dụng cụ, hộp) vẫn dựng bằng code, tôi tự chỉnh kiểu dáng cho khớp phong cách mới. Các ảnh dưới đây là **chi tiết phẳng** dán lên chúng: sticker trang trí, nhãn thùng hàng, hình trên màn hình khi máy bật, lớp bụi bẩn, và dụng cụ lau chùi nhìn từ trên xuống.
+
+- **Sticker/nhãn** (`decal_*`): nhìn thẳng từ trước, không phối cảnh, có viền trắng cắt bế như sticker thật, nền trong suốt.
+- **Texture** (`tex_*`): lặp liền mạch, nhìn thẳng từ trên xuống.
+- **Màn hình** (`screen_*`): hình hiện trên màn hình thiết bị khi bật, nhìn thẳng, kín khung, không có viền máy.
+- **Lớp bẩn** (`fx_*`): chỉ có vết bẩn trên nền trong suốt, lặp liền mạch, để tôi phủ lên linh kiện cho người chơi lau.
+- **Dụng cụ** (`tool_*`): nhìn từ trên xuống như đặt trên bàn, nền trong suốt, đầu làm việc (lông chải, mặt bọt biển, mũi tua vít) hướng **xuống dưới** ảnh.
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `decal_sticker_paw.png` | 1024×1024 | `A cute die-cut vinyl sticker: a round honey-orange paw print with a tiny heart, thick white die-cut border, slight glossy vinyl sheen, flat front view, no perspective.` |
+| `decal_sticker_heart.png` | 1024×1024 | `A cute die-cut vinyl sticker: a puffy pink heart with a small smiling face, thick white die-cut border, slight glossy vinyl sheen, flat front view, no perspective.` |
+| `decal_sticker_star.png` | 1024×1024 | `A cute die-cut vinyl sticker: a plump golden star with sparkles, thick white die-cut border, slight glossy vinyl sheen, flat front view, no perspective.` |
+| `decal_sticker_leaf.png` | 1024×1024 | `A cute die-cut vinyl sticker: two fresh green leaves with a dew drop, thick white die-cut border, slight glossy vinyl sheen, flat front view, no perspective.` |
+| `decal_sticker_fruit.png` | 1024×1024 | `A cute die-cut vinyl sticker: a smiling strawberry next to a smiling orange, thick white die-cut border, slight glossy vinyl sheen, flat front view, no perspective.` |
+| `decal_brand_badge.png` | 1024×1024 | `A tiny round metal brand plaque for a gadget, brushed silver with a small embossed paw-and-wrench emblem, subtle bevel, flat front view, no letters.` |
+| `decal_box_label.png` | 1536×1024 | `A shipping label for a parcel: off-white paper with a coral-red border band, a cute stamp of a raccoon holding a wrench, a few blank lines and a barcode with no digits, slightly wrinkled, flat front view, no readable text.` |
+| `decal_box_tape.png` | 1536×1024 | `A long horizontal strip of packing tape with a repeating pattern of tiny paw prints and little hearts on light caramel tape, slightly glossy, flat front view, no text.` |
+| `tex_box_cardboard.png` | 1024×1024 | `Brown corrugated cardboard surface, warm kraft paper color, very subtle fibers and a few soft scuffs, stylized 3D look.` |
+| `tex_cutting_mat.png` | 1024×1024 | `A self-healing cutting mat: soft muted teal-blue surface with a thin light grid of 1 cm squares and slightly thicker lines every 5 cm, very faint knife marks, stylized 3D look.` |
+| `screen_phone.png` | 1024×1024 | `The home screen of a cute retro keypad phone: a pixel-art wallpaper of a sunny animal town street, a small battery and signal icons made of simple shapes, no letters or numbers, flat front view, filling the whole image.` |
+| `screen_handheld.png` | 1024×1024 | `A screen of a retro handheld game console: a cheerful pixel-art platformer level with a tiny fox character jumping between grassy blocks and coins, limited 4-color green-tinted palette, flat front view, filling the whole image, no letters or numbers.` |
+| `screen_watch.png` | 1024×1024 | `A round sports smartwatch face: a dark background with a cute running deer icon, a heart symbol and simple progress rings in mint and coral, no letters or numbers, flat front view, filling the whole image.` |
+| `screen_camera.png` | 1024×1024 | `A vintage camera viewfinder view: a soft-focus photo of a cozy animal-town street with a smiling sunflower character waving, thin focus brackets in the corners, warm film look, flat front view, filling the whole image, no letters or numbers.` |
+| `fx_dust_tile.png` | 1024×1024 | `Only a layer of fine household dust: soft grey-beige powder, small fluffy lint balls and a few thin fibers and hairs, thicker in some patches, on a fully transparent background. Seamless tileable texture, top-down flat view, even lighting.` |
+| `fx_grime_tile.png` | 1024×1024 | `Only sticky grime stains: irregular translucent brown and amber blotches, dried drips and coffee-ring marks with darker edges, on a fully transparent background. Seamless tileable texture, top-down flat view, even lighting.` |
+| `fx_fingerprint.png` | 1024×1024 | `Only a few greasy fingerprints and smudges: faint translucent oily ovals with visible ridge lines, slightly iridescent, on a fully transparent background, top-down flat view.` |
+| `fx_foam.png` | 1024×1024 | `Only soapy foam: clusters of small white and pale-blue soap bubbles with glossy highlights, loose at the edges, on a fully transparent background, top-down flat view.` |
+| `tool_brush.png` | 1024×1024 | `A small cleaning brush seen from directly above lying on a table: rounded honey-wood handle with a little carved paw print, dense cream-white bristles at the bottom end pointing down in the image.` |
+| `tool_sponge.png` | 1024×1024 | `A kitchen sponge seen from directly above: soft yellow sponge block with visible pores and a green scrub pad on top, cute small smiling face pressed into the sponge, slightly damp.` |
+| `tool_cloth.png` | 1024×1024 | `A folded microfiber polishing cloth seen from directly above: soft lavender fabric with fine fiber texture and a small stitched paw-print label, one corner slightly lifted.` |
+| `tool_screwdriver.png` | 1024×1024 | `A precision screwdriver seen from directly above lying on a table: chunky rounded mint-green handle with grip ridges and a small paw emblem, a shiny silver shaft with the tip pointing down in the image.` |
+
 ---
 
 ## 7. Thương hiệu (P1)
@@ -458,7 +503,7 @@ Từ `app_icon.png` tôi sẽ xuất ra `pwa/icons/` (192, 512, maskable, apple-
 
 ## 8. Checklist & tên file
 
-Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (217 file). Kiểm tra tiến độ bất cứ lúc nào:
+Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (239 file). Kiểm tra tiến độ bất cứ lúc nào:
 
 ```
 node reskin/check.mjs
@@ -475,6 +520,7 @@ node reskin/check.mjs --missing
 | P2 | Texture + nền bộ sưu tập | 4 | `tex_wall_interior`, `tex_counter_wood`, `tex_bench_wood`, `bg_collection` |
 | P2 | UI kit | 15 | `ui_*.png` (trừ paw pointer) |
 | P2 | Icon UI | 12 | `icon_{coin,settings,hint,collection,renovate,sound,music,vibrate,close,star,check,lock}.png` |
+| P2 | Chi tiết phẳng trên đồ vật 3D (mục 6.3) | 22 | `decal_*`, `tex_box_cardboard`, `tex_cutting_mat`, `screen_*`, `fx_*`, `tool_*` |
 | P3 | Icon kỷ vật / album / nội thất | 17 | `icon_keep_*`, `icon_album_*`, `icon_track_*` |
 
 `<id>` = `kai, bin, vy, hoang, nina, lena, tuan, sau, ken, hana, long, duc, bao, linh, ha, mai, nhi, tu`

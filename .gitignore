@@ -13,3 +13,4 @@ android/
 # Raw ChatGPT reskin images (large); optimised copies go to src/assets
 reskin/inbox/*
 !reskin/inbox/.gitkeep
+reskin/tools/_rows*

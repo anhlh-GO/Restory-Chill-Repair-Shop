@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { THREE } from './stage';
 import { std, shadowed } from './models';
 import { rng } from '../core/draw';
+import { skin } from '../content/skins';
 
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -27,6 +28,18 @@ function canvasTex(w: number, h: number, paint: (c: CanvasRenderingContext2D) =>
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+/**
+ * A painted reskin texture (tex_*), tiled into a canvas of w x h with tiles of `tile` px,
+ * or null while it is not decoded yet (the caller keeps its drawn texture until then).
+ */
+export function artTex(name: string, w: number, h: number, tile: number): THREE.CanvasTexture | null {
+  const im = skin(name);
+  if (!im) return null;
+  return canvasTex(w, h, (c) => {
+    for (let y = 0; y < h; y += tile) for (let x = 0; x < w; x += tile) c.drawImage(im, x, y, tile + 0.5, tile + 0.5);
+  });
 }
 
 // ---------------- props ----------------
@@ -252,9 +265,23 @@ export function makeMat(w: number, d: number, cell: number, color = '#2f5189'): 
   const px = 2;
   const tw = Math.min(2048, Math.ceil(w * px)), th = Math.min(4096, Math.ceil(d * px));
   const sx = tw / w, sy = th / d;
+  const art = skin('tex_cutting_mat');
   const tex = canvasTex(tw, th, (c) => {
     c.fillStyle = color;
     c.fillRect(0, 0, tw, th);
+    if (art) {
+      // the painted mat's own teal, with a soft mottle; the grid stays drawn so it is crisp and seamless
+      const one = document.createElement('canvas');
+      one.width = one.height = 1;
+      const oc = one.getContext('2d')!;
+      oc.drawImage(art, 0, 0, 1, 1);
+      const [r0, g0, b0] = oc.getImageData(0, 0, 1, 1).data;
+      c.fillStyle = `rgb(${r0},${g0},${b0})`;
+      c.fillRect(0, 0, tw, th);
+      c.globalAlpha = 0.18;
+      c.drawImage(art, 0, 0, tw, th);
+      c.globalAlpha = 1;
+    }
     c.scale(sx, sy);
     const m = cell * 0.6; // border
     for (let i = 0; m + i * cell / 2 <= w - m + 0.1; i++) {

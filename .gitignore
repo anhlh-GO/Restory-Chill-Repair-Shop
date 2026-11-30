@@ -9,3 +9,7 @@ dist
 
 # Android project, generated in CI by Capacitor
 android/
+
+# Raw ChatGPT reskin images (large); optimised copies go to src/assets
+reskin/inbox/*
+!reskin/inbox/.gitkeep

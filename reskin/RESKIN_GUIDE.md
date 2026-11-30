@@ -1,0 +1,495 @@
+# Restory: Chill Repair Shop — Hướng dẫn reskin bằng ChatGPT
+
+Tài liệu này mô tả toàn bộ game, chốt phong cách mới, liệt kê **mọi ảnh cần vẽ** kèm **prompt dán thẳng vào ChatGPT** và **tên file phải lưu**. Bạn vẽ xong, bỏ ảnh vào `reskin/inbox/`. Sau đó tôi chạy `node reskin/check.mjs` để kiểm tra, tối ưu ảnh và thay vào game.
+
+Ảnh chụp game hiện tại (để so sánh, hoặc upload cho ChatGPT làm tham chiếu bố cục) nằm ở `reskin/_ref/`.
+
+---
+
+## 1. Tổng quan game
+
+**Thể loại:** game sửa đồ điện tử thư giãn, màn hình dọc, mobile. Không có thua. 1 level = 1 khách hàng.
+
+**Vòng chơi 1 level:**
+
+| Bước | Cảnh | Hiện tại vẽ bằng | Reskin được bằng ảnh? |
+|---|---|---|---|
+| 1. Khách vào tiệm, kể chuyện | **Quầy** (`scenes/counter.ts`): tường trên, cửa sổ nhìn ra phố, khách (bán thân), quầy gỗ 3D, hộp thoại | Canvas 2D + quầy 3D | ✅ Nhân vật, phố, tường, hộp thoại, nút |
+| 2. Mở hộp | **Bàn làm việc** (`scenes/bench.ts`): thảm cắt xanh, hộp carton, dụng cụ | 3D (Three.js) | ⚠️ Chỉ thay texture gỗ/thảm, HUD |
+| 3–6. Tháo, sửa, lau, lắp | Bàn + minigame (mạch điện, hàn, bóc màng, thổi bụi…) | 3D + Canvas | ❌ Giữ nguyên (gameplay cần rõ ràng) |
+| 7. Trả đồ, khách thử, trả tiền | Quầy: khách **cầm** món đồ, hóa đơn PAID | Canvas | ✅ Tư thế "hold", hóa đơn |
+| Giữa 2 ngày | **Daybreak**: mặt tiền tiệm 3D, lịch ngày, cửa cuốn | 3D | ⚠️ Giai đoạn 2 |
+| Meta | **Cải tạo tiệm** (22 nâng cấp mặt tiền 3D), **Bộ sưu tập** (kệ, album, kỷ vật), **Cài đặt**, **Kết quả** | 3D + Canvas | ✅ UI, icon, nền bộ sưu tập |
+
+**Nội dung:** 18 khách quen, 20 thiết bị, 35 level (chương 1: ngày 1–15, chương 2: ngày 16–30 khách cũ quay lại), 22 nâng cấp mặt tiền trong 6 giai đoạn, 4 album, 9 kỷ vật.
+
+**Điều quan trọng về kỹ thuật:** game hiện **không có một file ảnh nào**: mọi thứ được vẽ bằng code (Canvas 2D + Three.js). Vì vậy reskin = tôi thay các hàm vẽ bằng ảnh của bạn, **giữ code vẽ cũ làm dự phòng** khi thiếu ảnh. Bạn có thể giao ảnh dần, thiếu cái nào game vẫn chạy với bản cũ.
+
+**Những thứ giữ nguyên bằng 3D/code:** 20 thiết bị và linh kiện, dụng cụ, minigame. Chúng đã có kiểu "đồ chơi 3D bo tròn", hợp với phong cách mới; tôi sẽ chỉnh ánh sáng/màu cho ấm hơn để khớp.
+
+---
+
+## 2. Phong cách mới (Style bible)
+
+**Thế giới:** một khu phố hoạt hình nơi **con vật, trái cây, hoa** được nhân hóa sống cùng nhau. Tiệm sửa đồ là một góc phố ấm cúng.
+
+**Phong cách hình ảnh (dùng cho MỌI ảnh):**
+
+- Bán hiện thực, kiểu render 3D như phim hoạt hình 3D chiếu rạp.
+- Chi tiết lông, tóc, sợi vải cao. Vỏ trái cây có lỗ chân lông, hạt, độ bóng thật.
+- Ánh sáng mềm, ấm, đèn chính từ trên bên trái, có viền sáng nhẹ (rim light), đổ bóng mềm.
+- Tỉ lệ chibi nhẹ: **đầu to (~40% chiều cao phần nhìn thấy), mắt rất to long lanh có điểm sáng lớn**, thân nhỏ.
+- Màu ấm, pastel bão hòa vừa phải. Không viền đen, không chữ, không watermark.
+
+**Bảng màu UI:** gỗ mật ong (#C9874A), kem (#FBF2DC), xanh bạc hà (#7CCFA0), cam đào (#FFA94D), nâu sô-cô-la cho chữ (#3B2A1E). Nút bo tròn dày như kẹo/đồ chơi, có độ nổi 3D nhẹ.
+
+### Khối STYLE (dán vào cuối MỌI prompt)
+
+```
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination,
+warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface
+scattering, highly detailed fur / hair / fabric fibers, light chibi proportions: big head (about 40%
+of the visible height), very large glossy sparkling eyes with big catchlights, small body, cute and
+friendly, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+```
+
+> Không ghi tên hãng phim hay nhân vật có bản quyền vào prompt. Prompt trên mô tả phong cách chung là đủ.
+
+---
+
+## 3. Quy trình làm với ChatGPT
+
+1. **Mỗi nhân vật dùng 1 cuộc chat riêng.** Ảnh đầu tiên luôn là **ảnh tham chiếu** (`char_<id>_ref.png`).
+2. Khi đã ưng ảnh tham chiếu, **trong cùng cuộc chat đó**, gửi từng prompt trạng thái (idle, happy, …). Nếu chat bị "trôi" phong cách, mở chat mới, **upload lại file `_ref`** rồi dán prompt trạng thái.
+3. Chọn khung ảnh **dọc 2:3 (1024×1536)** cho nhân vật, **vuông (1024×1024)** cho icon/nền phố, **ngang 3:2 (1536×1024)** cho nút/logo.
+4. **Nền trong suốt** cho nhân vật, UI và icon: thêm câu `transparent background, PNG with real alpha channel`.
+   - Nếu ChatGPT vẽ **nền ca-rô giả** (ô xám trắng in vào ảnh) hoặc không ra nền trong: yêu cầu lại `solid flat pure magenta #FF00FF background, nothing else`. Tôi sẽ tự tách nền. (Không dùng nền trắng vì thỏ, gấu trúc và đồ kem sẽ bị ăn mất viền.)
+5. Tải về dạng **PNG**, đặt **đúng tên** trong bảng ở mục 8, bỏ vào `restory/reskin/inbox/`.
+6. Báo tôi. Tôi chạy `node reskin/check.mjs`, sửa/nén ảnh, gắn vào game và gửi ảnh chụp kết quả.
+
+**Mẹo giữ đồng nhất nhân vật:** luôn nhắc lại `same character as the reference image: identical species, colors, outfit, accessories, proportions, art style, lighting and camera framing. Change ONLY the expression and arms.`
+
+---
+
+## 4. Nhân vật (18 khách)
+
+### 4.1 Khung hình chung cho ảnh nhân vật (rất quan trọng)
+
+Game vẽ khách **bán thân** đứng sau quầy, nhìn từ ngang tầm mắt:
+
+- Ảnh dọc **1024×1536**, nền trong suốt.
+- Nhân vật **ở giữa ảnh, nhìn thẳng ra trước (hơi nghiêng 3/4 cũng được)**, cắt ở **ngang eo**. Eo chạm **mép dưới** ảnh.
+- Đỉnh đầu (kể cả tai, lá, mũ) cách mép trên khoảng **4–6%**. Không bị cắt mất phần nào ngoài phần dưới eo.
+- **Mọi trạng thái của cùng một nhân vật phải cùng khoảng cách camera và cùng kích thước đầu**, kể cả khi giơ tay. Tay giơ cao phải nằm gọn trong khung.
+- **~15% dưới cùng của ảnh sẽ bị quầy che.** Đừng đặt thứ quan trọng ở đó.
+
+Dán đoạn FRAME này vào mọi prompt nhân vật:
+
+```
+FRAME: vertical 2:3 image (1024x1536), transparent background, PNG with real alpha channel.
+Waist-up bust of ONE character, centered, facing the viewer (slight 3/4 turn is fine), cut at the
+waist exactly at the bottom edge of the image. Top of the head (including ears / leaves / hat) about
+5% below the top edge. Nothing cropped except below the waist. No props, no counter, no floor.
+```
+
+### 4.2 Danh sách trạng thái (state)
+
+| State | Ưu tiên | Mô tả | Dùng khi (pose / expr trong code) |
+|---|---|---|---|
+| `idle` | P1 | Bình thường, mỉm cười nhẹ, tay buông xuống | `idle` + `neutral`; mặc định |
+| `happy` | P1 | Cười tươi, vẫy tay chào | `wave`, `happy`, `grin` |
+| `sad` | P1 | Buồn/ngại, hai tay đan trước bụng | `sad`, `shy` |
+| `surprised` | P1 | Ngạc nhiên, mắt mở to, ngón tay chạm cằm | `surprised`, `think` |
+| `hold` | P1 | Hai tay đưa ra trước ngực như đang **cầm** đồ (tay **trống**, game vẽ món đồ vào) | Lúc nhận lại đồ và thử đồ |
+| `cheer` | P2 | Mừng rỡ, hai tay giơ cao | `cheer`, `laugh` (thiếu → dùng `happy`) |
+| `annoyed` | P2 | Bực bội, phồng má, khoanh tay | `cross`, `annoyed` (thiếu → `sad`) |
+| `wink` | P2 | Nháy mắt, giơ tay chữ V | `wink`, `peace`, `rock` (thiếu → `happy`) |
+
+Khi khách nói, game tự nhún nhẹ và thở, nên không cần vẽ khẩu hình.
+
+### 4.3 Prompt trạng thái (dùng chung cho cả 18 nhân vật)
+
+Sau khi có ảnh `_ref`, gửi lần lượt (mỗi lần 1 prompt). Mỗi prompt = dòng mở đầu + STATE + FRAME + STYLE.
+
+Dòng mở đầu (luôn có):
+```
+Same character as the reference image: identical species, colors, outfit, accessories, proportions,
+art style, lighting and camera framing. Change ONLY the facial expression and the arms as described.
+```
+
+| File | STATE (dán sau dòng mở đầu) |
+|---|---|
+| `char_<id>_idle.png` | `STATE: calm and friendly, soft closed-mouth smile, relaxed eyes looking at the viewer, both arms hanging relaxed at the sides, hands below the bottom edge.` |
+| `char_<id>_happy.png` | `STATE: big happy open-mouth smile, sparkling eyes, waving hello with the hand on the viewer's right raised beside the head, palm open toward the viewer; the other arm relaxed.` |
+| `char_<id>_sad.png` | `STATE: sad and a little shy, eyebrows tilted up, small frown, glossy teary eyes, ears / leaves / hair drooping, both hands clasped together in front of the belly.` |
+| `char_<id>_surprised.png` | `STATE: surprised and curious, eyes wide open, small round "o" mouth, eyebrows raised high, the hand on the viewer's right with the index finger touching the chin.` |
+| `char_<id>_hold.png` | `STATE: gentle happy smile, looking slightly down, both hands held forward in front of the chest at the same height, fingers curled as if carefully holding a small object between them, but the hands are EMPTY (nothing in them). The two hands are about 35% of the image width apart, at about 72% of the image height.` |
+| `char_<id>_cheer.png` | `STATE: overjoyed, eyes closed in happy arcs, wide open smile, both arms raised high above the head in celebration, hands fully inside the frame.` |
+| `char_<id>_annoyed.png` | `STATE: annoyed pout, one eyebrow lowered, cheeks puffed, eyes half-lidded looking sideways, arms crossed over the chest.` |
+| `char_<id>_wink.png` | `STATE: playful wink (one eye closed), cheeky grin, the hand on the viewer's right raised next to the face making a peace sign (V with two fingers).` |
+
+### 4.4 Dàn nhân vật
+
+Giữ nguyên tên, tính cách, lời thoại và màu nhận diện (màu thẻ tên) của từng khách; chỉ đổi ngoại hình. Gia đình cùng loài: **Bà Sáu và Nhi là gấu**.
+
+| id | Tên | Hiện tại | Nhân vật mới | Màu chủ đạo |
+|---|---|---|---|---|
+| `kai` | Kai | Teen, tóc dựng nhuộm xanh chuối, hoodie tím, nuôi corgi Mochi | **Cáo đỏ teen** | tím + vàng chanh |
+| `bin` | Bin | Bé 8 tuổi, áo vàng, mê game của ông | **Bé quýt** (trái quýt) | cam + vàng |
+| `vy` | Vy | Phong cách goth, tóc tết, choker, xưởng đĩa than | **Cô mèo đen goth** | đen + tím mận |
+| `hoang` | Ông Hoàng | Ông cụ hói, kính, áo len, nhớ giọng hát của vợ | **Ông rùa già** | nâu + kem |
+| `nina` | Nina | Teen tóc đỏ buộc đuôi ngựa, tàn nhang, áo hồng | **Cô dâu tây** | đỏ + hồng |
+| `lena` | Lena | Nhà thiết kế tóc bob, áo khoác xanh navy, khuyên tai | **Cô thỏ trắng** | navy + trắng |
+| `tuan` | Tuấn | Shipper, áo khoác cam, mũ xanh lá | **Anh sóc giao hàng** | cam + xanh lá |
+| `sau` | Bà Sáu | Bà cụ búi tóc bạc, kính, tạp dề, bánh dày | **Bà gấu nâu** | xanh rêu + kem |
+| `ken` | DJ Ken | Tóc xoăn, áo khoác đen, dây chuyền, DJ | **Anh dứa DJ** | đen + đỏ hồng |
+| `hana` | Hana | Vận động viên chạy bộ, tóc dài, mũ, áo be | **Cô hươu sao chạy bộ** | be + trắng |
+| `long` | Thầy Long | HLV quyền anh, râu, áo xanh, còi | **Thầy hổ** | xanh lá + cam |
+| `duc` | Đức | Streamer, kính, hoodie xanh dương | **Cậu bơ** (trái bơ) | xanh dương + xanh bơ |
+| `bao` | Đầu bếp Bảo | Xe bánh mì, mũ đầu bếp, râu, tạp dề | **Đầu bếp gấu trúc** | trắng + cam |
+| `linh` | Linh | Học sinh tóc xoăn, tàn nhang, áo len vàng | **Cô hoa hướng dương** | vàng + kem |
+| `ha` | Cô Hà | Cô giáo nghiêm khắc, búi tóc, kính, sơ mi xanh | **Cô cú mèo** | xanh dương + xám |
+| `mai` | Mai | Dân văn phòng, đuôi ngựa, son, sơ mi hồng | **Cô đào** (trái đào) | hồng + trắng |
+| `nhi` | Nhi | Bé gái, nơ hồng, cháu Bà Sáu | **Bé gấu nâu** | hồng + trắng |
+| `tu` | Bác Tư | Ông câu cá đêm, râu, mũ tai bèo | **Bác rái cá** | xanh xám + vàng rơm |
+
+### 4.5 Prompt ảnh tham chiếu từng nhân vật
+
+Mỗi prompt bên dưới = mô tả nhân vật. Khi gửi, dán thêm **FRAME** và **STYLE** ở cuối, và đặt trạng thái `idle` cho ảnh tham chiếu. Lưu là `char_<id>_ref.png`. Nếu ảnh ref đã đạt chuẩn khung hình, bạn có thể lưu thêm một bản y hệt là `char_<id>_idle.png`.
+
+Ảnh ref **không cần** nền trong suốt (chỉ dùng làm tham chiếu), nhưng nên có để dùng luôn làm `idle`.
+
+**`char_kai_ref.png` — Kai, cáo đỏ teen**
+```
+Character design: Kai, a cheeky teenage anthropomorphic red fox boy, about 16. Fluffy orange-red fur
+with a cream chest and muzzle, big pointy ears with dark tips, a spiky tuft of head fur dyed lime-yellow
+at the tips. Big bright blue-grey eyes, confident lopsided grin. Wears an oversized purple hoodie with
+the hood down and white drawstrings. A tiny corgi-shaped keychain clipped to the hoodie. Calm friendly
+expression, arms relaxed at the sides.
+```
+
+**`char_bin_ref.png` — Bin, bé quýt**
+```
+Character design: Bin, an energetic 8-year-old boy who is an anthropomorphic mandarin orange. Round
+glossy orange peel body-head with realistic peel pores and a soft sheen, two small green leaves and a
+short stem on top like a cowlick, big dark brown sparkling eyes, rosy cheeks, gap-tooth smile. Small
+cartoon arms with mitten-like hands. Wears a bright yellow T-shirt with a red-orange collar and a small
+pixel game-controller print. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_vy_ref.png` — Vy, mèo đen goth**
+```
+Character design: Vy, a stylish adult anthropomorphic black cat woman, gentle goth style. Glossy
+jet-black fur, long dark head fur in two thick braids tied with small purple bows, large amber-violet
+eyes with smoky plum eyeshadow, dark plum lips, tiny silver hoop earrings in her ears. Wears a deep
+purple velvet dress with puffed sleeves and lace-up front, a black studded choker and a small silver
+cross pendant, black nail polish on her paw fingers. Warm, witty half-smile, arms relaxed at the sides.
+```
+
+**`char_hoang_ref.png` — Ông Hoàng, ông rùa già**
+```
+Character design: Mr. Hoang, a kind elderly anthropomorphic tortoise grandpa, about 75. Wrinkled
+olive-green skin, a smooth bald head with a few white wispy eyebrows, round gold-rimmed glasses, warm
+gentle brown eyes, soft smile. His patterned brown shell shows behind his shoulders. Wears a cozy brown
+knit cardigan over a cream shirt. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_nina_ref.png` — Nina, cô dâu tây**
+```
+Character design: Nina, a bubbly teenage girl who is an anthropomorphic strawberry. Glossy red
+strawberry body-head with tiny golden seeds that look like freckles on her cheeks, a leafy green
+strawberry crown on top shaped like a high ponytail, big green sparkling eyes, pink blush. Small
+cartoon arms. Wears a pastel pink oversized T-shirt with a small popcorn print. Calm friendly
+expression, arms relaxed at the sides.
+```
+
+**`char_lena_ref.png` — Lena, cô thỏ trắng**
+```
+Character design: Lena, a creative adult anthropomorphic white rabbit woman, a graphic designer.
+Soft fluffy white fur, long ears with pale pink insides, head fur styled in a neat chestnut-brown bob,
+big hazel eyes with subtle warm eyeshadow, small gold drop earrings on her ears. Wears a navy blue
+tailored jacket over a white top, a pencil tucked behind one ear. Calm friendly expression, arms
+relaxed at the sides.
+```
+
+**`char_tuan_ref.png` — Tuấn, anh sóc giao hàng**
+```
+Character design: Tuan, a cheerful adult anthropomorphic red squirrel delivery man. Russet-orange fur,
+cream belly, tufted ears, a huge fluffy tail curling up behind one shoulder, big dark eyes, friendly
+grin. Wears a bright orange delivery jacket over a dark grey shirt and a forest-green cap worn
+slightly backwards. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_sau_ref.png` — Bà Sáu, bà gấu nâu**
+```
+Character design: Grandma Sau, a warm elderly anthropomorphic brown bear grandmother, about 75. Soft
+greying brown fur, silver-white head fur in a neat bun with a wooden hairpin, small round glasses,
+kind crinkled eyes, rosy cheeks. Wears a moss-green blouse under a cream apron with a small embroidered
+flower. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_ken_ref.png` — DJ Ken, anh dứa DJ**
+```
+Character design: DJ Ken, a cool adult man who is an anthropomorphic pineapple. Golden textured
+pineapple-skin body-head with realistic diamond pattern, a big spiky green leaf crown styled like
+voluminous curly hair, big dark brown eyes, relaxed confident smile, a small gold stud earring. Wears a
+black bomber jacket over a hot-pink T-shirt, a gold chain necklace, and over-ear DJ headphones resting
+around his neck. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_hana_ref.png` — Hana, cô hươu sao chạy bộ**
+```
+Character design: Hana, a sporty adult anthropomorphic sika deer woman, a runner. Warm light-brown fur
+with soft white spots, large soft ears, long light-brown head fur in a high ponytail, big brown eyes,
+bright energetic smile, slightly flushed cheeks. Wears a beige zip-up running jacket over a white top
+and a cream sun visor, a sports smartwatch on her wrist. Calm friendly expression, arms relaxed at the
+sides.
+```
+
+**`char_long_ref.png` — Thầy Long, thầy hổ**
+```
+Character design: Coach Long, a strong but kind adult anthropomorphic tiger, a boxing coach, about 50.
+Orange fur with black stripes, white muzzle and fluffy white cheek fur like a short beard, broad
+shoulders, amber eyes, a confident warm smile. Wears a green track jacket with white stripes over a
+white T-shirt and a silver whistle on a cord around his neck. Calm friendly expression, arms relaxed at
+the sides.
+```
+
+**`char_duc_ref.png` — Đức, cậu bơ**
+```
+Character design: Duc, a shy teenage boy streamer who is an anthropomorphic avocado. Bumpy dark-green
+avocado skin on the back of the head, a smooth light-green face, a tuft of dark leaf-like hair, big
+dark eyes behind square black glasses, small nervous smile. Wears a blue hoodie with the hood down and
+a gaming headset around his neck. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_bao_ref.png` — Đầu bếp Bảo, gấu trúc**
+```
+Character design: Chef Bao, a jolly adult anthropomorphic giant panda, a street-food chef, about 45.
+Fluffy black-and-white fur, round belly, small black ears, warm dark eyes in black eye patches, big
+friendly grin. Wears a tall white chef hat, a white chef jacket and an orange apron with a small
+baguette-sandwich embroidery. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_linh_ref.png` — Linh, cô hoa hướng dương**
+```
+Character design: Linh, a studious teenage girl who is an anthropomorphic sunflower. Her face is the
+warm brown seed-head center with tiny freckle-like seeds, surrounded by a ring of golden-yellow petals
+like curly hair, big brown eyes, hopeful smile. A slim green stem neck. Wears a mustard-yellow knit
+cardigan over a cream blouse, a pencil in her hand-pocket. Calm friendly expression, arms relaxed at
+the sides.
+```
+
+**`char_ha_ref.png` — Cô Hà, cô cú mèo**
+```
+Character design: Ms. Ha, a strict but caring adult anthropomorphic owl, a schoolteacher. Soft grey
+and brown feathers, small feather ear tufts, feather "hair" in a neat bun, huge golden eyes behind
+thin rectangular glasses, subtle mauve eyeshadow, small pearl earrings. Wears a crisp light-blue
+button-up shirt and a thin gold chain necklace. Composed, slightly stern but kind expression, wings
+used as arms with feathered fingers, relaxed at the sides.
+```
+
+**`char_mai_ref.png` — Mai, cô đào**
+```
+Character design: Mai, a busy adult office woman who is an anthropomorphic peach. Soft fuzzy peach
+skin from blush-pink to warm yellow, a small leaf and stem on top styled like a high ponytail, big
+dark eyes with soft pink eyeshadow, rose-red lipstick, small earrings, bright sparkling smile. Wears a
+pink blouse with a white collar, pink nail polish. Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_nhi_ref.png` — Nhi, bé gấu nâu**
+```
+Character design: Nhi, a sweet 7-year-old anthropomorphic brown bear cub girl, granddaughter of a bear
+grandma. Fluffy warm-brown fur, round ears, a big pink bow on one ear, a little dark ponytail tuft,
+huge shiny dark eyes, rosy cheeks, gentle smile. Wears a pastel pink T-shirt with a white collar.
+Calm friendly expression, arms relaxed at the sides.
+```
+
+**`char_tu_ref.png` — Bác Tư, rái cá**
+```
+Character design: Mr. Tu, a calm elderly anthropomorphic river otter, a night fisherman, about 70.
+Sleek dark-brown fur with a grey-white muzzle and long white whiskers like a beard, small round ears,
+kind sleepy eyes, quiet smile. Wears a straw-yellow bucket hat, a slate-blue fishing jacket with many
+pockets over a cream shirt. Calm friendly expression, arms relaxed at the sides.
+```
+
+---
+
+## 5. Bối cảnh
+
+### 5.1 Phố nhìn qua cửa sổ quầy (P1) — 4 ảnh, 1024×1024, KHÔNG cần nền trong
+
+Cửa sổ chiếm phần giữa màn hình, khách đứng trước nó. Game chọn ảnh theo giờ khách đến/về.
+
+Prompt chung (thay `<TIME>`):
+```
+Background plate for a mobile game. View straight through a big shop window onto a cozy little street
+in a town where anthropomorphic animals, fruits and flowers live. Across the street: pastel two- and
+three-story shopfronts with round awnings (a bakery shaped with croissant details, a flower shop full
+of pots, a tiny noodle stall, a tea house), leafy trees in planters, a bicycle, bunting flags. Eye-level
+camera, gentle depth of field (far buildings slightly soft), calm and uncluttered in the CENTER of the
+image because a character will stand there. No characters, no window frame, no text, no signs with
+letters. <TIME>. Square 1:1 image.
+```
++ STYLE (bỏ câu về đầu to/mắt to).
+
+| File | `<TIME>` |
+|---|---|
+| `bg_street_morning.png` | `Early morning, soft pale-gold sunlight, light blue sky with fluffy clouds, long soft shadows` |
+| `bg_street_noon.png` | `Bright midday, clear sky blue, crisp but soft light, cheerful colors` |
+| `bg_street_evening.png` | `Golden hour sunset, warm orange-pink sky, shop lights starting to glow, string lights on` |
+| `bg_street_night.png` | `Night, deep blue sky with a few stars, warm glowing shop windows, lanterns and string lights, cozy` |
+
+### 5.2 Texture (P2) — 1024×1024, liền mạch (seamless)
+
+Thêm vào cuối mỗi prompt: `Seamless tileable texture, top-down flat view, even lighting, no shadows, no objects, square.`
+
+| File | Prompt |
+|---|---|
+| `tex_wall_interior.png` | `Cozy shop interior wall: warm honey-colored wooden planks, horizontal, soft wood grain, slightly worn, stylized 3D look.` |
+| `tex_counter_wood.png` | `Polished warm caramel wood counter top, smooth grain, slight gloss, stylized 3D look.` |
+| `tex_bench_wood.png` | `Workbench wood surface, light oak, a few tiny tool marks, stylized 3D look.` |
+
+### 5.3 Nền bộ sưu tập (P2) — `bg_collection.png`, 1024×1536
+
+```
+Background plate for a mobile game collection screen: the cozy back room of a little repair shop in an
+animal-and-fruit town. A warm honey-wood wall with a soft cream wallpaper band, a round window with
+plants on the sill at the very top, fairy lights along the ceiling. The middle of the image is a calm
+empty wall (game shelves will be drawn on top). No objects in the middle, no characters, no text.
+Vertical 2:3.
+```
++ STYLE.
+
+### 5.4 Mặt tiền cửa hàng 3D (giai đoạn 2, chưa cần vẽ)
+
+Màn "Cải tạo tiệm" và chuyển ngày dùng mặt tiền **3D với 22 trạng thái nâng cấp**. Vẽ lại bằng ảnh 2D thì cần 22+ ảnh khớp vị trí từng nhau, rất khó làm với ChatGPT. Đề xuất: tôi giữ mô hình 3D, đổi vật liệu sang tông ấm mới, bo tròn kiểu "nhà nấm/nhà đồ chơi" và thêm vài chi tiết thế giới động vật (cây, chậu hoa). Khi phần 1–4 xong, ta làm tiếp phần này.
+
+---
+
+## 6. UI kit (P2)
+
+Tất cả **nền trong suốt**, **không có chữ** (game tự viết chữ song ngữ lên). Thêm vào cuối mỗi prompt:
+
+```
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view,
+soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text,
+no letters, no icons unless described, no drop shadow outside the object.
+```
+
+Với các khung **9-slice** (co giãn được): `the border thickness is even on all sides, corners identical, the middle area plain and flat so it can be stretched`.
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `ui_panel.png` | 1024×1024 | `A rounded-rectangle popup panel: cream paper center (#FBF2DC) inside a thick honey-wood frame (#C9874A) with rounded corners and tiny brass corner studs. 9-slice.` |
+| `ui_dialog.png` | 1536×1024 | `A wide rounded dialogue box for subtitles: cream center, soft caramel wooden border, a small leaf sprig decoration at the top-left corner. 9-slice.` |
+| `ui_btn_green.png` | 1536×1024 | `A wide pill-shaped candy-like game button, mint green (#7CCFA0) with a darker green bottom edge for 3D depth, glossy highlight on top. Empty, no label. 9-slice horizontally.` |
+| `ui_btn_orange.png` | 1536×1024 | `Same button style but peach orange (#FFA94D) with a darker orange bottom edge.` |
+| `ui_btn_blue.png` | 1536×1024 | `Same button style but soft sky blue (#6FB7F0) with a darker blue bottom edge.` |
+| `ui_btn_gray.png` | 1536×1024 | `Same button style but muted warm grey (disabled state), matte, no gloss.` |
+| `ui_btn_round.png` | 1024×1024 | `A round candy-like game button, cream with a caramel rim and darker bottom edge for depth. Empty center.` |
+| `ui_hanging_sign.png` | 1536×1024 | `A small wooden hanging sign board on two short ropes from a nail, warm honey wood with rounded corners. Empty face. 9-slice horizontally.` |
+| `ui_cash_bar.png` | 1536×1024 | `A horizontal money counter bar: rounded capsule, light mint inner screen, caramel wood rim, a small round coin slot on the left side. Empty. 9-slice horizontally.` |
+| `ui_notepad.png` | 1024×1024 | `A small spiral-bound notepad seen from the front, cream lined paper, a cute paw-print doodle in the corner, slightly tilted. Empty lines.` |
+| `ui_receipt.png` | 1024×1536 | `A long paper shop receipt with a zigzag torn bottom edge, warm off-white paper, very subtle paper texture. Blank, no text.` |
+| `ui_calendar.png` | 1024×1024 | `A small tear-off desk calendar: red-coral top binding with two rings, cream page. Blank page, no numbers.` |
+| `ui_badge_broken.png` | 1024×1024 | `A small round alert badge: coral red bubble with a white lightning bolt symbol, glossy.` |
+| `ui_badge_dirty.png` | 1024×1024 | `A small round badge: warm orange bubble with three white sparkle stars, glossy.` |
+| `ui_paw_pointer.png` (**P1**) | 1024×1024 | `A cute cartoon animal paw pointing with one extended finger (index finger pointing straight UP), soft golden-honey fur, pink paw pads visible, white fluffy cuff at the wrist, like a tutorial pointer cursor.` |
+| `ui_shelf_plank.png` | 1536×1024 | `One long horizontal wooden display shelf plank seen from the front, honey wood with two small brass brackets underneath, empty.` |
+
+### 6.1 Icon (P2) — 1024×1024, nền trong
+
+Thêm vào cuối: `Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.`
+
+| File | Prompt |
+|---|---|
+| `icon_coin.png` | `A shiny gold coin with a small embossed paw print.` |
+| `icon_settings.png` | `A rounded cream-and-caramel cog wheel.` |
+| `icon_hint.png` | `A glowing yellow light bulb with a tiny leaf on top.` |
+| `icon_collection.png` | `An open cardboard box with a little star glowing out of it.` |
+| `icon_renovate.png` | `A crossed hammer and paint brush with a wooden handle.` |
+| `icon_sound.png` | `A cute speaker with sound waves.` |
+| `icon_music.png` | `A pair of musical notes.` |
+| `icon_vibrate.png` | `A small phone with vibration lines on both sides.` |
+| `icon_close.png` | `A round coral-red button with a white X.` |
+| `icon_star.png` | `A plump golden star.` |
+| `icon_check.png` | `A round mint-green button with a white check mark.` |
+| `icon_lock.png` | `A small brass padlock.` |
+
+### 6.2 Icon kỷ vật, album, khu nội thất (P3) — 1024×1024, nền trong
+
+Cùng đuôi prompt như 6.1.
+
+| File | Prompt (đồ vật) |
+|---|---|
+| `icon_keep_warmSecret.png` | `A polaroid photo of a half-fluffy, half-wet corgi puppy.` |
+| `icon_keep_firstPhoto.png` | `A vintage admission ticket with a vinyl record printed on it.` |
+| `icon_keep_summerSong.png` | `A retro cassette tape with a handwritten-looking label (no readable letters).` |
+| `icon_keep_oneMoreRound.png` | `A tiny chalk scoreboard with two columns of tally marks.` |
+| `icon_keep_familyMelody.png` | `A sheet of handwritten music notes with a heart-shaped tea stain.` |
+| `icon_keep_shopStories.png` | `A party invitation envelope with a red heart seal.` |
+| `icon_keep_photoWall.png` | `A wooden framed group photo of tiny animal and fruit characters.` |
+| `icon_keep_jasmine.png` | `A small pot of white jasmine flowers.` |
+| `icon_keep_exhibition.png` | `A little museum display pedestal with a glass dome.` |
+| `icon_album_helpers.png` | `A hair dryer and a kettle side by side.` |
+| `icon_album_sound.png` | `A small retro radio with musical notes.` |
+| `icon_album_time.png` | `A round alarm clock with twin bells.` |
+| `icon_album_craft.png` | `A screwdriver and a wrench crossed.` |
+| `icon_track_workbench.png` | `A wooden toolbox.` |
+| `icon_track_counter.png` | `A shop counter with a service bell.` |
+| `icon_track_shelf.png` | `A small wooden display cabinet.` |
+| `icon_track_decor.png` | `A potted plant with a heart-shaped leaf.` |
+
+---
+
+## 7. Thương hiệu (P1)
+
+**Linh vật chủ tiệm** (chỉ dùng cho logo và icon app, không xuất hiện trong gameplay): **Gấu mèo (raccoon) thợ sửa**, đeo kính bảo hộ trên trán, tạp dề vải jean, cầm tua vít.
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `logo_title.png` | 1536×1024, nền trong | `Game title logo that reads exactly "Restory" in big chunky rounded friendly letters, warm honey-gold with a caramel 3D extrusion and a soft cream outline, a small screwdriver forming the "t", a tiny leaf on the "y", and below it a small mint ribbon with the words "Chill Repair Shop". Transparent background (PNG with real alpha), centered.` + STYLE (bỏ câu "no text"). |
+| `app_icon.png` | 1024×1024, nền đầy | `Mobile app icon: a cute anthropomorphic raccoon repair shop owner, goggles pushed up on the forehead, denim apron, holding a screwdriver, big sparkling eyes, friendly grin, head and shoulders filling the frame, warm honey-orange gradient background with soft sparkles. No text. Rounded-square safe area.` + STYLE. |
+
+Từ `app_icon.png` tôi sẽ xuất ra `pwa/icons/` (192, 512, maskable, apple-touch).
+
+---
+
+## 8. Checklist & tên file
+
+Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (217 file). Kiểm tra tiến độ bất cứ lúc nào:
+
+```
+node reskin/check.mjs
+node reskin/check.mjs --missing
+```
+
+| Ưu tiên | Nhóm | Số file | Tên file |
+|---|---|---|---|
+| **P1** | Ảnh ref nhân vật | 18 | `char_<id>_ref.png` |
+| **P1** | Nhân vật, trạng thái chính | 90 | `char_<id>_{idle,happy,sad,surprised,hold}.png` |
+| **P1** | Phố | 4 | `bg_street_{morning,noon,evening,night}.png` |
+| **P1** | Con trỏ hướng dẫn, logo, icon app | 3 | `ui_paw_pointer.png`, `logo_title.png`, `app_icon.png` |
+| P2 | Nhân vật, trạng thái phụ | 54 | `char_<id>_{cheer,annoyed,wink}.png` |
+| P2 | Texture + nền bộ sưu tập | 4 | `tex_wall_interior`, `tex_counter_wood`, `tex_bench_wood`, `bg_collection` |
+| P2 | UI kit | 15 | `ui_*.png` (trừ paw pointer) |
+| P2 | Icon UI | 12 | `icon_{coin,settings,hint,collection,renovate,sound,music,vibrate,close,star,check,lock}.png` |
+| P3 | Icon kỷ vật / album / nội thất | 17 | `icon_keep_*`, `icon_album_*`, `icon_track_*` |
+
+`<id>` = `kai, bin, vy, hoang, nina, lena, tuan, sau, ken, hana, long, duc, bao, linh, ha, mai, nhi, tu`
+
+**Quy tắc tên:** chữ thường, đúng y như bảng, đuôi `.png`. Ví dụ đúng: `char_kai_happy.png`. Sai: `Kai Happy.png`, `char_kai_happy (1).png`.
+
+**Thứ tự nên làm:** 1 nhân vật đủ 5 ảnh P1 (thử với `kai`) + `bg_street_noon.png` → gửi tôi gắn thử vào game xem khung hình/kích thước có ổn không → rồi mới làm hàng loạt.
+
+---
+
+## 9. Tôi sẽ làm gì khi nhận ảnh
+
+1. Chạy `check.mjs`: báo thiếu, sai tên, sai tỉ lệ, thiếu nền trong.
+2. Tách nền magenta nếu có, cắt viền thừa, **căn chỉnh kích thước đầu giữa các trạng thái** của cùng nhân vật, đánh dấu vị trí 2 tay trong ảnh `hold`.
+3. Nén sang WebP và thu nhỏ hợp lý: game phải build ra **1 file `dist/index.html`** nên ảnh được nhúng vào file. Ước lượng ~50–70 KB/ảnh nhân vật, tổng ~8–10 MB nếu đủ 8 trạng thái. Nếu quá nặng, tôi sẽ đề xuất giảm số trạng thái hoặc độ phân giải.
+4. Thêm lớp nạp ảnh `src/content/skins.ts`: có ảnh thì vẽ ảnh, không có thì dùng code vẽ cũ. Ánh xạ pose/expr → state theo bảng 4.2.
+5. Thay: nhân vật ở quầy (kể cả tư thế cầm đồ), phố cửa sổ, tường, gỗ quầy/bàn, khung thoại, nút, HUD, icon, con trỏ, logo, icon PWA. Chỉnh ánh sáng 3D cho ấm hơn.
+6. Build, chụp màn hình từng cảnh trên khung điện thoại, gửi bạn duyệt, rồi commit/push (GitHub Pages + APK tự build).

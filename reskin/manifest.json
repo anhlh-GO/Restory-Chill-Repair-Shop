@@ -1,0 +1,1741 @@
+{
+ "inbox": "reskin/inbox",
+ "assets": [
+  {
+   "file": "char_kai_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_kai_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_kai_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_kai_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_kai_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_kai_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_kai_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_kai_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_kai_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_bin_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_bin_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_bin_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_bin_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_bin_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_bin_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_bin_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_bin_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_bin_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_vy_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_vy_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_vy_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_vy_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_vy_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_vy_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_vy_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_vy_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_vy_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_hoang_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_hoang_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_hoang_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_hoang_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_hoang_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_hoang_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_hoang_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_hoang_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_hoang_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_nina_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_nina_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_nina_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_nina_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_nina_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_nina_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_nina_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_nina_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_nina_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_lena_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_lena_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_lena_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_lena_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_lena_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_lena_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_lena_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_lena_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_lena_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_tuan_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_tuan_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_tuan_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_tuan_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_tuan_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_tuan_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_tuan_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_tuan_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_tuan_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_sau_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_sau_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_sau_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_sau_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_sau_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_sau_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_sau_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_sau_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_sau_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_ken_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_ken_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_ken_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_ken_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_ken_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_ken_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_ken_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_ken_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_ken_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_hana_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_hana_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_hana_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_hana_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_hana_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_hana_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_hana_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_hana_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_hana_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_long_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_long_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_long_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_long_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_long_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_long_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_long_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_long_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_long_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_duc_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_duc_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_duc_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_duc_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_duc_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_duc_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_duc_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_duc_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_duc_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_bao_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_bao_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_bao_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_bao_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_bao_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_bao_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_bao_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_bao_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_bao_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_linh_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_linh_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_linh_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_linh_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_linh_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_linh_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_linh_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_linh_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_linh_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_ha_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_ha_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_ha_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_ha_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_ha_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_ha_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_ha_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_ha_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_ha_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_mai_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_mai_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_mai_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_mai_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_mai_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_mai_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_mai_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_mai_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_mai_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_nhi_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_nhi_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_nhi_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_nhi_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_nhi_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_nhi_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_nhi_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_nhi_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_nhi_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "char_tu_ref.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 1,
+   "group": "character",
+   "use": "reference sheet only (not shipped) - upload it back to ChatGPT for every state"
+  },
+  {
+   "file": "char_tu_idle.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state idle"
+  },
+  {
+   "file": "char_tu_happy.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state happy"
+  },
+  {
+   "file": "char_tu_sad.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state sad"
+  },
+  {
+   "file": "char_tu_surprised.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state surprised"
+  },
+  {
+   "file": "char_tu_hold.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 1,
+   "group": "character",
+   "use": "counter bust, state hold"
+  },
+  {
+   "file": "char_tu_cheer.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state cheer"
+  },
+  {
+   "file": "char_tu_annoyed.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state annoyed"
+  },
+  {
+   "file": "char_tu_wink.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "character",
+   "use": "counter bust, state wink"
+  },
+  {
+   "file": "bg_street_morning.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 1,
+   "group": "background",
+   "use": "street seen through the shop window (morning)"
+  },
+  {
+   "file": "bg_street_noon.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 1,
+   "group": "background",
+   "use": "street seen through the shop window (noon)"
+  },
+  {
+   "file": "bg_street_evening.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 1,
+   "group": "background",
+   "use": "street seen through the shop window (evening)"
+  },
+  {
+   "file": "bg_street_night.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 1,
+   "group": "background",
+   "use": "street seen through the shop window (night)"
+  },
+  {
+   "file": "ui_paw_pointer.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 1,
+   "group": "ui",
+   "use": "tutorial pointer (replaces the yellow hand)"
+  },
+  {
+   "file": "logo_title.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 1,
+   "group": "brand",
+   "use": "game logo"
+  },
+  {
+   "file": "app_icon.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 1,
+   "group": "brand",
+   "use": "app / PWA icon"
+  },
+  {
+   "file": "tex_wall_interior.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "texture",
+   "use": "seamless tile"
+  },
+  {
+   "file": "tex_counter_wood.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "texture",
+   "use": "seamless tile"
+  },
+  {
+   "file": "tex_bench_wood.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "texture",
+   "use": "seamless tile"
+  },
+  {
+   "file": "bg_collection.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 2,
+   "group": "background",
+   "use": "collection screen wall"
+  },
+  {
+   "file": "ui_panel.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "popup / card panel (9-slice)"
+  },
+  {
+   "file": "ui_dialog.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "dialogue box (9-slice)"
+  },
+  {
+   "file": "ui_btn_green.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "main button (9-slice)"
+  },
+  {
+   "file": "ui_btn_orange.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "secondary button"
+  },
+  {
+   "file": "ui_btn_blue.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "info button"
+  },
+  {
+   "file": "ui_btn_gray.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "disabled button"
+  },
+  {
+   "file": "ui_btn_round.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "round icon button"
+  },
+  {
+   "file": "ui_hanging_sign.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "Collection / Renovate hanging sign (9-slice)"
+  },
+  {
+   "file": "ui_cash_bar.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "money bar (9-slice)"
+  },
+  {
+   "file": "ui_notepad.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "task notepad"
+  },
+  {
+   "file": "ui_receipt.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "receipt paper"
+  },
+  {
+   "file": "ui_calendar.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "day calendar"
+  },
+  {
+   "file": "ui_badge_broken.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "broken part badge"
+  },
+  {
+   "file": "ui_badge_dirty.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "dirty part badge"
+  },
+  {
+   "file": "ui_shelf_plank.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "ui",
+   "use": "collection shelf plank"
+  },
+  {
+   "file": "icon_coin.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: coin"
+  },
+  {
+   "file": "icon_settings.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: settings"
+  },
+  {
+   "file": "icon_hint.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: hint"
+  },
+  {
+   "file": "icon_collection.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: collection"
+  },
+  {
+   "file": "icon_renovate.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: renovate"
+  },
+  {
+   "file": "icon_sound.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: sound"
+  },
+  {
+   "file": "icon_music.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: music"
+  },
+  {
+   "file": "icon_vibrate.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: vibrate"
+  },
+  {
+   "file": "icon_close.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: close"
+  },
+  {
+   "file": "icon_star.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: star"
+  },
+  {
+   "file": "icon_check.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: check"
+  },
+  {
+   "file": "icon_lock.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "icon",
+   "use": "UI icon: lock"
+  },
+  {
+   "file": "icon_keep_warmSecret.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake warmSecret"
+  },
+  {
+   "file": "icon_keep_firstPhoto.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake firstPhoto"
+  },
+  {
+   "file": "icon_keep_summerSong.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake summerSong"
+  },
+  {
+   "file": "icon_keep_oneMoreRound.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake oneMoreRound"
+  },
+  {
+   "file": "icon_keep_familyMelody.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake familyMelody"
+  },
+  {
+   "file": "icon_keep_shopStories.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake shopStories"
+  },
+  {
+   "file": "icon_keep_photoWall.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake photoWall"
+  },
+  {
+   "file": "icon_keep_jasmine.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake jasmine"
+  },
+  {
+   "file": "icon_keep_exhibition.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "keepsake exhibition"
+  },
+  {
+   "file": "icon_album_helpers.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "album helpers"
+  },
+  {
+   "file": "icon_album_sound.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "album sound"
+  },
+  {
+   "file": "icon_album_time.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "album time"
+  },
+  {
+   "file": "icon_album_craft.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "album craft"
+  },
+  {
+   "file": "icon_track_workbench.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "interior track workbench"
+  },
+  {
+   "file": "icon_track_counter.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "interior track counter"
+  },
+  {
+   "file": "icon_track_shelf.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "interior track shelf"
+  },
+  {
+   "file": "icon_track_decor.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "icon",
+   "use": "interior track decor"
+  }
+ ]
+}

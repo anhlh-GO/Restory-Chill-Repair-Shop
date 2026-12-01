@@ -1886,7 +1886,7 @@
    "size": "1024x1024",
    "alpha": true,
    "priority": 2,
-   "group": "detail",
+   "group": "tool",
    "use": "cleaning brush (top view)"
   },
   {
@@ -1894,7 +1894,7 @@
    "size": "1024x1024",
    "alpha": true,
    "priority": 2,
-   "group": "detail",
+   "group": "tool",
    "use": "sponge (top view)"
   },
   {
@@ -1902,7 +1902,7 @@
    "size": "1024x1024",
    "alpha": true,
    "priority": 2,
-   "group": "detail",
+   "group": "tool",
    "use": "polishing cloth (top view)"
   },
   {
@@ -1910,8 +1910,88 @@
    "size": "1024x1024",
    "alpha": true,
    "priority": 2,
-   "group": "detail",
+   "group": "tool",
    "use": "screwdriver (top view)"
+  },
+  {
+   "file": "tool_foamer.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "foam spray bottle"
+  },
+  {
+   "file": "tool_mister.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "glass-cleaner spray"
+  },
+  {
+   "file": "tool_hose.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "water spray gun"
+  },
+  {
+   "file": "tool_dryer.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "hair dryer"
+  },
+  {
+   "file": "tool_blower.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "air-blower bulb"
+  },
+  {
+   "file": "tool_solder_iron.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "soldering iron"
+  },
+  {
+   "file": "tool_slime_gel.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "cleaning gel"
+  },
+  {
+   "file": "tool_wind_key.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "winding key"
+  },
+  {
+   "file": "tool_pencil.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "pencil (tape rewind)"
+  },
+  {
+   "file": "tool_screw_dish.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "tool",
+   "use": "screw dish"
   }
  ]
 }

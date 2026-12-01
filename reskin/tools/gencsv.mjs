@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const [,, guidePath, manPath, out] = process.argv;
 const md = readFileSync(guidePath, 'utf8');
+const TOOLS = JSON.parse(readFileSync(new URL('./tools_meta.json', import.meta.url), 'utf8'));
 const man = JSON.parse(readFileSync(manPath, 'utf8')).assets;
 const block = (after) => { const i = md.indexOf(after); const a = md.indexOf('```', i); const b = md.indexOf('```', a + 3); return md.slice(md.indexOf('\n', a) + 1, b).trim(); };
 const STYLE = block('### Khối STYLE');
@@ -29,7 +30,7 @@ const refDesc = id => block(`**\`char_${id}_ref.png\``);
 const names = {};
 for (const line of md.split('\n')) { const m = line.match(/^\| `([a-z]+)` \| ([^|]+) \| [^|]+ \| \*\*([^*]+)\*\*/); if (m) names[m[1]] = `${m[2].trim()} – ${m[3].trim()}`; }
 const rows = [['Tên file','Ưu tiên','Trạng thái','Kích thước','Nền trong suốt','Nhóm','Mục','Prompt (dán vào ChatGPT)','Ghi chú']];
-const groupVi = { detail: 'Chi tiết đồ vật', character: 'Nhân vật', background: 'Bối cảnh', ui: 'UI', brand: 'Thương hiệu', texture: 'Texture', icon: 'Icon' };
+const groupVi = { tool: 'Dụng cụ', detail: 'Chi tiết đồ vật', character: 'Nhân vật', background: 'Bối cảnh', ui: 'UI', brand: 'Thương hiệu', texture: 'Texture', icon: 'Icon' };
 for (const a of man) {
   let p = '', item = a.use, note = '';
   const cm = a.file.match(/^char_([a-z]+)_([a-z]+)\.png$/);
@@ -45,7 +46,10 @@ for (const a of man) {
       : a.file.startsWith('screen_') ? 'Game asset: a bright, cheerful, readable screen image in a cozy pastel style, no text, no watermark.'
       : 'Game asset, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm cozy colors, no text, no watermark.';
     p = `${rowPrompt[a.file]} ${tail}`;
-    if (a.file.startsWith('tool_')) note = 'Dụng cụ nhìn từ trên xuống, đầu làm việc hướng xuống dưới ảnh.';
+    if (a.file.startsWith('tool_')) p += ` Only the tool, no hands, no table.
+
+${flat(STYLE_BG)}`;
+    if (a.file.startsWith('tool_')) { const m = TOOLS[a.file]; note = m ? `${m[1]}. Hướng đặt: ${m[2]}.` : 'Dụng cụ nhìn từ trên xuống, đầu làm việc hướng xuống dưới ảnh.'; }
     if (a.file.startsWith('fx_')) note = 'Chỉ có lớp bẩn trên nền trong suốt.';
   } else if (a.file.startsWith('tex_')) { p = `${rowPrompt[a.file]} ${TEX_TAIL}\n\n${flat(STYLE_BG)}`; note = 'Texture lặp liền mạch.'; }
   else if (a.file === 'bg_collection.png') { p = `${flat(block('### 5.3'))}\n\n${flat(STYLE_BG)}`; }

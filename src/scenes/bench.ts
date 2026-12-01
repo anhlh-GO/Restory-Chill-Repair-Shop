@@ -133,6 +133,12 @@ export class Bench {
   stepFrom: Record<Layer, number> = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
   /** 1 → 0 the step banner pops in. */
   stepPop = 0;
+  /**
+   * Where the tool in hand sits, seen from the spot it works on (radians): it comes in
+   * from outside the part and points back at the spot, leaning up and away from the
+   * controls below. Eased, so it swings round smoothly as the finger moves.
+   */
+  toolAim = -Math.PI / 4;
   /** Seconds until the next spray sound. */
   sprayT = 0;
   scrubR = rng(77);
@@ -322,6 +328,11 @@ export class Bench {
     }
     this.toolPos.scrub = Math.max(0, this.toolPos.scrub - dt * 2);
     this.stepPop = Math.max(0, this.stepPop - dt * 1.5);
+    if (this.focus) {
+      let d = this.aimTarget() - this.toolAim;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.toolAim = Math.atan2(Math.sin(this.toolAim + d * Math.min(1, dt * 7)), Math.cos(this.toolAim + d * Math.min(1, dt * 7)));
+    }
     const fp = this.focus;
     const turned = fp ? fp.flipX >= 0.99 || fp.flipX <= -0.99 : false;
     const st = this.step();
@@ -580,7 +591,8 @@ export class Bench {
     // a spray tool hovers up-right of the finger, nozzle on the spot
     if (st?.mode === 'spray') {
       const tp = this.toolPos;
-      drawSprayTool(c, st.tool, tp.x + 16 * U, tp.y - 18 * U, U * 1.25, this.spraying, this.time);
+      const reach = 30 * U;
+      drawSprayTool(c, st.tool, tp.x + Math.cos(this.toolAim) * reach, tp.y + Math.sin(this.toolAim) * reach, U * 1.35, this.spraying, this.time, this.toolAim, reach);
     }
     // a soft panel under the cleaning controls, so the parts on the mat do not show through
     const py = H * 0.765;
@@ -1749,6 +1761,20 @@ export class Bench {
     return Math.abs(x - p.x) < (p.def.w * p.sc) / 2 && Math.abs(y - p.y) < (p.def.h * p.sc) / 2;
   }
 
+  /** The direction from the spot being worked on out to where the tool is held. */
+  aimTarget(): number {
+    const p = this.focus;
+    if (!p) return this.toolAim;
+    const U = view.U;
+    const tp = this.toolPos;
+    const cy = tp.y + (this.step()?.mode === 'rub' ? 14 * U : 0);
+    let dx = tp.x - p.x, dy = cy - p.y;
+    const r = Math.hypot(dx, dy);
+    if (r < 12 * U) { dx = 0.7; dy = -0.7; } else { dx /= r; dy /= r; }
+    // out from the part's centre, tipped upward (the hand comes over the part, not from the buttons)
+    return Math.atan2(dy - 0.75, dx);
+  }
+
   /** The painted brush / sponge / cloth at the tool's spot; false if its art is not decoded. */
   drawRubTool(c: C, tool: ToolArt): boolean {
     const im = skin(`tool_${tool}`);
@@ -1763,7 +1789,8 @@ export class Bench {
     c.translate(tp.x, tp.y + 14 * U); // the contact point
     c.fillStyle = 'rgba(10,20,40,0.22)';
     c.beginPath(); c.ellipse(-6 * U, 8 * U, w * 0.42, h * 0.12, 0, 0, Math.PI * 2); c.fill();
-    c.rotate(wob);
+    // a brush's handle leans out the way the hand holds it; a sponge or cloth only turns a little
+    c.rotate(brush ? this.toolAim + Math.PI / 2 + wob : (this.toolAim + Math.PI / 4) * 0.25 + wob);
     c.scale(1 / squash, squash);
     // a brush stands on its bristles; a sponge or a cloth lies flat under the hand
     c.drawImage(im, -w / 2, brush ? -h * 0.96 : -h * 0.62, w, h);
@@ -1862,8 +1889,8 @@ export class Bench {
     const U = view.U;
     const tp = this.toolPos;
     const cx = tp.x, cy = tp.y;
-    const nx = cx + 16 * U, ny = cy - 18 * U;
-    const dir = Math.atan2(cy - ny, cx - nx);
+    const nx = cx + Math.cos(this.toolAim) * 30 * U, ny = cy + Math.sin(this.toolAim) * 30 * U;
+    const dir = this.toolAim + Math.PI; // from the nozzle to the spot
     const lx = (cx - p.x) / (p.sc * p.flipX), ly = (cy - p.y) / p.sc;
     const onPart = Math.abs(lx) <= p.def.w * 0.62 && Math.abs(ly) <= p.def.h * 0.62;
     const R = ((st.act === 'dry' || st.act === 'mist' ? 40 : st.act === 'air' ? 26 : 32) * U) / p.sc;

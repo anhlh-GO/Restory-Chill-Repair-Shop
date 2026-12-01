@@ -486,6 +486,30 @@ Cùng đuôi prompt như 6.1.
 | `tool_cloth.png` | 1024×1024 | `A folded microfiber polishing cloth seen from directly above: soft lavender fabric with fine fiber texture and a small stitched paw-print label, one corner slightly lifted.` |
 | `tool_screwdriver.png` | 1024×1024 | `A precision screwdriver seen from directly above lying on a table: chunky rounded mint-green handle with grip ridges and a small paw emblem, a shiny silver shaft with the tip pointing down in the image.` |
 
+### 6.4 Dụng cụ làm sạch & sửa chữa (P2) — trang "Dụng cụ" trong bảng tính
+
+Toàn bộ dụng cụ người chơi cầm trong game, cùng phong cách 3D với `tool_brush.png` (đính kèm ảnh đó khi tạo để giữ đồng bộ). Tất cả 1024×1024, nền trong suốt, chỉ một dụng cụ, không tay người cầm.
+
+**Góc nhìn & hướng đặt (để dụng cụ trông như đang được cầm thật, chĩa vào đồ vật):**
+- **Góc nhìn chung:** nhìn chéo từ trên xuống khoảng **45°**, giống camera của bàn sửa đang nhìn xuống mặt bàn (không nhìn ngang, không nhìn thẳng từ trên). Không vẽ bóng đổ, game tự thêm bóng và luồng xịt.
+- **Dụng cụ xịt / thổi** (`foamer`, `mister`, `hose`, `dryer`, `blower`): **vòi/đầu xịt hướng sang TRÁI**, đầu vòi chạm mép trái ảnh ở khoảng 1/4 từ trên xuống, thân kéo sang phải, đầu dụng cụ hướng lên. Trong game, dụng cụ được đặt bên ngoài linh kiện và xoay quanh nó để vòi luôn chĩa đúng chỗ đang xịt (xịt bên trái thì bình ở bên trái).
+- **Bàn chải:** lông ở dưới, cán hướng lên. Game nghiêng cán ra phía ngoài theo tay cầm, lông chạm đúng điểm chà.
+- **Dụng cụ dạng bút** (`solder_iron`, `pencil`, `screwdriver`): nằm chéo 45°, **đầu làm việc ở góc DƯỚI-TRÁI**. Game xoay để đầu làm việc chạm điểm đang sửa.
+- **Dụng cụ đặt phẳng** (`sponge`, `cloth`, `slime_gel`, `wind_key`, `screw_dish`): nhìn từ trên xuống, nằm giữa ảnh.
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `tool_foamer.png` | 1024×1024 | `A cute trigger spray bottle of cleaning foam: rounded glossy white bottle with a pastel pink trigger head and a small label printed with soap bubbles and a heart, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), upright, the nozzle pointing to the LEFT with its tip at the left edge.` |
+| `tool_mister.png` | 1024×1024 | `A small glass-cleaner spray bottle: rounded translucent mint-teal bottle with liquid inside, a white trigger head and a sparkle label, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), upright, the nozzle pointing to the LEFT with its tip at the left edge.` |
+| `tool_hose.png` | 1024×1024 | `A garden water spray gun: chunky sky-blue grip, sunny yellow trigger, short shiny silver nozzle, a short coil of blue hose leaving the bottom of the handle, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), the nozzle pointing to the LEFT with its tip at the left edge.` |
+| `tool_dryer.png` | 1024×1024 | `A cute compact hair dryer: rounded coral-pink glossy body, the barrel pointing to the LEFT with its outlet at the left edge, the handle going straight down, a small round grille at the back, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench).` |
+| `tool_blower.png` | 1024×1024 | `A rubber air-blower bulb used to clean camera lenses and electronics: plump glossy red rubber bulb on the right, a thin black nozzle pointing to the LEFT with its tip at the left edge, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench).` |
+| `tool_solder_iron.png` | 1024×1024 | `A soldering iron pen: chunky rounded mint-green rubber grip with a small paw emblem, a silver metal shaft and a fine copper-gold tip, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), lying diagonally with the tip at the bottom-left corner and a short coiled cable leaving the top-right end.` |
+| `tool_slime_gel.png` | 1024×1024 | `A blob of translucent keyboard-cleaning gel: soft jelly mint-green color with tiny air bubbles inside, glossy wet highlights, slightly squished, seen from directly above, centered.` |
+| `tool_wind_key.png` | 1024×1024 | `A small polished brass winding key for a clock or a music box, butterfly-shaped handle with a heart cut-out, seen from directly above lying flat, centered, the square socket end pointing down in the image.` |
+| `tool_pencil.png` | 1024×1024 | `A yellow wooden pencil with a pink eraser and a metal band, used to rewind cassette tape, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), lying diagonally with the sharpened tip at the bottom-left corner.` |
+| `tool_screw_dish.png` | 1024×1024 | `A small round magnetic parts dish for screws: brushed steel bowl with a soft mint rubber rim and a tiny paw logo, empty, seen from directly above, centered.` |
+
 ---
 
 ## 7. Thương hiệu (P1)
@@ -503,7 +527,7 @@ Từ `app_icon.png` tôi sẽ xuất ra `pwa/icons/` (192, 512, maskable, apple-
 
 ## 8. Checklist & tên file
 
-Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (239 file). Kiểm tra tiến độ bất cứ lúc nào:
+Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (249 file). Kiểm tra tiến độ bất cứ lúc nào:
 
 ```
 node reskin/check.mjs
@@ -521,6 +545,7 @@ node reskin/check.mjs --missing
 | P2 | UI kit | 15 | `ui_*.png` (trừ paw pointer) |
 | P2 | Icon UI | 12 | `icon_{coin,settings,hint,collection,renovate,sound,music,vibrate,close,star,check,lock}.png` |
 | P2 | Chi tiết phẳng trên đồ vật 3D (mục 6.3) | 22 | `decal_*`, `tex_box_cardboard`, `tex_cutting_mat`, `screen_*`, `fx_*`, `tool_*` |
+| P2 | Dụng cụ làm sạch & sửa chữa (mục 6.4, trang "Dụng cụ") | 10 | `tool_{foamer,mister,hose,dryer,blower,solder_iron,slime_gel,wind_key,pencil,screw_dish}` |
 | P3 | Icon kỷ vật / album / nội thất | 17 | `icon_keep_*`, `icon_album_*`, `icon_track_*` |
 
 `<id>` = `kai, bin, vy, hoang, nina, lena, tuan, sau, ken, hana, long, duc, bao, linh, ha, mai, nhi, tu`

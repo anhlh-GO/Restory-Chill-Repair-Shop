@@ -13,6 +13,7 @@ import type { C } from '../core/draw';
 import { rrc } from '../core/draw';
 import type { PartDef } from '../content/device';
 import type { UIKey } from '../core/i18n';
+import { skin } from '../content/skins';
 import { DONE_AT, foamOnGrime, wetCover, type Act, type GrimeFace, type Layer, type Profile } from './grime';
 
 export type ToolArt = 'brush' | 'sponge' | 'cloth' | 'foamer' | 'hose' | 'dryer' | 'blower' | 'mister';
@@ -124,14 +125,56 @@ function shade(c: C, x: number, y: number, w: number, h: number, r: number, col:
 }
 
 /** A spray tool hovering up-right of the spot (nx, ny); `on` 0..1 while it sprays. */
-export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number): void {
+/** What comes out of each spray tool, for its cone. */
+const SPRAY: Partial<Record<ToolArt, [string, number]>> = {
+  foamer: ['255,236,246', 0.55], mister: ['214,246,242', 0.45], hose: ['190,226,255', 0.55], dryer: ['255,226,200', 0.22], blower: ['235,235,235', 0.2],
+};
+
+/**
+ * A spray tool held over the part, aimed at the spot: (nx, ny) is its nozzle, `aim` the
+ * direction from the spot out to the tool (the nozzle points back along it), `reach` how
+ * far the spray travels to the spot. The tool hovers: its shadow falls on the part below.
+ * Painted art (tool_<name>.png, nozzle on its left edge a quarter down) replaces the drawing.
+ */
+export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number, aim = -0.55 + Math.PI, reach = 30 * s): void {
+  // the spray: a soft cone from the nozzle to the spot
+  const sp = SPRAY[tool];
+  if (on > 0 && sp) {
+    c.save();
+    c.translate(nx, ny);
+    c.rotate(aim + Math.PI);
+    const g = c.createLinearGradient(0, 0, reach * 1.2, 0);
+    g.addColorStop(0, `rgba(${sp[0]},${sp[1]})`);
+    g.addColorStop(1, `rgba(${sp[0]},0)`);
+    c.fillStyle = g;
+    const w = reach * (tool === 'dryer' || tool === 'mister' ? 0.6 : 0.4) * (1 + Math.sin(time * 40) * 0.06);
+    c.beginPath(); c.moveTo(0, -2 * s); c.lineTo(reach * 1.2, -w); c.lineTo(reach * 1.2, w); c.lineTo(0, 2 * s); c.closePath(); c.fill();
+    c.restore();
+  }
+  // it hovers: a soft shadow on the part below and behind it
+  const ox = Math.cos(aim), oy = Math.sin(aim);
+  c.save();
+  c.fillStyle = 'rgba(10,20,40,0.22)';
+  c.filter = `blur(${(4 * s).toFixed(1)}px)`;
+  c.beginPath(); c.ellipse(nx + ox * 40 * s + 12 * s, ny + oy * 40 * s + 26 * s, 26 * s, 12 * s, aim, 0, Math.PI * 2); c.fill();
+  c.restore();
   c.save();
   c.translate(nx, ny);
   const shake = on > 0 ? Math.sin(time * 60) * 0.6 * s : 0;
-  c.translate(shake, 0);
-  c.rotate(-0.55);
-  c.fillStyle = 'rgba(10,20,40,0.25)';
-  c.beginPath(); c.ellipse(26 * s, 40 * s, 22 * s, 8 * s, 0, 0, Math.PI * 2); c.fill();
+  c.translate(shake * oy, -shake * ox);
+  // local +x runs from the nozzle out along `aim`; keep the tool's top up whichever side it is on
+  c.rotate(aim);
+  if (Math.cos(aim) < 0) c.scale(1, -1);
+  // painted art: nozzle at its left edge, a quarter of the way down
+  const art = skin(`tool_${tool}`);
+  if (art) {
+    // nozzle on the art's left edge (-x, toward the spot), body out to +x, top up
+    const h = 74 * s, w = (h * art.naturalWidth) / art.naturalHeight;
+    c.drawImage(art, 0, -h * 0.25, w, h);
+    c.restore();
+    return;
+  }
+  // the drawings below have the same layout: nozzle at the origin pointing to -x, body to +x
   switch (tool) {
     case 'foamer': bottle(c, s, '#fdfbff', '#f07aa8', '#ffd6e6', on); break;
     case 'mister': bottle(c, s, '#c9f0ee', '#2fa79a', '#e8fffb', on); break;

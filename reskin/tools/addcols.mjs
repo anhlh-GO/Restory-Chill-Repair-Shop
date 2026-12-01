@@ -30,7 +30,7 @@ function attach(f) {
   if (f.startsWith('decal_box_') || f === 'tex_box_cardboard.png') return [[REF('ref_bench_open.jpg')], 'ATTACHED: a screenshot of the current game (old art) showing the parcel this goes on. Use it only to understand the use, not for style.'];
   if (f === 'tex_cutting_mat.png') return [[REF('ref_bench.jpg')], 'ATTACHED: a screenshot of the current game (old art) showing the cutting mat this replaces. Keep a similar grid, not the old style.'];
   if (f.startsWith('screen_')) return [[INB('bg_street_noon.png')], 'ATTACHED: bg_street_noon.png, a background of this game: keep the same cozy world and palette.'];
-  if (f.startsWith('tool_')) return [[INB('tool_brush.png')], 'ATTACHED: tool_brush.png. Match its top-down view, scale, materials and art style exactly.'];
+  if (f.startsWith('tool_')) return [[INB('tool_brush.png')], 'ATTACHED: tool_brush.png, another tool from this game. Match its 3D render style, materials, gloss, lighting and level of detail exactly; the viewing angle is given below, not taken from it.'];
   if (f.startsWith('ui_')) return [[INB('ui_panel.png')], 'ATTACHED: ui_panel.png. Match its materials, colors and art style.'];
   if (f.startsWith('icon_')) return [[INB('icon_coin.png')], 'ATTACHED: icon_coin.png. Match its icon style, bevel, gloss and lighting exactly.'];
   if (f === 'app_icon.png') return [[INB('char_kai_ref.png')], 'ATTACHED: char_kai_ref.png, a character from this game: match its 3D render style (do not draw this character).'];

@@ -36,8 +36,11 @@ for (const [f, s, u] of [
   ['fx_fingerprint','1024x1024','fingerprints to polish off'],['fx_foam','1024x1024','soap foam left by the sponge'],
   ['tool_brush','1024x1024','cleaning brush (top view)'],['tool_sponge','1024x1024','sponge (top view)'],['tool_cloth','1024x1024','polishing cloth (top view)'],['tool_screwdriver','1024x1024','screwdriver (top view)']]) {
   const opaque = f.startsWith('tex_') || f.startsWith('screen_');
-  add(`${f}.png`, s, !opaque, 2, 'detail', u);
+  add(`${f}.png`, s, !opaque, 2, f.startsWith('tool_') ? 'tool' : 'detail', u);
 }
+// the cleaning and repair tools still drawn in code (section 6.4)
+for (const [f, u] of [['tool_foamer','foam spray bottle'],['tool_mister','glass-cleaner spray'],['tool_hose','water spray gun'],['tool_dryer','hair dryer'],['tool_blower','air-blower bulb'],
+  ['tool_solder_iron','soldering iron'],['tool_slime_gel','cleaning gel'],['tool_wind_key','winding key'],['tool_pencil','pencil (tape rewind)'],['tool_screw_dish','screw dish']]) add(`${f}.png`, '1024x1024', true, 2, 'tool', u);
 writeFileSync(out, JSON.stringify({ inbox: 'reskin/inbox', assets: A }, null, 1) + '\n');
 const c = p => A.filter(a => a.priority === p).length;
 console.log('total', A.length, 'P1', c(1), 'P2', c(2), 'P3', c(3));

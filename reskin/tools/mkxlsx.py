@@ -1,10 +1,24 @@
-import json, sys
-from openpyxl import Workbook
+import json, os, sys
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.formatting.rule import FormulaRule
 rows = json.load(open(sys.argv[1], encoding='utf-8'))
 out = sys.argv[2]
+here = os.path.dirname(os.path.abspath(__file__))
+inbox = set(os.listdir(os.path.join(here, '..', 'inbox')))
+tools_meta = json.load(open(os.path.join(here, 'tools_meta.json'), encoding='utf-8'))
+# keep what the user filled in the previous file (status, own notes)
+prev = {}
+if os.path.exists(out):
+    try:
+        old = load_workbook(out)['Danh sách ảnh']
+        hdr = [c.value for c in old[1]]
+        ci, ni = hdr.index('Trạng thái'), hdr.index('Ghi chú của bạn')
+        for r in old.iter_rows(min_row=2, values_only=True):
+            if r[0]: prev[r[0]] = (r[ci], r[ni])
+    except Exception as e:
+        print('previous file not read:', e)
 F = 'Arial'
 hdr_fill = PatternFill('solid', fgColor='FBD9B0')
 thin = Side(style='thin', color='D9CBB8')
@@ -26,6 +40,8 @@ lines = [
  ('', False),
  ('Lưu ý', True),
  ('• Cột bạn sửa: chỉ "Trạng thái" và "Ghi chú của bạn". Các cột khác là thông tin cố định.', False),
+ ('• Trang "Dụng cụ": 14 dụng cụ làm sạch / sửa chữa, kèm chỗ dùng trong game và hướng đặt bắt buộc. Trạng thái ở đó tự lấy từ trang "Danh sách ảnh" (sửa trạng thái ở trang này).', False),
+ ('• Ảnh đã có trong reskin/inbox được tự đánh dấu "Xong" mỗi lần Claude tạo lại file.', False),
  ('• Nếu ChatGPT vẽ nền ca-rô giả hoặc nền trắng: yêu cầu lại nền magenta đặc #FF00FF, Claude sẽ tự tách nền.', False),
  ('• Ảnh nhân vật: cắt ngang eo đúng mép dưới, đầu cách mép trên ~5%, mọi trạng thái cùng khoảng cách camera.', False),
  ('• Chi tiết đầy đủ: restory/reskin/RESKIN_GUIDE.md', False),
@@ -41,7 +57,10 @@ d = wb.create_sheet('Danh sách ảnh')
 head = rows[0] + ['Ghi chú của bạn']
 d.append(head)
 for r in rows[1:]:
-    d.append(r + [None])
+    st, note = prev.get(r[0], (None, None))
+    # a file already in the inbox is done; otherwise what the user had set
+    r = list(r); r[2] = 'Xong' if r[0] in inbox else (st or r[2])
+    d.append(r + [note])
 n = len(rows)  # last data row index = n
 widths = [26, 8, 12, 48, 90, 52, 12, 10, 11, 28, 40, 30]
 for i, w in enumerate(widths):
@@ -68,6 +87,32 @@ for val, col in [('P1', 'FFD8A8'), ('P2', 'FFF1B8'), ('P3', 'D6F2EE')]:
 d.freeze_panes = 'B2'
 d.auto_filter.ref = f'A1:L{n}'
 
+# --- Dụng cụ: every tool the player holds, where it is used and which way it must face
+k = wb.create_sheet('Dụng cụ')
+k.append(['Tên file', 'Dụng cụ', 'Trạng thái', 'Dùng ở đâu trong game', 'Hướng đặt (để ghép đúng điểm làm việc)', 'Hiện trạng trong game', 'Ảnh đính kèm cho ChatGPT', 'Prompt (dán vào ChatGPT)', 'Vị trí lưu file', 'Kích thước'])
+tool_rows = [r for r in rows[1:] if r[0].startswith('tool_')]
+for i, r in enumerate(tool_rows, start=2):
+    m = tools_meta.get(r[0], ['', '', '', ''])
+    # the status is read from "Danh sách ảnh" (change it there): one source, no drift
+    k.append([r[0], m[0], f"=INDEX('Danh sách ảnh'!$C$2:$C${n},MATCH(A{i},'Danh sách ảnh'!$A$2:$A${n},0))", m[1], m[2], m[3], r[3], r[4], r[5], r[6]])
+kn = len(tool_rows) + 1
+for col, w in zip('ABCDEFGHIJ', [24, 18, 12, 40, 40, 18, 46, 90, 52, 12]): k.column_dimensions[col].width = w
+for cc in k[1]:
+    cc.font = Font(name=F, bold=True); cc.fill = hdr_fill
+    cc.alignment = Alignment(vertical='center', wrap_text=True)
+for row in k.iter_rows(min_row=2, max_row=kn):
+    for cc in row:
+        cc.font = Font(name=F, bold=(cc.column in (1, 2)), size=10)
+        cc.alignment = Alignment(wrap_text=cc.column in (4, 5, 7, 8, 9), vertical='top')
+        cc.border = Border(bottom=thin)
+    k.row_dimensions[row[0].row].height = 150
+for val, col in [('Xong', 'C8EFC8'), ('Đang làm', 'CFE3FA'), ('Cần sửa', 'F8C9C4')]:
+    k.conditional_formatting.add(f'C2:C{kn}', FormulaRule(formula=[f'$C2="{val}"'], fill=PatternFill('solid', fgColor=col)))
+for val, col in [('Đã gắn', 'C8EFC8'), ('Có ảnh, chưa gắn', 'FFF1B8'), ('Đang vẽ bằng code', 'F3E2D0')]:
+    k.conditional_formatting.add(f'F2:F{kn}', FormulaRule(formula=[f'$F2="{val}"'], fill=PatternFill('solid', fgColor=col)))
+k.freeze_panes = 'C2'
+k.auto_filter.ref = f'A1:J{kn}'
+
 # --- Tổng quan
 t = wb.create_sheet('Tổng quan')
 t.append(['Ưu tiên', 'Tổng', 'Xong', 'Đang làm', 'Cần sửa', 'Chưa làm', '% xong'])
@@ -86,7 +131,8 @@ for c in t[1]: c.fill = hdr_fill
 for r in range(2, 6): t.cell(row=r, column=7).number_format = '0%'
 for c in t[5]: c.border = Border(top=Side(style='thin'))
 for col, w in zip('ABCDEFG', [12, 8, 8, 11, 10, 11, 9]): t.column_dimensions[col].width = w
-wb.move_sheet('Tổng quan', offset=-1)
-wb.active = 1
+order = ['Hướng dẫn', 'Tổng quan', 'Danh sách ảnh', 'Dụng cụ']
+wb._sheets = [wb[nm] for nm in order]
+wb.active = 2
 wb.save(out)
 print('saved', out, n - 1, 'rows')

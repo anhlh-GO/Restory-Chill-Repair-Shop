@@ -18,7 +18,7 @@
     </style>
     <script>
       // The manifest, icons and offline cache are published next to the game on the web
-      // build only (see pwa/ and the workflow); inside the Falcon shell and the APK they are absent.
+      // build only (see pwa/ and the workflow); inside the app builds they are absent.
       (function () {
         var web = location.protocol === 'https:' && location.hostname !== 'localhost';
         if (!web) return;

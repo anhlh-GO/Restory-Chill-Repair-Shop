@@ -1,5 +1,6 @@
 # Every push to main: build the single-file web game, publish it to GitHub Pages,
 # and wrap it into an Android APK (Capacitor WebView) attached to the "latest" release.
+# Both use the standalone build (no studio SDK inside); `npm run build` stays the studio build.
 
 name: Build web & APK
 
@@ -27,7 +28,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm run build:standalone
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
@@ -62,7 +63,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
-      - run: npm run build
+      - run: npm run build:standalone
       - name: Capacitor Android project
         run: |
           npm install --no-save @capacitor/core@6.2.1 @capacitor/cli@6.2.1 @capacitor/android@6.2.1

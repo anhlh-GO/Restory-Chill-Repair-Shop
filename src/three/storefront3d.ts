@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { THREE } from './stage';
 import type { VisualId, AnimKind } from '../content/renovation';
+import { skin, skinTick, hasSkin } from '../content/skins';
 
 // ---------- palette (from the reference) ----------
 
@@ -78,6 +79,80 @@ function canvasTex(w: number, h: number, paint: (c: CanvasRenderingContext2D, w:
   return t;
 }
 
+// ---------- painted art (reskin/RESKIN_GUIDE.md 6.5) ----------
+// Each art texture is a canvas the art is painted into (plus the words the game writes on
+// signs). Art decodes asynchronously, so every one is repainted once more art comes in.
+
+type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+const artJobs: (() => void)[] = [];
+let artTick = -1;
+
+function artTex(name: string, w: number, h: number, over?: Paint, cover = false): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const c = cv.getContext('2d')!;
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const paint = () => {
+    c.clearRect(0, 0, w, h);
+    const im = skin(name);
+    if (im) {
+      if (cover) {
+        const k = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+        c.drawImage(im, (w - im.naturalWidth * k) / 2, (h - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+      } else c.drawImage(im, 0, 0, w, h);
+    }
+    over?.(c, w, h);
+    t.needsUpdate = true;
+  };
+  paint();
+  artJobs.push(paint);
+  return t;
+}
+
+/** Repaint the art textures once newly decoded art is in. */
+function refreshArt(): void {
+  const k = skinTick();
+  if (k === artTick) return;
+  artTick = k;
+  for (const p of artJobs) p();
+}
+
+/** Words on a painted sign: white (or gold) with a dark outline, fitted to `maxW`. */
+function signWord(c: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, maxW: number, fill = '#ffffff', stroke = COL.navy): void {
+  c.font = `900 ${size}px ${FONT}`;
+  const k = Math.min(1, maxW / Math.max(1, c.measureText(s).width));
+  c.font = `900 ${size * k}px ${FONT}`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  if (stroke) { c.lineWidth = size * k * 0.12; c.strokeStyle = stroke; c.strokeText(s, x, y); }
+  c.fillStyle = fill; c.fillText(s, x, y);
+}
+
+/**
+ * A painted prop standing in the street (a plant, the bench): a w x h card whose bottom
+ * edge sits on the ground at the group's origin, turned to face the camera, cutting out
+ * along the art's alpha (and casting a shadow of that shape).
+ */
+function sprite(name: string, w: number, h: number, over?: Paint): THREE.Group {
+  const res = 512;
+  const tex = artTex(name, w >= h ? res : Math.round((res * w) / h), w >= h ? Math.round((res * h) / w) : res, over);
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, alphaTest: 0.5, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  mesh.position.y = h / 2;
+  mesh.rotation.y = 0.4; // toward the 3/4 camera
+  mesh.castShadow = true;
+  const g = new THREE.Group();
+  g.add(mesh);
+  return g;
+}
+
+/** Art cards on the facade keep the art's proportions: width / height of each piece. */
+const ASPECT: Record<string, number> = {
+  shop_sign_old: 3.6, shop_sign_basic: 3.76, shop_sign_pro: 3.2, shop_sign_premium: 3.3, shop_awning: 3.5, shop_dropoff_sign: 3.76, shop_bunting: 3.7,
+};
+
 /** A flat textured card standing on the wall (z-facing). */
 function card(w: number, h: number, tex: THREE.Texture, o: { emissive?: boolean; transparent?: boolean } = {}): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), texMat(tex, { transparent: o.transparent ?? true, emissive: o.emissive }));
@@ -96,6 +171,8 @@ function rrect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 // ---------- textures ----------
 
 function wallTex(old: boolean, cracks: boolean): THREE.CanvasTexture {
+  const art = old && cracks ? 'shop_wall_old' : old ? 'shop_wall_patched' : 'shop_wall_new';
+  if (hasSkin(art)) return artTex(art, 768, 512);
   return canvasTex(512, 384, (c, w, h) => {
     c.fillStyle = old ? COL.oldWall : COL.cream;
     c.fillRect(0, 0, w, h);
@@ -134,6 +211,7 @@ function wallTex(old: boolean, cracks: boolean): THREE.CanvasTexture {
 }
 
 function shutterTex(kind: 'rust' | 'silver' | 'premium'): THREE.CanvasTexture {
+  if (hasSkin(`shop_shutter_${kind}`)) return artTex(`shop_shutter_${kind}`, 512, 512);
   return canvasTex(256, 256, (c, w, h) => {
     const base = kind === 'rust' ? '#8d7a68' : kind === 'silver' ? '#c3cad3' : '#6f8296';
     c.fillStyle = base;
@@ -165,6 +243,16 @@ function shutterTex(kind: 'rust' | 'silver' | 'premium'): THREE.CanvasTexture {
 }
 
 function signTex(kind: 'old' | 'basic' | 'pro' | 'premium'): THREE.CanvasTexture {
+  const art = `shop_sign_${kind}`;
+  if (hasSkin(art)) {
+    // the painted board keeps its empty face for the words (left end: wrench / emblem socket)
+    return artTex(art, 1024, Math.round(1024 / ASPECT[art]), (c, w, h) => {
+      if (kind === 'old') { c.globalAlpha = 0.62; signWord(c, 'REPAIR', w / 2, h * 0.54, h * 0.5, w * 0.6, '#7a3f22', ''); c.globalAlpha = 1; return; }
+      if (kind === 'basic') { signWord(c, 'REPAIR', w * 0.6, h * 0.53, h * 0.56, w * 0.6); return; }
+      signWord(c, 'REPAIR', w * 0.62, h * 0.4, h * 0.38, w * 0.62);
+      signWord(c, 'SHOP', w * 0.62, h * 0.74, h * 0.28, w * 0.4, COL.gold);
+    });
+  }
   const W = 1024, H = kind === 'old' || kind === 'basic' ? 256 : 320;
   return canvasTex(W, H, (c, w, h) => {
     if (kind === 'old') {
@@ -215,6 +303,7 @@ function signTex(kind: 'old' | 'basic' | 'pro' | 'premium'): THREE.CanvasTexture
 
 /** The brand badge: a gold-rimmed blue disc with a white gear and wrench. */
 function gearTex(): THREE.CanvasTexture {
+  if (hasSkin('shop_badge_gear')) return artTex('shop_badge_gear', 256, 256);
   return canvasTex(256, 256, (c, w, h) => {
     const cx = w / 2, cy = h / 2;
     c.fillStyle = COL.gold; c.beginPath(); c.arc(cx, cy, 126, 0, Math.PI * 2); c.fill();
@@ -240,6 +329,8 @@ function stripesTex(): THREE.CanvasTexture {
 
 type IconKind = 'phone' | 'pad' | 'camera' | 'laptop';
 function iconTex(k: IconKind): THREE.CanvasTexture {
+  const art = `shop_icon_${k === 'pad' ? 'gamepad' : k}`;
+  if (hasSkin(art)) return artTex(art, 192, 192);
   return canvasTex(128, 128, (c, w, h) => {
     rrect(c, 6, 6, w - 12, h - 12, 22);
     c.fillStyle = COL.blue; c.fill();
@@ -271,6 +362,7 @@ function boardTex(): THREE.CanvasTexture {
 }
 
 function screenTex(): THREE.CanvasTexture {
+  if (hasSkin('shop_station_screen')) return artTex('shop_station_screen', 384, 256);
   return canvasTex(256, 160, (c, w, h) => {
     c.fillStyle = '#0d2a3a'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#7cf5b0'; c.lineWidth = 5;
@@ -283,6 +375,7 @@ function screenTex(): THREE.CanvasTexture {
 
 /** Behind the shutter: the warm workshop, shelves of gadgets, an OPEN sign. */
 function interiorTex(): THREE.CanvasTexture {
+  if (hasSkin('shop_interior')) return artTex('shop_interior', 768, 640, undefined, true);
   return canvasTex(512, 420, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#f7dfaa'); g.addColorStop(1, '#d9a86a');
@@ -424,6 +517,12 @@ export class Storefront {
     for (let x = -18; x <= 18; x += 1.2) this.add(at(rbox(0.04, 0.012, 9, mat('#c6bfb0'), 0.005), x, 0.085, 1));
 
     // the backdrop: trees and neighbouring buildings, soft and simple
+    // (the painted backdrop, bg_shop_*, is drawn behind the 3D instead)
+    if (!hasSkin('bg_shop_day')) this.backdrop();
+    this.buildShop();
+  }
+
+  private backdrop(): void {
     const back = [[-10, 7, '#e8b49a'], [-6.5, 9, '#f0c8a8'], [9, 8, '#c9b6e0'], [12, 6, '#e8b49a'], [-14, 6, '#bfd3e8']] as const;
     for (const [x, h, col] of back) {
       const b = rbox(4, h, 4, mat(col), 0.12);
@@ -435,7 +534,9 @@ export class Storefront {
     // utility pole with sagging wires (stage-1 street feel, kept as scenery)
     const pole = cyl(0.12, 0.15, 7, mat(COL.woodDark));
     this.add(at(pole, -6.2, 3.5, 3.6));
+  }
 
+  private buildShop(): void {
     // ---------- the building ----------
     // walls: a slightly bevelled block; its front wears the wall texture states
     const body = rbox(BW, BH, BD, mat(COL.cream), 0.08);
@@ -476,6 +577,12 @@ export class Storefront {
 
     // ---------- stage 1: junk, cracks, the old lamp ----------
     // U01: junk in the yard (goes away)
+    if (hasSkin('shop_junk')) {
+      this.piece(this.before, 'yard', at(sprite('shop_junk', 2.2, 2.2 / 1.6), -2.2, 0.08, 3.1), 0);
+      const j2 = sprite('shop_junk', 1.8, 1.8 / 1.6);
+      j2.scale.x = -1;
+      this.piece(this.before, 'yard', at(j2, 2.3, 0.08, 3.3), 0.12);
+    } else {
     const junk: [number, number, number, number][] = [[-2.6, 0.35, 2.8, 0.6], [-2.1, 0.22, 3.3, 0.45], [2.4, 0.3, 3.0, 0.55], [2.0, 0.6, 2.9, 0.4], [-0.6, 0.12, 3.6, 0.25]];
     junk.forEach(([x, y, z, s], i) => {
       const box = rbox(s * 1.2, s, s, mat(i % 2 ? '#b98552' : '#a07040'), 0.04);
@@ -493,6 +600,7 @@ export class Storefront {
     cone.add(at(rbox(0.5, 0.06, 0.5, mat('#f07a1f'), 0.02), 0, 0.1, 0));
     cone.add(at(cyl(0.12, 0.15, 0.1, mat('#ffffff')), 0, 0.42, 0));
     this.piece(this.before, 'yard', at(cone, 3.1, 0, 3.6));
+    }
     // a small old work table that stays (it is a repair shop)
     this.add(at(rbox(1.1, 0.08, 0.6, mat(COL.wood), 0.03), -2.6, 0.75, 2.6));
     for (const dx of [-0.45, 0.45]) for (const dz of [-0.22, 0.22]) this.add(at(rbox(0.06, 0.72, 0.06, mat(COL.woodDark), 0.02), -2.6 + dx, 0.38, 2.6 + dz));
@@ -515,18 +623,32 @@ export class Storefront {
     // ---------- stage 2: signs ----------
     // the sign sits high on the facade, over the roof edge like the reference
     const SIGN_Y = BH - 0.12;
-    const oldSign = rbox(3.2, 0.8, 0.12, mat('#b9a37d'), 0.04);
+    const SA = hasSkin('shop_sign_old');
+    const oldSign = SA ? rbox(2.9, 0.62, 0.1, mat('#6e5238'), 0.04) : rbox(3.2, 0.8, 0.12, mat('#b9a37d'), 0.04);
     this.piece(this.before, 'sign1', at(oldSign, SX, SIGN_Y, FZ + 0.1));
-    const oldFace = card(3.1, 0.72, signTex('old'), { transparent: false });
+    const oldFace = SA ? card(3.2, 3.2 / ASPECT.shop_sign_old, signTex('old')) : card(3.1, 0.72, signTex('old'), { transparent: false });
+    if (SA) oldFace.rotation.z = -0.025;
     this.piece(this.before, 'sign1', at(oldFace, SX, SIGN_Y, FZ + 0.17));
     this.pick(oldSign, 'sign');
     const s1 = new THREE.Group();
+    if (hasSkin('shop_sign_basic')) {
+      s1.add(rbox(3.2, 0.74, 0.14, mat(COL.blueDark), 0.08));
+      s1.add(at(card(3.4, 3.4 / ASPECT.shop_sign_basic, signTex('basic'), { emissive: true }), 0, 0, 0.085));
+    } else {
     s1.add(rbox(3.4, 0.86, 0.16, mat(COL.blueDark), 0.08));
     s1.add(at(card(3.3, 0.78, signTex('basic'), { emissive: true }), 0, 0, 0.085));
+    }
     this.piece(this.after, 'sign1', at(s1, SX, SIGN_Y, FZ + 0.12));
     this.pick(s1, 'sign');
     // U11: the raised 3D REPAIR SHOP sign with a gold rim
     const s2 = new THREE.Group();
+    if (hasSkin('shop_sign_pro')) {
+      // the painted box sign; the brand badge sits in its round socket on the left
+      const w2 = 3.7, h2 = w2 / ASPECT.shop_sign_pro;
+      s2.add(rbox(w2 - 0.2, h2 - 0.14, 0.26, mat(COL.navy), 0.1));
+      s2.add(at(card(w2, h2, signTex('pro'), { emissive: true }), 0, 0, 0.14));
+      s2.add(at(card(h2 * 0.72, h2 * 0.72, gearTex(), { emissive: true }), (0.135 - 0.5) * w2, 0.0, 0.16));
+    } else {
     s2.add(rbox(3.9, 1.22, 0.3, mat(COL.gold, { metal: 0.2, rough: 0.4 }), 0.18));
     s2.add(at(rbox(3.72, 1.06, 0.3, mat(COL.blueDark), 0.14), 0, 0, 0.04));
     s2.add(at(card(3.6, 1.0, signTex('pro'), { emissive: true }), 0, 0, 0.2));
@@ -534,10 +656,17 @@ export class Storefront {
     gear.rotation.x = Math.PI / 2;
     s2.add(at(gear, -1.95, 0, 0.18));
     s2.add(at(card(1.08, 1.08, gearTex(), { emissive: true }), -1.95, 0, 0.265));
+    }
     this.piece(this.after, 'sign2', at(s2, SX, SIGN_Y + 0.05, FZ + 0.16));
     this.pick(s2, 'sign');
     // U19: bigger, lit, a brand badge on the corner
     const s3 = new THREE.Group();
+    if (hasSkin('shop_sign_premium')) {
+      const w3 = 4.3, h3 = w3 / ASPECT.shop_sign_premium;
+      s3.add(rbox(w3 - 0.24, h3 - 0.16, 0.3, mat(COL.navy, { emissive: '#ffcf6b', ei: 0.08 }), 0.12));
+      s3.add(at(card(w3, h3, signTex('premium'), { emissive: true }), 0, 0, 0.16));
+      s3.add(at(card(h3 * 0.74, h3 * 0.74, gearTex(), { emissive: true }), (0.135 - 0.5) * w3, 0.0, 0.18));
+    } else {
     s3.add(rbox(4.4, 1.4, 0.36, mat(COL.gold, { metal: 0.25, rough: 0.35, emissive: '#ffcf6b', ei: 0.25 }), 0.2));
     s3.add(at(rbox(4.2, 1.22, 0.36, mat(COL.blue), 0.16), 0, 0, 0.04));
     s3.add(at(card(4.05, 1.15, signTex('premium'), { emissive: true }), 0, 0, 0.23));
@@ -545,12 +674,23 @@ export class Storefront {
     badge.rotation.x = Math.PI / 2;
     s3.add(at(badge, -2.25, 0.05, 0.2));
     s3.add(at(card(1.36, 1.36, gearTex(), { emissive: true }), -2.25, 0.05, 0.325));
+    }
     this.piece(this.after, 'sign3', at(s3, SX, SIGN_Y + 0.1, FZ + 0.2));
     this.pick(s3, 'sign');
 
     // ---------- stage 3 ----------
     // U07: striped awning over the shutter
     const aw = new THREE.Group();
+    if (hasSkin('shop_awning')) {
+      // the painted awning: its front face, leaning out over the shutter
+      const front = card(3.8, 3.8 / ASPECT.shop_awning, artTex('shop_awning', 1024, Math.round(1024 / ASPECT.shop_awning)));
+      (front.material as THREE.MeshStandardMaterial).alphaTest = 0.5;
+      (front.material as THREE.MeshStandardMaterial).transparent = false;
+      front.rotation.x = -0.32;
+      front.position.set(0, -0.12, 0.5);
+      front.castShadow = true;
+      aw.add(front);
+    } else {
     const awTex = stripesTex();
     awTex.wrapS = THREE.RepeatWrapping;
     awTex.repeat.set(2, 1);
@@ -562,6 +702,7 @@ export class Storefront {
       const scal = new THREE.Mesh(new THREE.CircleGeometry(0.23, 16, Math.PI, Math.PI), mat(i % 2 ? COL.white : COL.blue));
       scal.position.set(-1.57 + i * 0.45, -0.43, 0.86);
       aw.add(scal);
+    }
     }
     aw.add(at(rbox(3.7, 0.08, 0.08, mat(COL.steel, { metal: 0.4 }), 0.03), 0, 0.42, 0));
     this.piece(this.after, 'awning', at(aw, SX, SH + 0.26, FZ + 0.05));
@@ -577,14 +718,25 @@ export class Storefront {
     });
     // U09: FIX / CLEAN / RESTORE standing board
     const board = new THREE.Group();
+    if (hasSkin('shop_board_services')) {
+      board.add(sprite('shop_board_services', 1.0, 1.0 / 0.797, (c, w, h) => {
+        ['FIX', 'CLEAN', 'RESTORE'].forEach((s, i) => signWord(c, s, w * 0.47, h * (0.235 + i * 0.158), h * 0.085, w * 0.56, '#fbfaf5', ''));
+      }));
+    } else {
     const bf = card(0.7, 0.98, boardTex(), { transparent: false });
     bf.position.set(0, 0.62, 0.02); bf.rotation.x = -0.12;
     board.add(bf);
     for (const dx of [-0.32, 0.32]) board.add(at(rbox(0.05, 1.2, 0.05, mat(COL.wood), 0.02), dx, 0.6, 0));
+    }
     board.rotation.y = -0.35;
     this.piece(this.after, 'board', at(board, 2.35, 0.08, 3.35));
     this.pick(board, 'front');
     // U10: plants, a tidy toolbox, a small display shelf
+    if (hasSkin('shop_plant_big')) {
+      this.piece(this.after, 'deco', at(sprite('shop_plant_big', 1.0, 1.0 / 0.716), -3.5, 0.08, 2.7), 0);
+      this.piece(this.after, 'deco', at(sprite('shop_plant_small', 1.2, 1.2 / 1.786), 1.2, 0.08, 2.75), 0.12);
+      this.piece(this.after, 'deco', at(sprite('shop_deco_shelf', 1.25, 1.25 / 0.974), 2.5, 0.08, 2.4), 0.3);
+    } else {
     this.piece(this.after, 'deco', at(this.plant(0.9), -3.4, 0.08, 2.6), 0);
     this.piece(this.after, 'deco', at(this.plant(0.75), 1.3, 0.08, 2.75), 0.12);
     const tb = new THREE.Group();
@@ -598,6 +750,7 @@ export class Storefront {
     shelf.add(at(rbox(0.26, 0.18, 0.2, mat('#f4c430'), 0.05), 0.22, 0.95, 0));
     shelf.add(at(rbox(0.22, 0.16, 0.2, mat('#e0569b'), 0.05), -0.18, 0.95, 0));
     this.piece(this.after, 'deco', at(shelf, 2.4, 0.08, 2.4, -0.2), 0.36);
+    }
 
     // ---------- stage 4 ----------
     // U12: LED trim on the sign and roof washers (lit pieces)
@@ -631,8 +784,13 @@ export class Storefront {
     const annex = new THREE.Group();
     annex.add(at(rbox(2.6, 3.0, 3.4, mat(COL.cream), 0.08), 0, 1.5, 0));
     annex.add(at(rbox(2.8, 0.26, 3.6, mat(COL.creamDark), 0.08), 0, 3.1, 0));
+    if (hasSkin('shop_dropoff_sign')) {
+      annex.add(at(rbox(2.3, 0.5, 0.12, mat(COL.blueDark), 0.06), 0, 2.6, 1.72));
+      annex.add(at(card(2.5, 2.5 / ASPECT.shop_dropoff_sign, artTex('shop_dropoff_sign', 1024, 272, (c, w, h) => signWord(c, 'DROP-OFF', w * 0.6, h * 0.52, h * 0.46, w * 0.6)), { emissive: true }), 0, 2.6, 1.8));
+    } else {
     annex.add(at(rbox(2.7, 0.5, 0.14, mat(COL.blue), 0.06), 0, 2.6, 1.72));
     annex.add(at(card(2.4, 0.36, canvasTex(512, 80, (c, w, h) => { c.fillStyle = COL.blue; c.fillRect(0, 0, w, h); c.font = `900 54px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('DROP-OFF', w / 2, h / 2 + 3); }), { emissive: true }), 0, 2.6, 1.8));
+    }
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.5), new THREE.MeshStandardMaterial({ color: '#9fd3f2', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.35 }));
     glass.position.set(0, 1.4, 1.72);
     annex.add(glass);
@@ -676,6 +834,14 @@ export class Storefront {
     // ---------- stage 6 ----------
     // U20: shutter material only (see refresh)
     // U21: standing sign, waiting bench, yard lights
+    if (hasSkin('shop_standing_sign')) {
+      const os = sprite('shop_standing_sign', 0.86, 0.86 / 0.461, (c, w, h) => {
+        ['FIX', 'CLEAN', 'RESTORE', 'RECYCLE'].forEach((s, i) => signWord(c, s, w * 0.5, h * (0.23 + i * 0.1), h * 0.052, w * 0.66, i % 2 ? COL.gold : '#ffffff', ''));
+      });
+      this.piece(this.after, 'finish', at(os, 3.4, 0.08, 3.0), 0);
+      this.piece(this.after, 'finish', at(sprite('shop_bench', 1.8, 1.8 / 1.662), -1.0, 0.08, 3.9), 0.14);
+      for (const x of [-4.2, 4.2]) this.piece(this.after, 'finish', at(sprite('shop_yard_light', 1.0, 1.0 / 0.461), x, 0.08, 4.4), 0.26);
+    } else {
     const os = new THREE.Group();
     os.add(at(rbox(0.9, 1.4, 0.14, mat(COL.blueDark), 0.06), 0, 0.9, 0));
     os.add(at(card(0.84, 1.3, openSignTex(), { emissive: true }), 0, 0.9, 0.075));
@@ -692,10 +858,23 @@ export class Storefront {
       post.add(at(sphere(0.16, mat('#fff3c0', { emissive: '#ffcf6b', ei: 1.2 })), 0, 2.05, 0));
       this.piece(this.after, 'finish', at(post, x, 0.08, 4.4), 0.26);
     }
+    }
     // U22: bunting across the front and balloons
     const bunt = new THREE.Group();
     const cols = [COL.blue, COL.gold, '#e0569b', '#4fbf9f', COL.white];
-    for (let i = 0; i < 14; i++) {
+    if (hasSkin('shop_bunting')) {
+      const bw = 7.4, b = card(bw, bw / ASPECT.shop_bunting, artTex('shop_bunting', 1024, Math.round(1024 / ASPECT.shop_bunting)), { emissive: true });
+      (b.material as THREE.MeshStandardMaterial).alphaTest = 0.5;
+      (b.material as THREE.MeshStandardMaterial).transparent = false;
+      b.position.set(SX, BH + 1.25, FZ + 0.55);
+      bunt.add(b);
+    }
+    if (hasSkin('shop_open_sign')) {
+      const o = card(0.8, 0.8 / 1.073, artTex('shop_open_sign', 384, 358, (c, w, h) => signWord(c, 'OPEN', w * 0.5, h * 0.71, h * 0.2, w * 0.55, '#ffffff', '#2f7a52')), { emissive: true });
+      o.position.set(SX - 3.0 / 2 - 0.55, 1.75, FZ + 0.04);
+      bunt.add(o);
+    }
+    for (let i = 0; i < (hasSkin('shop_bunting') ? 0 : 14); i++) {
       const tri = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 3), mat(cols[i % cols.length]));
       tri.rotation.x = Math.PI;
       tri.position.set(-3.4 + i * 0.52, BH + 0.55 - Math.sin((i / 13) * Math.PI) * 0.3, FZ + 0.45);
@@ -912,6 +1091,7 @@ export class Storefront {
 
   render(w: number, h: number, dpr: number, dt: number): HTMLCanvasElement {
     this.time += dt;
+    refreshArt();
     const px = Math.min(dpr, 2);
     const cw = Math.round(w * px), ch = Math.round(h * px);
     if (this.renderer.domElement.width !== cw || this.renderer.domElement.height !== ch) this.renderer.setSize(cw, ch, false);

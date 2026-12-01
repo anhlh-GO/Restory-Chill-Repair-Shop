@@ -17,6 +17,11 @@ import { UPGRADES, STAGES, byId, statusOf, lockReason, currentDay, currentStage,
 import { LEVELS } from '../content/story';
 import { storefront, AREA, type Area } from '../three/storefront3d';
 import { showcaseThumb } from '../three/showcase3d';
+import { skin, nine, three, fitImg, coverImg } from '../content/skins';
+
+/** The renovation frames (image pixels, after process.py). */
+const CARD_INS = { l: 40, t: 82, r: 40, b: 40 };
+const POPUP_INS = { l: 40, t: 132, r: 40, b: 40 };
 
 export interface RenovationHost {
   money(): number;
@@ -54,6 +59,8 @@ export class Renovation {
   banner: { stage: number; left: number } | null = null;
   press = '';
   lastBuy = 0;
+  /** Painted effects over the view: dust puffs while building, a sparkle when done. */
+  fx: { name: string; x: number; y: number; t: number; life: number; size: number; vx: number; vy: number; spin: number }[] = [];
 
   constructor(host: RenovationHost) {
     this.host = host;
@@ -149,9 +156,14 @@ export class Renovation {
       this.banner.left -= dt;
       if (this.banner.left <= 0) this.banner = null;
     }
+    for (const f of this.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+    this.fx = this.fx.filter((f) => f.t < f.life);
     if (this.anim) {
       const a = this.anim;
       const before = a.t;
+      // building raises dust where the work is
+      const dusty = a.d.anim === 'sweep' || a.d.anim === 'plaster' || a.d.anim === 'paint' || a.d.anim === 'shutter' || a.d.anim === 'pop';
+      if (dusty && Math.floor(before * 9) !== Math.floor(a.t * 9)) this.puff('fx_reno_dust', a.d, 70, 1.1);
       a.t = Math.min(1, a.t + dt / (DUR[a.d.anim] ?? 1.6));
       this.animSounds(a.d, before, a.t);
       if (a.t >= 1) this.finishAnim();
@@ -209,6 +221,8 @@ export class Renovation {
     const d = a.d;
     track('shop_upgrade_complete', d, { player_day: this.day, cash_after: this.host.money() });
     sfx.sparkle();
+    this.puff('fx_reno_sparkle', d, 120, 0.9, true);
+    if (d.anim === 'grand') for (let i = 0; i < 4; i++) this.puff('fx_reno_confetti', d, 200, 2.2);
     emit('star', view.W / 2, this.viewRect().y + this.viewRect().h * 0.45, 18, { color: ['#ffd23f', '#fff'], speed: 220, size: 7 });
     toast(`✨ ${tr(d.name)}`, view.W / 2, this.viewRect().y + 40 * view.U, 16 * view.U, 1.8);
     // a whole stage done: the interior gets its reward too
@@ -226,6 +240,35 @@ export class Renovation {
   }
   bannered = new Set<number>();
 
+  /** One painted effect at the upgrade's spot on the view. */
+  puff(name: string, d: UpgradeDef, size: number, life: number, still = false): void {
+    if (!skin(name)) return;
+    const sf = storefront();
+    const v = this.viewRect();
+    const p = sf ? sf.areaScreen(AREA[d.visual]) : { x: 0.5, y: 0.5 };
+    const U = view.U;
+    const r = Math.random;
+    this.fx.push({
+      name, x: v.x + p.x * v.w + (still ? 0 : (r() - 0.5) * 80 * U), y: v.y + p.y * v.h + (still ? 0 : (r() - 0.5) * 50 * U),
+      t: 0, life, size: size * U * (0.8 + r() * 0.4), vx: still ? 0 : (r() - 0.5) * 50 * U, vy: still ? 0 : -20 * U - r() * 30 * U, spin: (r() - 0.5) * 2,
+    });
+  }
+
+  drawFx(c: C): void {
+    for (const f of this.fx) {
+      const im = skin(f.name);
+      if (!im) continue;
+      const k = f.t / f.life;
+      const s = f.size * (f.name === 'fx_reno_sparkle' ? 0.4 + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.9 : 0.7 + k * 0.6);
+      c.save();
+      c.globalAlpha *= Math.min(1, (1 - k) * 2) * Math.min(1, k * 8);
+      c.translate(f.x, f.y);
+      c.rotate(f.spin * f.t);
+      fitImg(c, im, 0, 0, s, s);
+      c.restore();
+    }
+  }
+
   lockLine(d: UpgradeDef): string {
     const why = lockReason(d, this.day);
     if (!why) return '';
@@ -242,12 +285,27 @@ export class Renovation {
     c.save();
     c.globalAlpha = Math.min(1, this.open * 1.4);
     // daylight sky behind the 3D street
+    const v = this.viewRect();
+    const bg = skin('bg_shop_day');
+    if (bg) {
+      // the painted street behind the shop, filling the 3D view's band; the card area below it
+      c.save();
+      c.beginPath(); c.rect(0, 0, W, v.y + v.h); c.clip();
+      const k = Math.max(W / bg.naturalWidth, (v.y + v.h) / bg.naturalHeight);
+      c.drawImage(bg, (W - bg.naturalWidth * k) / 2, v.y + v.h - bg.naturalHeight * k * 0.97, bg.naturalWidth * k, bg.naturalHeight * k);
+      c.restore();
+      const g = c.createLinearGradient(0, v.y + v.h - 30 * U, 0, H);
+      g.addColorStop(0, '#e9d9b8'); g.addColorStop(1, '#d8c29a');
+      c.fillStyle = g;
+      c.fillRect(0, v.y + v.h - 1, W, H - v.y - v.h + 1);
+    } else {
     const sky = c.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#7fc4f0'); sky.addColorStop(0.55, '#cfe9f7'); sky.addColorStop(1, '#f3e6c8');
     c.fillStyle = sky;
     c.fillRect(0, 0, W, H);
     for (const [x, y, s] of [[0.15, 0.16, 1], [0.7, 0.12, 1.3], [0.92, 0.26, 0.8]] as const) this.cloud(c, W * x, H * y, s * U);
-    const v = this.viewRect();
+    }
+    void coverImg;
     const sf = storefront();
     const have = this.visuals(this.preview > 0 ? this.sel.visual : undefined);
     if (sf) {
@@ -256,6 +314,7 @@ export class Renovation {
       const img = sf.render(v.w, v.h, view.dpr, 1 / 60);
       c.drawImage(img, v.x, v.y, v.w, v.h);
       if (!a) this.drawPins(c, sf);
+      this.drawFx(c);
     } else {
       text(c, '🏪', W / 2, v.y + v.h / 2, 80 * U, '#000');
     }
@@ -279,10 +338,19 @@ export class Renovation {
     const st = Math.min(6, currentStage());
     const S = STAGES[st - 1];
     // the stage title in a blue tab, like the reference boards
+    const rib = skin('ui_reno_banner');
+    if (rib) {
+      const bw = W - 64 * U, bh = 62 * U;
+      three(c, rib, 4 * U, top + 34 * U - bh / 2, bw, bh, 118, 118);
+      const cx = 4 * U + bw / 2;
+      text(c, currentStage() > 6 ? t('renoAllDone') : tr(S.name), cx, top + 24 * U, 16 * U, '#ffd23f', { font: 'bold', maxW: bw - 120 * U });
+      text(c, tr(S.sub), cx, top + 43 * U, 12 * U, '#e8f0ff', { maxW: bw - 120 * U });
+    } else {
     c.fillStyle = 'rgba(20,40,90,0.88)';
     c.beginPath(); rrc(c, W / 2 - 34 * U, top + 34 * U, W - 92 * U, 52 * U, 12 * U); c.fill();
     text(c, currentStage() > 6 ? t('renoAllDone') : tr(S.name), 20 * U, top + 24 * U, 17 * U, '#ffd23f', { font: 'bold', align: 'left', maxW: W - 110 * U });
     text(c, tr(S.sub), 20 * U, top + 45 * U, 13 * U, '#e8f0ff', { align: 'left', maxW: W - 110 * U });
+    }
     closeBtn(c, W - 30 * U, top + 34 * U, U);
     // shop level + progress
     const n = renoDone().size;
@@ -290,6 +358,18 @@ export class Renovation {
     const label = t('renoLevel', n, UPGRADES.length);
     setFont(c, 12 * U, 'bold');
     const lw = c.measureText(label).width + 10 * U;
+    const frame = skin('ui_reno_bar_frame'), fill = skin('ui_reno_bar_fill');
+    if (frame && fill) {
+      // the wooden bar with its little house, the mint jelly filling the groove
+      const fx0 = bx, fh = 26 * U, fw0 = W - 158 * U - bx, s = fh / frame.naturalHeight;
+      const gx = fx0 + 104 * s, gw = fw0 - 104 * s - 30 * s, gy = by - fh / 2 + 28 * s, gh = 68 * s;
+      three(c, frame, fx0, by - fh / 2, fw0, fh, 110, 40);
+      const fw = Math.max(gh * 1.2, gw * (n / UPGRADES.length));
+      if (n > 0) three(c, fill, gx, gy, fw, gh, 40, 40);
+      text(c, label, gx + gw / 2, by + 1, 11 * U, '#ffffff', { font: 'bold', shadow: true });
+      drawCash(c, W - 132 * U, top + 60 * U, this.host.money(), U * 0.8, this.host.cashPulse());
+      return;
+    }
     text(c, label, bx, by, 12 * U, '#1f3866', { font: 'bold', align: 'left' });
     c.fillStyle = 'rgba(31,56,102,0.25)';
     c.beginPath(); rrc(c, bx + lw + bw / 2, by, bw, 10 * U, 5 * U); c.fill();
@@ -318,6 +398,19 @@ export class Renovation {
       const ok = d.price <= cash;
       const sel = this.sel.id === d.id;
       const bob = Math.sin(this.time * 4 + x) * 3 * U;
+      const pin = skin(ok ? 'ui_reno_pin' : 'ui_reno_pin_locked');
+      if (pin) {
+        // a map pin standing on the spot, its tip on it; the picked one bigger and glowing
+        const ph = (sel ? 50 : 42) * U, pw = (ph * pin.naturalWidth) / pin.naturalHeight;
+        c.save();
+        c.translate(x, y + 18 * U + bob);
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.beginPath(); c.ellipse(0, 0, 9 * U, 3.5 * U, 0, 0, Math.PI * 2); c.fill();
+        if (sel) { c.shadowColor = 'rgba(255,230,120,0.95)'; c.shadowBlur = 14 * U; }
+        c.drawImage(pin, -pw / 2, -ph, pw, ph);
+        c.restore();
+        continue;
+      }
       c.save();
       c.translate(x, y + bob);
       c.fillStyle = 'rgba(0,0,0,0.25)';
@@ -338,24 +431,50 @@ export class Renovation {
     const st = statusOf(d, day);
     c.save();
     c.translate(r.x, r.y);
+    const cardArt = skin('ui_reno_card');
+    if (cardArt) {
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      c.beginPath(); rrc(c, -2, 6, r.w - 6 * U, r.h - 6 * U, 18 * U); c.fill();
+      nine(c, cardArt, -r.w / 2, -r.h / 2, r.w, r.h, CARD_INS, 0.5);
+    } else {
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.beginPath(); rrc(c, -2, 6, r.w, r.h, 18 * U); c.fill();
     c.fillStyle = '#2a6fd6';
     c.beginPath(); rrc(c, 0, 0, r.w, r.h, 18 * U); c.fill();
     c.fillStyle = '#fbf6ea';
     c.beginPath(); rrc(c, 0, 0, r.w - 10 * U, r.h - 10 * U, 14 * U); c.fill();
+    }
     const top = -r.h / 2;
-    text(c, `${d.id} · ${t('renoStageN', d.stage)}`, 0, top + 22 * U, 12 * U, '#5a6a8a', { font: 'bold' });
-    text(c, tr(d.name), 0, top + 46 * U, 20 * U, '#1f3866', { font: 'bold', maxW: r.w - 100 * U });
+    // the upgrade's picture on the left; the words move over to make room
+    const pic = skin(`icon_up_${d.visual}`);
+    const ox = pic ? 30 * U : 0, mw = pic ? 70 * U : 0;
+    if (pic) {
+      c.save();
+      if (st === 'locked') c.globalAlpha *= 0.55;
+      fitImg(c, pic, -r.w / 2 + 52 * U, top + 90 * U, 70 * U, 70 * U);
+      c.restore();
+    }
+    text(c, `${d.id} · ${t('renoStageN', d.stage)}`, 0, top + 22 * U, 12 * U, cardArt ? '#ffffff' : '#5a6a8a', { font: 'bold' });
+    text(c, tr(d.name), ox, top + (cardArt ? 60 : 50) * U, 20 * U, '#1f3866', { font: 'bold', maxW: r.w - 100 * U - mw });
     setFont(c, 15 * U, 'hand');
-    wrap(c, tr(d.desc), r.w - 48 * U).slice(0, 2).forEach((ln, i) => text(c, ln, 0, top + 74 * U + i * 18 * U, 15 * U, '#3b2a1e'));
+    wrap(c, tr(d.desc), r.w - 48 * U - mw).slice(0, 2).forEach((ln, i) => text(c, ln, ox, top + (cardArt ? 86 : 76) * U + i * 18 * U, 15 * U, '#3b2a1e'));
     const line = this.anim ? t('renoWorking') : st === 'done' ? t('renoDoneTag') : st === 'locked' ? '🔒 ' + this.lockLine(d) : d.price === 0 ? t('renoFree') : '';
-    if (line) text(c, line, 0, top + 116 * U, 14 * U, st === 'done' ? '#2f7a2f' : '#b0602a', { font: 'bold', maxW: r.w - 30 * U });
+    if (line) text(c, line, ox, top + (cardArt ? 124 : 116) * U, 14 * U, st === 'done' ? '#2f7a2f' : '#b0602a', { font: 'bold', maxW: r.w - 30 * U });
     c.restore();
     const b = this.buttons();
     // ‹ › to walk through the upgrades
+    const arrow = skin('ui_reno_arrow');
     for (const k of ['prev', 'next'] as const) {
       const q = b[k];
+      if (arrow) {
+        const s = (this.press === k ? 34 : 38) * U;
+        c.save();
+        c.translate(q.x, q.y);
+        if (k === 'prev') c.scale(-1, 1);
+        fitImg(c, arrow, 0, 0, s, s);
+        c.restore();
+        continue;
+      }
       c.fillStyle = this.press === k ? '#1f4fa3' : '#2a6fd6';
       c.beginPath(); c.arc(q.x, q.y, 16 * U, 0, Math.PI * 2); c.fill();
       text(c, k === 'prev' ? '‹' : '›', q.x, q.y - 1 * U, 24 * U, '#fff', { font: 'bold' });
@@ -375,6 +494,22 @@ export class Renovation {
     const v = this.viewRect();
     c.save();
     c.globalAlpha *= k;
+    const pop = skin('ui_reno_popup');
+    if (pop) {
+      const pw = Math.min(W - 40 * U, 340 * U), ph = 250 * U, py = v.y + v.h * 0.42;
+      c.translate(W / 2, py);
+      c.scale(0.85 + 0.15 * k, 0.85 + 0.15 * k);
+      nine(c, pop, -pw / 2, -ph / 2, pw, ph, POPUP_INS, 0.62);
+      const medal = skin('ui_reno_medal');
+      if (medal) { fitImg(c, medal, 0, -ph / 2 + 112 * U, 62 * U, 62 * U); text(c, String(b.stage), 0, -ph / 2 + 106 * U, 24 * U, '#1f3866', { font: 'bold' }); }
+      text(c, t('renoStageDone', tr(S.name)), 0, -ph / 2 + 160 * U, 16 * U, '#1f3866', { font: 'bold', maxW: pw - 50 * U });
+      const names = S.reward.map((r) => tr(SHOP[r.track as Track].tiers[r.tier - 1].name)).join(', ');
+      text(c, t('renoReward', names), 0, -ph / 2 + 190 * U, 13 * U, '#6a4a2a', { maxW: pw - 50 * U });
+      const conf = skin('fx_reno_confetti');
+      if (conf) { c.globalAlpha *= 0.85; fitImg(c, conf, 0, -ph / 2 + 60 * U + (2.8 - b.left) * 30 * U, pw * 1.1, pw * 1.1); }
+      c.restore();
+      return;
+    }
     const y = v.y + v.h * 0.32;
     c.fillStyle = 'rgba(20,40,90,0.92)';
     c.beginPath(); rrc(c, W / 2, y, W - 40 * U, 96 * U, 16 * U); c.fill();

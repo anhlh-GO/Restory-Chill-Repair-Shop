@@ -3,7 +3,7 @@
 
 import { type C, rr, rrc, shade, text, screwHead, rng, setFont, FONT_BOLD } from '../core/draw';
 import { view } from '../core/view';
-import { skin, three, nine, CAPS, INSETS, drawIcon } from '../content/skins';
+import { skin, three, nine, CAPS, INSETS, drawIcon, drawStickArt } from '../content/skins';
 
 let bgCache: HTMLCanvasElement | null = null;
 let bgKey = '';
@@ -215,6 +215,26 @@ export function drawBox(c: C, x: number, y: number, s: number, open: number, tim
 
 export function drawDish(c: C, x: number, y: number, r: number, screws: number, glow = 0): void {
   c.save();
+  const art = skin('tool_screw_dish');
+  if (art) {
+    // the painted dish: its bowl spans the image; the screws sit inside it
+    const d = r * 2.25, dh = (d * art.naturalHeight) / art.naturalWidth;
+    c.fillStyle = 'rgba(10,20,50,0.3)';
+    c.beginPath(); c.ellipse(x - 4, y + 8, r * 1.08, r * 1.02, 0, 0, Math.PI * 2); c.fill();
+    c.drawImage(art, x - d / 2, y - dh / 2, d, dh);
+    const rn = rng(77);
+    for (let i = 0; i < screws; i++) {
+      const a = rn() * Math.PI * 2, dd = rn() * r * 0.5;
+      screwHead(c, x + Math.cos(a) * dd, y + Math.sin(a) * dd, r * 0.16, rn() * 3, '#d9a0c8');
+    }
+    if (glow > 0) {
+      c.strokeStyle = `rgba(255,236,150,${glow})`;
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(x, y, r * 1.1, 0, Math.PI * 2); c.stroke();
+    }
+    c.restore();
+    return;
+  }
   c.fillStyle = 'rgba(10,20,50,0.4)';
   c.beginPath(); c.arc(x - 5, y + 7, r, 0, Math.PI * 2); c.fill();
   const g = c.createRadialGradient(x - r * 0.4, y - r * 0.5, 2, x, y, r);
@@ -245,6 +265,7 @@ export function drawDish(c: C, x: number, y: number, r: number, screws: number, 
  * turns it upright (seen from above: just the round handle top), `twist` spins it.
  */
 export function drawScrewdriver(c: C, x: number, y: number, ang: number, s: number, stand: number, twist: number, prog: number): void {
+  if (stand < 0.5 && drawStickArt(c, 'tool_screwdriver', x, y, ang, 132 * s * (1 - stand * 1.4), 10 * s)) return;
   c.save();
   c.translate(x, y);
   if (stand < 0.5) {

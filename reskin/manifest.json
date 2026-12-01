@@ -1992,6 +1992,550 @@
    "priority": 2,
    "group": "tool",
    "use": "screw dish"
+  },
+  {
+   "file": "bg_shop_day.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Nền trời & phố sau tiệm – trưa (Nền trời gradient và các khối nhà vuông phía sau tiệm (ban ngày, màn nâng cấp))"
+  },
+  {
+   "file": "bg_shop_sunset.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Nền trời & phố sau tiệm – hoàng hôn (Trời hoàng hôn khi tiệm kéo cửa cuốn xuống)"
+  },
+  {
+   "file": "bg_shop_night.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Nền trời & phố sau tiệm – đêm (Trời đêm khi tiệm đóng cửa)"
+  },
+  {
+   "file": "bg_shop_morning.png",
+   "size": "1024x1536",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Nền trời & phố sau tiệm – sáng sớm (Trời buổi sáng khi tiệm mở cửa cuốn)"
+  },
+  {
+   "file": "shop_wall_old.png",
+   "size": "1536x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Tường mặt tiền – cũ nứt (Texture tường trước và tường bên (vữa nứt, bong))"
+  },
+  {
+   "file": "shop_wall_patched.png",
+   "size": "1536x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Tường mặt tiền – đã trám (Texture tường sau khi trám, chưa sơn)"
+  },
+  {
+   "file": "shop_wall_new.png",
+   "size": "1536x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Tường mặt tiền – sơn mới (Texture tường kem + chân tường xanh)"
+  },
+  {
+   "file": "shop_shutter_rust.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Cửa cuốn – gỉ sét (Texture cửa cuốn cũ)"
+  },
+  {
+   "file": "shop_shutter_silver.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Cửa cuốn – bạc (Texture cửa cuốn đã sửa)"
+  },
+  {
+   "file": "shop_shutter_premium.png",
+   "size": "1024x1024",
+   "alpha": false,
+   "priority": 2,
+   "group": "shop",
+   "use": "Cửa cuốn – cao cấp (Texture cửa cuốn xanh xám có logo)"
+  },
+  {
+   "file": "shop_sign_old.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Biển hiệu cũ (gỗ) (Biển gỗ REPAIR cũ (game viết chữ))"
+  },
+  {
+   "file": "shop_sign_basic.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Biển hiệu xanh (Biển REPAIR xanh có cờ lê (game viết chữ))"
+  },
+  {
+   "file": "shop_sign_pro.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Biển hiệu 3D (Biển hộp 3D (game viết chữ, gắn huy hiệu))"
+  },
+  {
+   "file": "shop_sign_premium.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Biển hiệu cao cấp có đèn (Biển navy viền vàng phát sáng (game viết chữ))"
+  },
+  {
+   "file": "shop_badge_gear.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Huy hiệu bánh răng (Huy hiệu tròn bánh răng + cờ lê cạnh biển hiệu)"
+  },
+  {
+   "file": "shop_awning.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Mái che sọc (Mặt trước mái che sọc xanh trắng)"
+  },
+  {
+   "file": "ui_reno_banner.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Dải tên giai đoạn (Dải navy 'Stage 1 – The Old Corner' trên cùng (co giãn ngang))"
+  },
+  {
+   "file": "ui_reno_card.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Khung thẻ nâng cấp (Khung thẻ xanh ở dưới (tên, mô tả, nút Xem trước / Mua) – 9-slice)"
+  },
+  {
+   "file": "ui_reno_bar_frame.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Khung thanh cấp tiệm (Khung thanh 'Shop Lv 0/22' (co giãn ngang))"
+  },
+  {
+   "file": "ui_reno_bar_fill.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Ruột thanh cấp tiệm (Phần đầy của thanh cấp tiệm (co giãn ngang))"
+  },
+  {
+   "file": "ui_reno_pin.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Ghim nâng cấp – mở (Ghim búa vàng trên mặt tiền (khu có nâng cấp mua được))"
+  },
+  {
+   "file": "ui_reno_pin_done.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Ghim nâng cấp – xong (Ghim khu đã nâng cấp xong)"
+  },
+  {
+   "file": "ui_reno_pin_locked.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Ghim nâng cấp – khoá (Ghim khu chưa mở khoá)"
+  },
+  {
+   "file": "ui_reno_arrow.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Nút chuyển ‹ › (Nút tròn xanh chuyển nâng cấp (game lật ngược cho nút ‹))"
+  },
+  {
+   "file": "ui_reno_medal.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Huy chương giai đoạn (Số giai đoạn trên dải tên / popup (game viết số))"
+  },
+  {
+   "file": "ui_reno_popup.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 2,
+   "group": "shop",
+   "use": "Popup hoàn thành giai đoạn (Popup mới: chúc mừng xong giai đoạn + phần thưởng nội thất)"
+  },
+  {
+   "file": "shop_interior.png",
+   "size": "1536x1024",
+   "alpha": false,
+   "priority": 3,
+   "group": "shop",
+   "use": "Bên trong tiệm (khi mở cửa cuốn) (Hình nội thất vẽ code phía sau cửa cuốn)"
+  },
+  {
+   "file": "shop_station_screen.png",
+   "size": "1536x1024",
+   "alpha": false,
+   "priority": 3,
+   "group": "shop",
+   "use": "Màn hình bàn kiểm tra (Màn hình chẩn đoán trên bàn test và bảng dụng cụ)"
+  },
+  {
+   "file": "shop_icon_phone.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển icon – điện thoại (Ô icon điện thoại trên tường bên)"
+  },
+  {
+   "file": "shop_icon_gamepad.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển icon – tay cầm game (Ô icon gamepad trên tường bên)"
+  },
+  {
+   "file": "shop_icon_camera.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển icon – máy ảnh (Ô icon máy ảnh trên tường bên)"
+  },
+  {
+   "file": "shop_icon_laptop.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển icon – laptop (Ô icon laptop trên tường bên)"
+  },
+  {
+   "file": "shop_board_services.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Bảng dịch vụ (bảng phấn) (Bảng FIX / CLEAN / RESTORE trước cửa (game viết chữ))"
+  },
+  {
+   "file": "shop_open_sign.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển treo OPEN (Biển OPEN treo cửa (game viết chữ))"
+  },
+  {
+   "file": "shop_dropoff_sign.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển gian nhận đồ (Biển DROP-OFF trên gian phụ (game viết chữ))"
+  },
+  {
+   "file": "shop_junk.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Đống đồ cũ trước tiệm (Hộp cũ, dây điện, cọc giao thông (biến mất khi dọn sân))"
+  },
+  {
+   "file": "shop_plant_big.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Chậu cây lớn (Cây xanh trước cửa)"
+  },
+  {
+   "file": "shop_plant_small.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Bồn hoa nhỏ (Bồn hoa trước tiệm)"
+  },
+  {
+   "file": "shop_deco_shelf.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Kệ nhỏ + thùng dụng cụ (Kệ nhỏ, thùng dụng cụ gọn)"
+  },
+  {
+   "file": "shop_bench.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Ghế chờ (Ghế chờ nhận đồ)"
+  },
+  {
+   "file": "shop_standing_sign.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Biển đứng (Biển đứng trước tiệm (game viết chữ))"
+  },
+  {
+   "file": "shop_yard_light.png",
+   "size": "1024x1536",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Đèn sân (Cột đèn sân)"
+  },
+  {
+   "file": "shop_bunting.png",
+   "size": "1536x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Dây cờ khai trương (Dây cờ, đèn lồng khai trương)"
+  },
+  {
+   "file": "fx_reno_dust.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Hiệu ứng bụi thi công (Bụi bay khi dọn / trám / sơn)"
+  },
+  {
+   "file": "fx_reno_sparkle.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Hiệu ứng lấp lánh (Lấp lánh khi món mới xuất hiện)"
+  },
+  {
+   "file": "fx_reno_confetti.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Hiệu ứng pháo giấy (Pháo giấy (hiện đang là ô vuông màu 3D))"
+  },
+  {
+   "file": "icon_up_yard.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U01 Dọn sân trước (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_wall.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U02 Trám tường (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_lamp.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U03 Sửa đèn tường (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_paint.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U04 Sơn lại tường (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_shutter.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U05 Sửa cửa cuốn (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_sign1.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U06 Biển REPAIR (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_awning.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U07 Mái che (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_icons.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U08 Icon thiết bị (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_board.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U09 Bảng dịch vụ (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_deco.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U10 Trang trí (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_sign2.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U11 Biển 3D (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_led.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U12 Đèn LED (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_tools.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U13 Bảng dụng cụ (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_panel.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U14 Panel tường bên (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_annex.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U15 Mở rộng (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_showcase.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U16 Tủ trưng bày (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_station.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U17 Bàn kiểm tra (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_trim.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U18 Viền tường & mái (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_sign3.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U19 Thương hiệu (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_shutter2.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U20 Cửa cuốn cao cấp (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_finish.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U21 Hoàn thiện (Hình minh hoạ trên thẻ nâng cấp (mới))"
+  },
+  {
+   "file": "icon_up_grand.png",
+   "size": "1024x1024",
+   "alpha": true,
+   "priority": 3,
+   "group": "shop",
+   "use": "Icon nâng cấp U22 Khai trương (Hình minh hoạ trên thẻ nâng cấp (mới))"
   }
  ]
 }

@@ -2102,3 +2102,471 @@ A small round magnetic parts dish for screws: brushed steel bowl with a soft min
 STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
 
 OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\tool_screw_dish.png,1024x1024,Có,Dụng cụ,screw dish,"Bàn sửa: đĩa đựng vít khi tháo / lắp. Hướng đặt: Nhìn từ trên, nằm giữa ảnh, đĩa rỗng. Làm trước: tool_brush.png."
+bg_shop_day.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_street_noon.png","ATTACHED: a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and bg_street_noon.png, another background of this game: match its art style, lighting and palette.
+
+Vertical background for a mobile game home screen. A cozy anthropomorphic-animal town seen from the sidewalk at eye level, the camera looking straight at an EMPTY plot in the middle of the image where the game will place a 3D repair shop: keep the center third of the image free, showing only sky and the far distance. On the left and right edges: the side walls of neighbouring little houses in pastel peach and lilac with rounded mushroom-like roofs, flower boxes under the windows and a round leafy tree on each side. Far behind: soft rolling green hills, tiny rooftops with chimneys and a little clock tower. Upper half: clear bright blue sky with big fluffy cumulus clouds. Lower 30%: just plain warm-grey pavement fading out (it will be covered by the 3D street). Bright noon sunlight from the upper left, soft long shadows, gentle atmospheric haze in the distance.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png,1024x1536,Không,Cửa tiệm,Nền trời & phố sau tiệm – trưa,"Home + Nâng cấp. Thay: Nền trời gradient và các khối nhà vuông phía sau tiệm (ban ngày, màn nâng cấp). Làm trước: bg_street_noon.png."
+bg_shop_sunset.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png,"ATTACHED: bg_shop_day.png. Draw EXACTLY the same scene, houses, camera and composition (center kept empty), only change the time of day and lighting as described.
+
+The same scene, same composition and camera, at golden sunset: peach-orange and pink sky with lilac clouds, a warm low sun on the left, long warm shadows, the windows of the neighbouring houses starting to glow warm yellow.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_sunset.png,1024x1536,Không,Cửa tiệm,Nền trời & phố sau tiệm – hoàng hôn,Home (chuyển ngày). Thay: Trời hoàng hôn khi tiệm kéo cửa cuốn xuống. Làm trước: bg_shop_day.png.
+bg_shop_night.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png,"ATTACHED: bg_shop_day.png. Draw EXACTLY the same scene, houses, camera and composition (center kept empty), only change the time of day and lighting as described.
+
+The same scene, same composition and camera, at night: deep blue night sky with many small stars and a thin crescent moon, warm yellow lights in the windows, a soft glow from a street lamp at the side, cool blue moonlight on the roofs.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_night.png,1024x1536,Không,Cửa tiệm,Nền trời & phố sau tiệm – đêm,Home (chuyển ngày). Thay: Trời đêm khi tiệm đóng cửa. Làm trước: bg_shop_day.png.
+bg_shop_morning.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png,"ATTACHED: bg_shop_day.png. Draw EXACTLY the same scene, houses, camera and composition (center kept empty), only change the time of day and lighting as described.
+
+The same scene, same composition and camera, in the early morning: soft pale blue sky with a light pink horizon, the sun just rising on the right, gentle low mist between the houses, fresh dew sparkling on the leaves.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_morning.png,1024x1536,Không,Cửa tiệm,Nền trời & phố sau tiệm – sáng sớm,Home (chuyển ngày). Thay: Trời buổi sáng khi tiệm mở cửa cuốn. Làm trước: bg_shop_day.png.
+shop_wall_old.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png","ATTACHED: a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and bg_shop_day.png (match its art style and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. Flat front texture of the outside wall of a small old corner shop, orthographic front view, no perspective, filling the whole image edge to edge, no doors, no windows, no objects: an old cream plaster wall, faded and stained with vertical water streaks, several thin dark cracks, two patches where the plaster has peeled off showing red bricks underneath, a little moss and grime along the bottom edge, dusty darker corners. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_wall_old.png,1536x1024,Không,Cửa tiệm,Tường mặt tiền – cũ nứt,"Home + Nâng cấp · Trước U02. Thay: Texture tường trước và tường bên (vữa nứt, bong). Làm trước: bg_shop_day.png."
+shop_wall_patched.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_wall_old.png,"ATTACHED: shop_wall_old.png. Keep exactly the same wall size, framing, plaster texture scale and lighting; change only what is described.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same wall, same framing: every crack filled with fresh lighter plaster patches (slightly uneven, clearly freshly repaired), the brick holes plastered over, moss and grime cleaned off, but still faded and unpainted. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_wall_patched.png,1536x1024,Không,Cửa tiệm,Tường mặt tiền – đã trám,"Home + Nâng cấp · U02 Trám tường. Thay: Texture tường sau khi trám, chưa sơn. Làm trước: shop_wall_old.png."
+shop_wall_new.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_wall_old.png,"ATTACHED: shop_wall_old.png. Keep exactly the same wall size, framing, plaster texture scale and lighting; change only what is described.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same wall, same framing, freshly renovated: smooth warm cream paint (#F6E7C8) with a very subtle plaster texture, a sky-blue base band (#4F9BE0) along the bottom 15% separated by a thin white trim line, clean and bright. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_wall_new.png,1536x1024,Không,Cửa tiệm,Tường mặt tiền – sơn mới,Home + Nâng cấp · U04 Sơn lại tường. Thay: Texture tường kem + chân tường xanh. Làm trước: shop_wall_old.png.
+shop_shutter_rust.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png","ATTACHED: a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and bg_shop_day.png (match its art style and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. Flat front texture of a closed rolling shutter door, orthographic front view, horizontal slats filling the whole image edge to edge: old galvanized steel slats with patches of orange-brown rust, small dents, two bent slats, peeling grey paint, dirt and dust gathered at the bottom. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_shutter_rust.png,1024x1024,Không,Cửa tiệm,Cửa cuốn – gỉ sét,Home + Nâng cấp · Trước U05. Thay: Texture cửa cuốn cũ. Làm trước: bg_shop_day.png.
+shop_shutter_silver.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_shutter_rust.png,"ATTACHED: shop_shutter_rust.png. Keep exactly the same slat count, framing and lighting; change only what is described.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same rolling shutter, same framing, repaired: straight even slats painted clean silver-grey with a smooth metallic sheen, small rivets at the slat ends, no rust. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_shutter_silver.png,1024x1024,Không,Cửa tiệm,Cửa cuốn – bạc,Home + Nâng cấp · U05 Sửa cửa cuốn. Thay: Texture cửa cuốn đã sửa. Làm trước: shop_shutter_rust.png.
+shop_shutter_premium.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_shutter_rust.png,"ATTACHED: shop_shutter_rust.png. Keep exactly the same slat count, framing and lighting; change only what is described.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same rolling shutter, same framing, premium: slats painted soft blue-grey (#5C7FA6) with a satin sheen, a thin gold line on the bottom slat, and a small round white emblem in the exact center showing a paw print with a wrench, no letters. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, full opaque background filling the whole image. The texture fills the whole image edge to edge and tiles seamlessly; no borders or frame.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_shutter_premium.png,1024x1024,Không,Cửa tiệm,Cửa cuốn – cao cấp,Home + Nâng cấp · U20 Cửa cuốn cao cấp. Thay: Texture cửa cuốn xanh xám có logo. Làm trước: shop_shutter_rust.png.
+shop_sign_old.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png","ATTACHED: a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and bg_shop_day.png (match its art style and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. An old shop sign seen straight from the front, filling the width of the image: a weathered wooden plank sign, grey-brown boards with peeling paint, two rusty nails, chipped corners, wide and short (about 4:1), with a large EMPTY central area for the shop name (the game writes the text), no letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_old.png,1536x1024,Có,Cửa tiệm,Biển hiệu cũ (gỗ),"Home + Nâng cấp · Trước U06. Thay: Biển gỗ REPAIR cũ (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: bg_shop_day.png."
+shop_sign_basic.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_old.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg","ATTACHED: shop_sign_old.png (keep the same proportions and art style) and a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A new simple shop sign seen straight from the front, filling the width of the image: a painted metal panel in sky blue (#4F9BE0) with a white rounded border, a small white wrench icon on the left end, slightly glossy, wide and short (about 4:1), a large EMPTY area for the text, no letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png,1536x1024,Có,Cửa tiệm,Biển hiệu xanh,"Home + Nâng cấp · U06 Biển REPAIR mới. Thay: Biển REPAIR xanh có cờ lê (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_old.png."
+shop_sign_pro.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_old.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg","ATTACHED: shop_sign_old.png (keep the same proportions and art style) and a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A 3D box shop sign seen straight from the front, filling the width of the image: a deep blue (#2F6FC0) face with a thick raised cream frame, small round light bulbs along the frame (switched off), an empty round socket on the left end for an emblem, wide (about 3.5:1), a large EMPTY area for the text, no letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_pro.png,1536x1024,Có,Cửa tiệm,Biển hiệu 3D,"Home + Nâng cấp · U11 Biển REPAIR SHOP 3D. Thay: Biển hộp 3D (game viết chữ, gắn huy hiệu). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_old.png."
+shop_sign_premium.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_old.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg","ATTACHED: shop_sign_old.png (keep the same proportions and art style) and a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A premium illuminated shop sign seen straight from the front, filling the width of the image: a navy blue (#1F3B73) face with a polished gold rim and small gold corner ornaments, a soft warm glow around the rim, an empty round socket on the left end for an emblem, wide (about 3.5:1), a large EMPTY area for the text, no letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_premium.png,1536x1024,Có,Cửa tiệm,Biển hiệu cao cấp có đèn,"Home + Nâng cấp · U19 Thương hiệu cao cấp. Thay: Biển navy viền vàng phát sáng (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_old.png."
+shop_badge_gear.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A round repair shop emblem seen from the front: a golden gear ring around a navy blue enamel disc, a crossed silver wrench and screwdriver in front, a tiny cream paw print in the center, glossy enamel and polished metal. No letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_badge_gear.png,1024x1024,Có,Cửa tiệm,Huy hiệu bánh răng,"Home + Nâng cấp · U11, U19. Thay: Huy hiệu tròn bánh răng + cờ lê cạnh biển hiệu. Làm trước: shop_sign_basic.png."
+shop_awning.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The front of a striped shop awning seen straight on, filling the width of the image: canvas with alternating sky-blue and white vertical stripes, a scalloped wavy bottom edge with a thin blue trim, gentle fabric folds and soft shading under the top edge, wide (about 3.5:1). Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_awning.png,1536x1024,Có,Cửa tiệm,Mái che sọc,Home + Nâng cấp · U07 Mái che xanh trắng. Thay: Mặt trước mái che sọc xanh trắng. Làm trước: shop_sign_basic.png.
+ui_reno_banner.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg","ATTACHED: ui_panel.png (match its materials and art style) and a screenshot of the current renovation screen (old art) showing where this element sits. Do not copy the old art.
+
+A wide stage title ribbon banner: a navy-blue (#2A4A8A) satin ribbon across the middle with folded tail ends on both sides, a thin gold stitched border, a small gold star near each end, empty center for the title. 9-slice horizontally (the border thickness is even on all sides, corners identical, the middle area plain and flat so it can be stretched).
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_banner.png,1536x1024,Có,Cửa tiệm,Dải tên giai đoạn,Nâng cấp. Thay: Dải navy 'Stage 1 – The Old Corner' trên cùng (co giãn ngang). Khung co giãn 9-slice. Làm trước: ui_panel.png.
+ui_reno_card.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg","ATTACHED: ui_panel.png (match its materials and art style) and a screenshot of the current renovation screen (old art) showing where this element sits. Do not copy the old art.
+
+A large upgrade card panel: cream paper center inside a honey-wood frame with rounded corners and small brass corner studs, a sky-blue fabric strip along the inner top edge. 9-slice (the border thickness is even on all sides, corners identical, the middle area plain and flat so it can be stretched).
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_card.png,1536x1024,Có,Cửa tiệm,Khung thẻ nâng cấp,"Nâng cấp. Thay: Khung thẻ xanh ở dưới (tên, mô tả, nút Xem trước / Mua) – 9-slice. Khung co giãn 9-slice. Làm trước: ui_panel.png."
+ui_reno_bar_frame.png,P2,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png
+C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg","ATTACHED: ui_panel.png (match its materials and art style) and a screenshot of the current renovation screen (old art) showing where this element sits. Do not copy the old art.
+
+A horizontal shop-level progress bar frame: a rounded capsule of honey wood with a dark recessed empty groove inside, a round socket on the left end holding a tiny house icon. 9-slice horizontally (the border thickness is even on all sides, corners identical, the middle area plain and flat so it can be stretched).
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_bar_frame.png,1536x1024,Có,Cửa tiệm,Khung thanh cấp tiệm,Nâng cấp. Thay: Khung thanh 'Shop Lv 0/22' (co giãn ngang). Khung co giãn 9-slice. Làm trước: ui_panel.png.
+ui_reno_bar_fill.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png,"ATTACHED: ui_panel.png. Match its materials, colors and art style.
+
+The filling of a progress bar: a rounded capsule of glossy mint-green jelly (#7CCFA0) with a white highlight strip along the top and faint diagonal stripes. 9-slice horizontally (the border thickness is even on all sides, corners identical, the middle area plain and flat so it can be stretched).
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_bar_fill.png,1536x1024,Có,Cửa tiệm,Ruột thanh cấp tiệm,Nâng cấp. Thay: Phần đầy của thanh cấp tiệm (co giãn ngang). Khung co giãn 9-slice. Làm trước: ui_panel.png.
+ui_reno_pin.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png,"ATTACHED: ui_panel.png. Match its materials, colors and art style.
+
+A map pin marker for an upgrade spot: a plump golden-yellow teardrop pin pointing down, with a white circle face showing a small hammer, glossy, a soft white outline.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_pin.png,1024x1024,Có,Cửa tiệm,Ghim nâng cấp – mở,Nâng cấp. Thay: Ghim búa vàng trên mặt tiền (khu có nâng cấp mua được). Làm trước: ui_panel.png.
+ui_reno_pin_done.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_pin.png,"ATTACHED: ui_reno_pin.png. Use exactly the same pin shape, size, gloss and outline; change only what is described.
+
+The same map pin style but mint green, with a white check mark on its white circle face.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_pin_done.png,1024x1024,Có,Cửa tiệm,Ghim nâng cấp – xong,Nâng cấp. Thay: Ghim khu đã nâng cấp xong. Làm trước: ui_reno_pin.png.
+ui_reno_pin_locked.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_pin.png,"ATTACHED: ui_reno_pin.png. Use exactly the same pin shape, size, gloss and outline; change only what is described.
+
+The same map pin style but muted warm grey, with a small brass padlock on its white circle face.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_pin_locked.png,1024x1024,Có,Cửa tiệm,Ghim nâng cấp – khoá,Nâng cấp. Thay: Ghim khu chưa mở khoá. Làm trước: ui_reno_pin.png.
+ui_reno_arrow.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_btn_round.png,"ATTACHED: ui_btn_round.png. Match its shape, bevel, gloss and art style.
+
+A round candy-like game button, sky blue with a darker blue bottom edge for depth, a chunky white arrow pointing RIGHT in the center.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_arrow.png,1024x1024,Có,Cửa tiệm,Nút chuyển ‹ ›,Nâng cấp. Thay: Nút tròn xanh chuyển nâng cấp (game lật ngược cho nút ‹). Làm trước: ui_btn_round.png.
+ui_reno_medal.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png,"ATTACHED: ui_panel.png. Match its materials, colors and art style.
+
+A round stage medal: a gold rim wrapped with laurel leaves, a sky-blue enamel center left EMPTY for a number, a small navy ribbon hanging at the bottom.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_medal.png,1024x1024,Có,Cửa tiệm,Huy chương giai đoạn,"Nâng cấp. Thay: Số giai đoạn trên dải tên / popup (game viết số). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: ui_panel.png."
+ui_reno_popup.png,P2,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_panel.png,"ATTACHED: ui_panel.png. Match its materials, colors and art style.
+
+A celebration popup frame for completing a renovation stage: a cream panel inside a honey-wood frame with rounded corners, a big navy ribbon banner across the top (empty), gold stars and confetti bursting out from the two top corners, the center left empty.
+
+Game UI asset, isolated on a transparent background (PNG with real alpha), centered, front view, soft 3D toy-like look with a subtle bevel and soft inner highlight, warm cozy palette, no text, no letters, no icons unless described, no drop shadow outside the object.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\ui_reno_popup.png,1024x1536,Có,Cửa tiệm,Popup hoàn thành giai đoạn,Nâng cấp · Cuối mỗi giai đoạn. Thay: Popup mới: chúc mừng xong giai đoạn + phần thưởng nội thất. Làm trước: ui_panel.png.
+shop_interior.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The inside of a cozy little repair shop seen straight on through its open front, front view, filling the whole image: a wooden counter across the bottom with a brass service bell, shelves on the back wall full of repaired gadgets (retro radios, cameras, alarm clocks, handheld game consoles), a pegboard of neatly hung tools, a warm hanging lamp, a few potted plants, soft warm light, slight depth blur. No characters, no text. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_interior.png,1536x1024,Không,Cửa tiệm,Bên trong tiệm (khi mở cửa cuốn),Home + Nâng cấp. Thay: Hình nội thất vẽ code phía sau cửa cuốn. Làm trước: shop_sign_basic.png.
+shop_station_screen.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A diagnostic computer screen of a repair test bench, front view, filling the whole image, no bezel: dark navy background, a cute mint line graph, a battery icon, a progress ring and the outline of a small gadget with green check marks next to its parts, soft screen glow. No letters or numbers. Flat even lighting across the surface, no perspective distortion, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, full opaque background filling the whole image. Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_station_screen.png,1536x1024,Không,Cửa tiệm,Màn hình bàn kiểm tra,"Nâng cấp · U13, U17. Thay: Màn hình chẩn đoán trên bàn test và bảng dụng cụ. Làm trước: shop_sign_basic.png."
+shop_icon_phone.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A rounded-square shop sign tile seen from the front: white enamel face with a thick sky-blue rim and two small screws, a bold simple navy-blue icon of a smartphone in the center. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_phone.png,1024x1024,Có,Cửa tiệm,Biển icon – điện thoại,Home + Nâng cấp · U08 Icon thiết bị. Thay: Ô icon điện thoại trên tường bên. Làm trước: shop_sign_basic.png.
+shop_icon_gamepad.png,P3,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_phone.png,"ATTACHED: shop_icon_phone.png. Use exactly the same tile shape, rim, screws, colors and icon style; change only the icon.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same rounded-square shop sign tile, with a bold simple navy-blue icon of a game controller in the center. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_gamepad.png,1024x1024,Có,Cửa tiệm,Biển icon – tay cầm game,Home + Nâng cấp · U08 Icon thiết bị. Thay: Ô icon gamepad trên tường bên. Làm trước: shop_icon_phone.png.
+shop_icon_camera.png,P3,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_phone.png,"ATTACHED: shop_icon_phone.png. Use exactly the same tile shape, rim, screws, colors and icon style; change only the icon.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same rounded-square shop sign tile, with a bold simple navy-blue icon of a photo camera in the center. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_camera.png,1024x1024,Có,Cửa tiệm,Biển icon – máy ảnh,Home + Nâng cấp · U08 Icon thiết bị. Thay: Ô icon máy ảnh trên tường bên. Làm trước: shop_icon_phone.png.
+shop_icon_laptop.png,P3,Chưa làm,C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_phone.png,"ATTACHED: shop_icon_phone.png. Use exactly the same tile shape, rim, screws, colors and icon style; change only the icon.
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. The same rounded-square shop sign tile, with a bold simple navy-blue icon of a laptop in the center. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_icon_laptop.png,1024x1024,Có,Cửa tiệm,Biển icon – laptop,Home + Nâng cấp · U08 Icon thiết bị. Thay: Ô icon laptop trên tường bên. Làm trước: shop_icon_phone.png.
+shop_board_services.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A wooden A-frame sidewalk chalkboard seen straight from the front: honey-wood frame, dark green-black chalk surface with three EMPTY rows for writing (the game adds the words), small cute chalk doodles in the corners: a wrench, a sparkle, a heart and a little leaf. No letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_board_services.png,1024x1536,Có,Cửa tiệm,Bảng dịch vụ (bảng phấn),"Home + Nâng cấp · U09 Bảng dịch vụ. Thay: Bảng FIX / CLEAN / RESTORE trước cửa (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_basic.png."
+shop_open_sign.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A cute hanging shop sign on a short string from a small hook, seen from the front: a rounded wooden board painted mint green with a cream border and a tiny painted flower in one corner, the center left EMPTY for the word (the game writes it). No letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_open_sign.png,1024x1536,Có,Cửa tiệm,Biển treo OPEN,"Home + Nâng cấp · U22 Khai trương. Thay: Biển OPEN treo cửa (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_basic.png."
+shop_dropoff_sign.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A long horizontal sign strip for a drop-off counter, seen from the front, filling the width of the image: sky-blue painted wood with a white rim, a small parcel box icon on the left end, very wide (about 6:1), the rest EMPTY for text. No letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_dropoff_sign.png,1536x1024,Có,Cửa tiệm,Biển gian nhận đồ,"Home + Nâng cấp · U15 Mở rộng mặt tiền. Thay: Biển DROP-OFF trên gian phụ (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_basic.png."
+shop_junk.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_stage1.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\bg_shop_day.png","ATTACHED: a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and bg_shop_day.png (match its art style and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A messy pile of old junk in front of a shop, seen from the front and slightly above (about 15 degrees): stacked dented cardboard boxes, a coil of tangled black cables, a broken old radio, an orange traffic cone and a few crumpled papers, dusty. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_junk.png,1536x1024,Có,Cửa tiệm,Đống đồ cũ trước tiệm,"Home + Nâng cấp · Trước U01. Thay: Hộp cũ, dây điện, cọc giao thông (biến mất khi dọn sân). Làm trước: bg_shop_day.png."
+shop_plant_big.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A big potted plant standing on the sidewalk, seen from the front and slightly above (about 15 degrees): a round glazed terracotta pot, lush glossy monstera leaves, one small leaf heart-shaped. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_plant_big.png,1024x1536,Có,Cửa tiệm,Chậu cây lớn,Home + Nâng cấp · U10 Trang trí. Thay: Cây xanh trước cửa. Làm trước: shop_sign_basic.png.
+shop_plant_small.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A small wooden planter box seen from the front and slightly above (about 15 degrees): blooming pink, yellow and white flowers and a little leafy herb spilling over the edge. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_plant_small.png,1536x1024,Có,Cửa tiệm,Bồn hoa nhỏ,"Home + Nâng cấp · U10, U21. Thay: Bồn hoa trước tiệm. Làm trước: shop_sign_basic.png."
+shop_deco_shelf.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A small outdoor wooden shelf seen from the front and slightly above (about 15 degrees): a tidy red metal toolbox, two little potted succulents and a mint watering can on its two planks. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_deco_shelf.png,1024x1024,Có,Cửa tiệm,Kệ nhỏ + thùng dụng cụ,"Home + Nâng cấp · U10 Trang trí. Thay: Kệ nhỏ, thùng dụng cụ gọn. Làm trước: shop_sign_basic.png."
+shop_bench.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A cozy waiting bench for customers seen from the front and slightly above (about 15 degrees): honey-wood slats on curved navy metal legs, a small cream cushion with a paw print. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_bench.png,1536x1024,Có,Cửa tiệm,Ghế chờ,Home + Nâng cấp · U21 Hoàn thiện ngoại thất. Thay: Ghế chờ nhận đồ. Làm trước: shop_sign_basic.png.
+shop_standing_sign.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A modern standing sidewalk sign seen from the front and slightly above (about 15 degrees): a navy board with a gold frame on a round heavy base, a small gold gear emblem at the top, the face left EMPTY for text. No letters. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_standing_sign.png,1024x1536,Có,Cửa tiệm,Biển đứng,"Home + Nâng cấp · U21 Hoàn thiện ngoại thất. Thay: Biển đứng trước tiệm (game viết chữ). Chừa trống chỗ chữ, game tự viết chữ lên. Làm trước: shop_sign_basic.png."
+shop_yard_light.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A short garden lamp post seen from the front and slightly above (about 15 degrees): black metal post with a round lantern of warm glowing glass, a soft halo of light. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1024x1536 pixels (portrait 2:3), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_yard_light.png,1024x1536,Có,Cửa tiệm,Đèn sân,Home + Nâng cấp · U21 Hoàn thiện ngoại thất. Thay: Cột đèn sân. Làm trước: shop_sign_basic.png.
+shop_bunting.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\_ref\ref_shop_final.jpg
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: a screenshot of the current game (old art): the shop front fully upgraded (stage 6), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style; and shop_sign_basic.png (match its art style, materials and palette).
+
+Part of the art set of a cozy repair shop in an anthropomorphic animal and fruit town. A string of festive triangle bunting flags hanging in a gentle curve across the whole width of the image, seen from the front: alternating sky blue, cream, gold and mint flags, a few small round paper lanterns and tiny warm fairy lights along the string. Isolated on a transparent background (PNG with real alpha), centered, no ground, no cast shadow, no text, no letters, no watermark.
+
+STYLE: high-end stylized 3D animated feature film render, semi-realistic, soft global illumination, warm soft key light from the upper left, gentle warm rim light, soft contact shadows, subsurface scattering, highly detailed fur / hair / fabric fibers, warm cozy pastel palette. No outlines, no text, no letters, no watermark, no logo.
+
+OUTPUT: exactly 1536x1024 pixels (landscape 3:2), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_bunting.png,1536x1024,Có,Cửa tiệm,Dây cờ khai trương,"Home + Nâng cấp · U22 Khai trương. Thay: Dây cờ, đèn lồng khai trương. Làm trước: shop_sign_basic.png."
+fx_reno_dust.png,P3,Chưa làm,Không cần,"Only a soft puff cloud of construction dust: warm beige-grey cartoon smoke puffs with small debris specks, round and fluffy, on a fully transparent background. Game effect sprite, stylized 3D animated feature film look, soft and readable at small size, no text, no watermark.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\fx_reno_dust.png,1024x1024,Có,Cửa tiệm,Hiệu ứng bụi thi công,Nâng cấp · Khi mua nâng cấp. Thay: Bụi bay khi dọn / trám / sơn.
+fx_reno_sparkle.png,P3,Chưa làm,Không cần,"Only a burst of golden sparkles: four-point stars of different sizes and small glowing dots radiating from the center, on a fully transparent background. Game effect sprite, stylized 3D animated feature film look, soft and readable at small size, no text, no watermark.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\fx_reno_sparkle.png,1024x1024,Có,Cửa tiệm,Hiệu ứng lấp lánh,Nâng cấp · Khi nâng cấp xong. Thay: Lấp lánh khi món mới xuất hiện.
+fx_reno_confetti.png,P3,Chưa làm,Không cần,"Only colorful confetti: small paper rectangles and curls in sky blue, gold, coral, mint and white, scattered evenly over the image, on a fully transparent background. Game effect sprite, stylized 3D animated feature film look, soft and readable at small size, no text, no watermark.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\fx_reno_confetti.png,1024x1024,Có,Cửa tiệm,Hiệu ứng pháo giấy,"Nâng cấp · Xong giai đoạn, U22. Thay: Pháo giấy (hiện đang là ô vuông màu 3D)."
+icon_up_yard.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A broom sweeping a small pile of dust next to a crumpled cardboard box. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_yard.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U01 Dọn sân trước,"Nâng cấp · U01 Dọn sân trước. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_wall.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A plaster trowel with a dab of fresh plaster over a cracked brick. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_wall.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U02 Trám tường,"Nâng cấp · U02 Trám tường. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_lamp.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A vintage wall lamp with a new glowing light bulb. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_lamp.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U03 Sửa đèn tường,"Nâng cấp · U03 Sửa đèn tường. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_paint.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A paint roller with cream paint beside a small sky-blue paint bucket. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_paint.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U04 Sơn lại tường,"Nâng cấp · U04 Sơn lại tường. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_shutter.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A small half-open silver rolling shutter with a wrench in front. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_shutter.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U05 Sửa cửa cuốn,"Nâng cấp · U05 Sửa cửa cuốn. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_sign1.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A small sky-blue shop sign with a white wrench symbol. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_sign1.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U06 Biển REPAIR,"Nâng cấp · U06 Biển REPAIR. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_awning.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A blue and white striped shop awning with a scalloped edge. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_awning.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U07 Mái che,"Nâng cấp · U07 Mái che. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_icons.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+Four tiny round tiles showing a phone, a game controller, a camera and a laptop. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_icons.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U08 Icon thiết bị,"Nâng cấp · U08 Icon thiết bị. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_board.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A small wooden A-frame chalkboard sign with chalk doodles. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_board.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U09 Bảng dịch vụ,"Nâng cấp · U09 Bảng dịch vụ. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_deco.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A potted plant next to a small red toolbox. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_deco.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U10 Trang trí,"Nâng cấp · U10 Trang trí. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_sign2.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A navy 3D box sign with a gold gear-and-wrench emblem. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_sign2.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U11 Biển 3D,"Nâng cấp · U11 Biển 3D. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_led.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A glowing warm LED light strip curling around a small sign. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_led.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U12 Đèn LED,"Nâng cấp · U12 Đèn LED. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_tools.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A pegboard with a hammer, a screwdriver, pliers and a wrench hanging on it. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_tools.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U13 Bảng dụng cụ,"Nâng cấp · U13 Bảng dụng cụ. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_panel.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+Two sky-blue wall panels with small screws in the corners. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_panel.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U14 Panel tường bên,"Nâng cấp · U14 Panel tường bên. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_annex.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A small side kiosk with a blue roof and a parcel on its counter. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_annex.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U15 Mở rộng,"Nâng cấp · U15 Mở rộng. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_showcase.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A glass display cabinet with a tiny radio and a camera inside. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_showcase.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U16 Tủ trưng bày,"Nâng cấp · U16 Tủ trưng bày. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_station.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A compact test bench with a diagnostic screen showing a green check. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_station.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U17 Bàn kiểm tra,"Nâng cấp · U17 Bàn kiểm tra. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_trim.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A strip of blue and gold decorative molding with a gold corner ornament. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_trim.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U18 Viền tường & mái,"Nâng cấp · U18 Viền tường & mái. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_sign3.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A large illuminated navy and gold sign with a round gold badge. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_sign3.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U19 Thương hiệu,"Nâng cấp · U19 Thương hiệu. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_shutter2.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A blue-grey rolling shutter with a small paw-and-wrench emblem. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_shutter2.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U20 Cửa cuốn cao cấp,"Nâng cấp · U20 Cửa cuốn cao cấp. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_finish.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A cozy wooden bench with a glowing garden lamp post beside it. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_finish.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U21 Hoàn thiện,"Nâng cấp · U21 Hoàn thiện. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."
+icon_up_grand.png,P3,Chưa làm,"C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_coin.png
+C:\Users\Anhle\KHO GAME\restory\reskin\inbox\shop_sign_basic.png","ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).
+
+A red ribbon with a big bow being cut by golden scissors, with confetti. Game icon, single object, isolated on a transparent background (PNG with real alpha), centered, chunky soft 3D toy style, glossy, warm colors, no text.
+
+OUTPUT: exactly 1024x1024 pixels (square 1:1), PNG file, fully transparent background with a real alpha channel (no checkerboard pattern, no white or colored background). Keep the whole subject inside the frame; do not add borders, padding or extra canvas.",C:\Users\Anhle\KHO GAME\restory\reskin\inbox\icon_up_grand.png,1024x1024,Có,Cửa tiệm,Icon nâng cấp U22 Khai trương,"Nâng cấp · U22 Khai trương. Thay: Hình minh hoạ trên thẻ nâng cấp (mới). Làm trước: icon_coin.png, shop_sign_basic.png."

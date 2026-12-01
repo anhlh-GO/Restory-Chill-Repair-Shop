@@ -8,6 +8,7 @@ import { emit } from '../core/fx';
 import { t } from '../core/i18n';
 import type { PuzzleSpec } from '../content/story';
 import { makeAsmrGame } from './asmr';
+import { drawPenArt } from '../content/skins';
 
 export interface MiniHost {
   money: () => number;
@@ -177,6 +178,11 @@ function drawIron(c: C, x: number, y: number, ang: number, b: Board): void {
   c.moveTo(ex, ey);
   c.bezierCurveTo(ex + 40 * U, ey + 80 * U, b.x + b.w + 10, b.y + b.h - 40, b.x + b.w + 30, b.y + b.h + 30);
   c.stroke();
+  if (drawPenArt(c, 'tool_solder_iron', x, y, ang + Math.PI, 150 * U, 12 * U)) {
+    c.fillStyle = 'rgba(255,200,120,0.5)';
+    c.beginPath(); c.arc(x, y, 6 * U, 0, Math.PI * 2); c.fill();
+    return;
+  }
   c.save();
   c.translate(x, y);
   c.rotate(ang + Math.PI / 2);

@@ -136,6 +136,11 @@ const SPRAY: Partial<Record<ToolArt, [string, number]>> = {
  * far the spray travels to the spot. The tool hovers: its shadow falls on the part below.
  * Painted art (tool_<name>.png, nozzle on its left edge a quarter down) replaces the drawing.
  */
+/** Where the nozzle sits on each painted spray tool (its left edge): fraction of the height down, and how much to turn the art so the nozzle points straight left. */
+const NOZZLE: Partial<Record<ToolArt, [number, number]>> = {
+  foamer: [0.18, 0], mister: [0.17, 0], hose: [0.28, 0], dryer: [0.37, 0], blower: [0.9, 0.38],
+};
+
 export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number, aim = -0.55 + Math.PI, reach = 30 * s): void {
   // the spray: a soft cone from the nozzle to the spot
   const sp = SPRAY[tool];
@@ -169,8 +174,10 @@ export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: nu
   const art = skin(`tool_${tool}`);
   if (art) {
     // nozzle on the art's left edge (-x, toward the spot), body out to +x, top up
-    const h = 74 * s, w = (h * art.naturalWidth) / art.naturalHeight;
-    c.drawImage(art, 0, -h * 0.25, w, h);
+    const [ny0, tilt] = NOZZLE[tool] ?? [0.25, 0];
+    const h = (tool === 'blower' ? 52 : tool === 'hose' ? 70 : 80) * s, w = (h * art.naturalWidth) / art.naturalHeight;
+    if (tilt) c.rotate(tilt);
+    c.drawImage(art, 0, -h * ny0, w, h);
     c.restore();
     return;
   }

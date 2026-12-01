@@ -21,66 +21,66 @@
     "Tua vít",
     "Tháo / bắt vít (thay mô hình 3D)",
     "Nhìn từ trên, mũi tua vít hướng xuống dưới ảnh",
-    "Có ảnh, chưa gắn"
+    "Đã gắn"
   ],
   "tool_foamer.png": [
     "Bình xịt bọt",
     "Lau chùi: bước Xịt bọt",
     "Nhìn chéo từ trên ~45°, vòi xịt hướng sang TRÁI (game xoay vòi chĩa vào chỗ xịt)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_mister.png": [
     "Bình xịt kính",
     "Lau chùi: bước Xịt kính (kính, màn hình, mặt bóng)",
     "Nhìn chéo từ trên ~45°, vòi xịt hướng sang TRÁI (game xoay vòi chĩa vào chỗ xịt)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_hose.png": [
     "Vòi xịt nước",
     "Lau chùi: bước Xịt nước (trôi bọt)",
     "Nhìn chéo từ trên ~45°, vòi hướng sang TRÁI (game xoay vòi chĩa vào chỗ xịt)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_dryer.png": [
     "Máy sấy",
     "Lau chùi: bước Sấy khô",
     "Nhìn chéo từ trên ~45°, miệng sấy hướng sang TRÁI, tay cầm hướng xuống (game xoay chĩa vào chỗ sấy)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_blower.png": [
     "Bóng thổi khí",
     "Lau chùi: bước Thổi khí (bo mạch) + minigame Thổi bụi",
     "Nhìn chéo từ trên ~45°, vòi nhỏ hướng sang TRÁI, bóng cao su bên phải (game xoay chĩa vào chỗ thổi)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_solder_iron.png": [
     "Mỏ hàn",
     "Sửa chữa: minigame Hàn mạch (vẽ một nét) + Hàn chấm thiếc",
     "Nhìn chéo từ trên ~45°, nằm chéo, mũi hàn ở góc DƯỚI-TRÁI (game xoay mũi chạm điểm hàn)",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_slime_gel.png": [
     "Gel lau khe",
     "Sửa chữa: minigame Gel lau khe bàn phím",
     "Nhìn từ trên, nằm giữa ảnh",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_wind_key.png": [
     "Chìa lên dây cót",
     "Sửa chữa: minigame Lên dây cót (đồng hồ, hộp nhạc)",
     "Nhìn từ trên, nằm giữa ảnh, đầu cắm hướng xuống",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_pencil.png": [
     "Bút chì",
     "Sửa chữa: minigame Quấn băng cassette",
     "Nhìn chéo từ trên ~45°, nằm chéo, đầu chì ở góc DƯỚI-TRÁI",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ],
   "tool_screw_dish.png": [
     "Đĩa đựng vít",
     "Bàn sửa: đĩa đựng vít khi tháo / lắp",
     "Nhìn từ trên, nằm giữa ảnh, đĩa rỗng",
-    "Đang vẽ bằng code"
+    "Đã gắn"
   ]
 }

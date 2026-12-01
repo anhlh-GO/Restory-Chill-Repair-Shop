@@ -4,6 +4,7 @@
 // as renovated so far (three/storefront3d.ts), dimmed for the night; without
 // WebGL the old flat drawing stands in. `t` runs 0..1 over the whole sequence.
 
+import { skin, coverImg } from '../content/skins';
 import { type C, rr, rrc, text, shade, rng } from '../core/draw';
 import { drawStreet, type Sky } from './city';
 import { t as tx } from '../core/i18n';
@@ -24,9 +25,13 @@ export function drawDaybreak(c: C, t: number, day: number, W: number, H: number,
   if (sf) {
     // the sky over the 3D street: sunset, night, morning, cross-fading
     const SKY: Partial<Record<Sky, [string, string]>> = { sunset: ['#f39a7a', '#f7d9a6'], night: ['#151c46', '#3b3f74'], morning: ['#7fc4f0', '#d6eef9'] };
+    // the painted backdrop (sky and the houses behind the shop) when it is in
+    const ART: Partial<Record<Sky, string>> = { sunset: 'bg_shop_sunset', night: 'bg_shop_night', morning: 'bg_shop_morning' };
     for (const [sky, a] of skies(t)) {
       const col = SKY[sky];
       if (a < 0.01 || !col) continue;
+      const bg = skin(ART[sky] ?? 'bg_shop_day');
+      if (bg) { coverImg(c, bg, W, H, a); continue; }
       const g = c.createLinearGradient(0, 0, 0, H * 0.6);
       g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
       c.save(); c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();

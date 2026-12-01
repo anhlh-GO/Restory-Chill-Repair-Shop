@@ -9,6 +9,7 @@ import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
 import { emit } from '../core/fx';
 import { lang } from '../core/i18n';
+import { skin, drawPenArt } from '../content/skins';
 
 const TAU = Math.PI * 2;
 const tx = (en: string, vi: string): string => (lang === 'vi' ? vi : en);
@@ -253,6 +254,9 @@ function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b
   c.moveTo(ex, ey);
   c.bezierCurveTo(ex + dx * 50 * U, ey + dy * 50 * U, b.x + b.w + 10 * U, b.y + b.h - 20 * U, b.x + b.w + 40 * U, b.y + b.h + 40 * U);
   c.stroke();
+  if (drawPenArt(c, 'tool_solder_iron', x, y, ang, 156 * U, 14 * U)) {
+    c.restore();
+  } else {
   // soft shadow on the board
   c.strokeStyle = 'rgba(0,0,0,0.22)';
   c.lineWidth = 14 * U;
@@ -276,6 +280,7 @@ function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b
   c.fillStyle = 'rgba(255,255,255,0.3)';
   c.fillRect(-5 * U, 60 * U, 2.5 * U, 84 * U);
   c.restore();
+  }
   // hot tip glow
   const k = hot ? 0.75 + 0.25 * Math.sin(time * 25) : 0.45;
   const gg = c.createRadialGradient(x, y, 0, x, y, 9 * U);
@@ -1396,6 +1401,22 @@ function drawDust(c: C, x: number, y: number, r: number, d: Dust, a: number): vo
 /** Rubber bulb blower: bulb at (x, y), nozzle up-left. */
 function drawBulb(c: C, x: number, y: number, squash: number, resting: boolean): void {
   const U = view.U;
+  const art = skin('tool_blower');
+  if (art) {
+    // painted: bulb on the right, nozzle at its bottom-left; turn it so the nozzle points up-left
+    const w = 150 * U, h = (w * art.naturalHeight) / art.naturalWidth;
+    const toTip = Math.atan2(0.9 * h - 0.42 * h, -0.68 * w); // bulb centre -> nozzle tip, in the art
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.atan2(-0.85, -0.52) - toTip);
+    c.scale(1 + squash * 0.06, 1 - squash * 0.1);
+    c.fillStyle = 'rgba(0,0,0,0.22)';
+    c.beginPath(); c.ellipse(6 * U, 14 * U, 30 * U, 22 * U, 0, 0, TAU); c.fill();
+    c.drawImage(art, -0.68 * w, -0.42 * h, w, h);
+    c.restore();
+    void resting;
+    return;
+  }
   c.save();
   c.translate(x, y);
   c.rotate(Math.atan2(-0.85, -0.52) + Math.PI / 2);
@@ -1560,6 +1581,16 @@ function slimeGame(crumbs: number, seed: number, color: string): Game {
       g.addColorStop(0, rgba(col, 0.55)); g.addColorStop(0.7, rgba(col, 0.72)); g.addColorStop(1, rgba(darker(col, 0.3), 0.9));
       c.fillStyle = g;
       c.fill(blob);
+      const gel = skin('tool_slime_gel');
+      if (gel) {
+        c.save();
+        c.clip(blob);
+        c.drawImage(gel, gx - R * 1.15, gy - R * 1.15, R * 2.3, R * 2.3);
+        c.globalCompositeOperation = 'color';
+        c.fillStyle = rgba(col, 0.85);
+        c.fill(blob);
+        c.restore();
+      }
       // crumbs caught inside
       c.save();
       c.clip(blob);
@@ -1951,6 +1982,18 @@ function drawGear(c: C, x: number, y: number, r: number, n: number, ang: number,
 /** Big brass butterfly key, seen from above, its wings spanning `r` each side. */
 function drawKey(c: C, x: number, y: number, r: number, ang: number): void {
   const U = view.U;
+  const art = skin('tool_wind_key');
+  if (art) {
+    // painted key seen from above, turning on its stem
+    const w = r * 2.3, h = (w * art.naturalHeight) / art.naturalWidth;
+    c.save();
+    c.translate(x, y);
+    c.rotate(ang);
+    c.save(); c.translate(4 * U, 8 * U); c.globalAlpha = 0.3; c.filter = 'brightness(0) blur(3px)'; c.drawImage(art, -w / 2, -h * 0.42, w, h); c.restore();
+    c.drawImage(art, -w / 2, -h * 0.42, w, h);
+    c.restore();
+    return;
+  }
   c.save();
   c.translate(x, y);
   c.fillStyle = 'rgba(0,0,0,0.35)';
@@ -2069,6 +2112,8 @@ function drawHub(c: C, x: number, y: number, hr: number, ang: number): void {
 function drawPencil(c: C, x: number, y: number, hr: number, ang: number): void {
   const U = view.U;
   const ex = x + hr * 0.9, ey = y + hr * 1.6;
+  // painted pencil: its tip in the hub, leaning out down-right, rocking a little as the reel turns
+  if (drawPenArt(c, 'tool_pencil', x, y, Math.atan2(ey - y, ex - x) - 0.35 + Math.sin(ang) * 0.06, hr * 6, 8 * U)) return;
   c.save();
   c.lineCap = 'round';
   c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = hr * 1.3;

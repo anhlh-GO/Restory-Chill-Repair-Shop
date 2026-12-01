@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 const out = process.argv[2];
 const A = [];
 const add = (file, size, alpha, priority, group, use) => A.push({ file, size, alpha, priority, group, use });
@@ -41,6 +41,9 @@ for (const [f, s, u] of [
 // the cleaning and repair tools still drawn in code (section 6.4)
 for (const [f, u] of [['tool_foamer','foam spray bottle'],['tool_mister','glass-cleaner spray'],['tool_hose','water spray gun'],['tool_dryer','hair dryer'],['tool_blower','air-blower bulb'],
   ['tool_solder_iron','soldering iron'],['tool_slime_gel','cleaning gel'],['tool_wind_key','winding key'],['tool_pencil','pencil (tape rewind)'],['tool_screw_dish','screw dish']]) add(`${f}.png`, '1024x1024', true, 2, 'tool', u);
+// the storefront (home) and the renovation screen (section 6.5): sizes and priorities live in shop_meta.json
+const SHOP = JSON.parse(readFileSync(new URL('./shop_meta.json', import.meta.url), 'utf8'));
+for (const [f, m] of Object.entries(SHOP)) if (f !== '_cols') add(f, m[0], m[1], m[2], 'shop', `${m[3]} (${m[6]})`);
 writeFileSync(out, JSON.stringify({ inbox: 'reskin/inbox', assets: A }, null, 1) + '\n');
 const c = p => A.filter(a => a.priority === p).length;
 console.log('total', A.length, 'P1', c(1), 'P2', c(2), 'P3', c(3));

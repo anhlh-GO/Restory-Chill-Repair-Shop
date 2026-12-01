@@ -371,9 +371,9 @@ Vertical 2:3.
 ```
 + STYLE.
 
-### 5.4 Mặt tiền cửa hàng 3D (giai đoạn 2, chưa cần vẽ)
+### 5.4 Mặt tiền cửa hàng & màn nâng cấp tiệm
 
-Màn "Cải tạo tiệm" và chuyển ngày dùng mặt tiền **3D với 22 trạng thái nâng cấp**. Vẽ lại bằng ảnh 2D thì cần 22+ ảnh khớp vị trí từng nhau, rất khó làm với ChatGPT. Đề xuất: tôi giữ mô hình 3D, đổi vật liệu sang tông ấm mới, bo tròn kiểu "nhà nấm/nhà đồ chơi" và thêm vài chi tiết thế giới động vật (cây, chậu hoa). Khi phần 1–4 xong, ta làm tiếp phần này.
+Xem **mục 6.5** (trang "Cửa tiệm" trong bảng tính): nền trời phía sau tiệm, bề mặt tường / cửa cuốn theo từng giai đoạn, biển hiệu, vật trang trí, UI màn nâng cấp và icon 22 nâng cấp.
 
 ---
 
@@ -510,6 +510,121 @@ Toàn bộ dụng cụ người chơi cầm trong game, cùng phong cách 3D v�
 | `tool_pencil.png` | 1024×1024 | `A yellow wooden pencil with a pink eraser and a metal band, used to rewind cassette tape, three-quarter view from above (camera about 45 degrees above, as if looking down at a workbench), lying diagonally with the sharpened tip at the bottom-left corner.` |
 | `tool_screw_dish.png` | 1024×1024 | `A small round magnetic parts dish for screws: brushed steel bowl with a soft mint rubber rim and a tiny paw logo, empty, seen from directly above, centered.` |
 
+### 6.5 Cửa tiệm (màn home) & UI nâng cấp tiệm — trang "Cửa tiệm" trong bảng tính
+
+Cửa tiệm xuất hiện ở **màn home / chuyển ngày** (mặt tiền đóng cửa lúc tối, mở lúc sáng, kèm lịch ngày) và ở **màn Cải tạo tiệm** (mặt tiền ở trên, thẻ nâng cấp ở dưới, 22 nâng cấp chia 6 giai đoạn: từ góc phố cũ nát → tiệm sửa chữa cao cấp). Ảnh tham chiếu bố cục: `reskin/_ref/ref_shop_stage1.jpg` (lúc mới, Lv 0/22) và `reskin/_ref/ref_shop_final.jpg` (nâng cấp đủ, Lv 22/22).
+
+**Cách làm (không vẽ lại 22 ảnh mặt tiền):** tôi giữ khối nhà 3D (để camera bay tới từng khu và có hiệu ứng lắp ráp), còn các **bề mặt và chi tiết** thay bằng ảnh của bạn:
+
+- **A. Bầu trời & phố phía sau tiệm** (`bg_shop_*`, 1024×1536, nền đầy): thay nền trời gradient và các khối nhà vuông phía sau. **Giữa ảnh để trống** (chỉ trời và cảnh xa) vì khối tiệm 3D đứng ở đó; 30% dưới cùng bị mặt đường 3D che.
+- **B. Bề mặt mặt tiền** (`shop_wall_*`, `shop_shutter_*`, `shop_interior`, `shop_station_screen`): ảnh **nhìn thẳng chính diện, không phối cảnh, kín khung**, tôi dán lên tường / cửa cuốn / màn hình 3D. Mỗi trạng thái nâng cấp là một ảnh riêng, cùng bố cục.
+- **C. Biển hiệu & bảng** (`shop_sign_*`, `shop_badge_gear`, `shop_awning`, `shop_icon_*`, `shop_board_services`, `shop_open_sign`, `shop_dropoff_sign`): nhìn thẳng, nền trong suốt. **Chừa trống chỗ chữ**, game tự viết tên tiệm / chữ song ngữ lên.
+- **D. Vật trang trí đứng trong cảnh** (`shop_junk`, `shop_plant_*`, `shop_bench`…): nhìn từ trước và hơi từ trên (~15°) giống camera trong ảnh tham chiếu, nền trong suốt, không bóng đổ (game tự thêm bóng).
+- **E. UI màn nâng cấp** (`ui_reno_*`, `fx_reno_*`): dải tên giai đoạn, thẻ nâng cấp, thanh cấp tiệm, ghim trên mặt tiền, nút chuyển, huy chương giai đoạn, popup hoàn thành giai đoạn, hiệu ứng bụi thi công / lấp lánh / pháo giấy. Cùng chất liệu với `ui_panel.png`.
+- **F. Icon 22 nâng cấp** (`icon_up_*`): hình minh hoạ trên thẻ nâng cấp, cùng kiểu với `icon_coin.png`.
+
+**Bảng màu theo giai đoạn** (để mặt tiền "lớn lên" có chủ đích): GĐ 1 kem phai, gỉ sét, gỗ xám cũ → GĐ 2 kem sáng + chân tường xanh trời, cửa cuốn bạc → GĐ 3 mái che sọc xanh trắng, biển xanh → GĐ 4–5 xanh navy + gỗ mật ong, đèn ấm → GĐ 6 navy + vàng đồng, ánh sáng lung linh. Màu chủ đạo: kem `#F6E7C8`, xanh trời `#4F9BE0`, navy `#1F3B73`, vàng đồng `#E2B04A`, gỗ mật ong `#C9874A`, xanh bạc hà `#7CCFA0`.
+
+#### A. Bầu trời & phố phía sau tiệm (1024×1536, nền đầy)
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `bg_shop_day.png` | 1024×1536 | `Vertical background for a mobile game home screen. A cozy anthropomorphic-animal town seen from the sidewalk at eye level, the camera looking straight at an EMPTY plot in the middle of the image where the game will place a 3D repair shop: keep the center third of the image free, showing only sky and the far distance. On the left and right edges: the side walls of neighbouring little houses in pastel peach and lilac with rounded mushroom-like roofs, flower boxes under the windows and a round leafy tree on each side. Far behind: soft rolling green hills, tiny rooftops with chimneys and a little clock tower. Upper half: clear bright blue sky with big fluffy cumulus clouds. Lower 30%: just plain warm-grey pavement fading out (it will be covered by the 3D street). Bright noon sunlight from the upper left, soft long shadows, gentle atmospheric haze in the distance.` |
+| `bg_shop_sunset.png` | 1024×1536 | `The same scene, same composition and camera, at golden sunset: peach-orange and pink sky with lilac clouds, a warm low sun on the left, long warm shadows, the windows of the neighbouring houses starting to glow warm yellow.` |
+| `bg_shop_night.png` | 1024×1536 | `The same scene, same composition and camera, at night: deep blue night sky with many small stars and a thin crescent moon, warm yellow lights in the windows, a soft glow from a street lamp at the side, cool blue moonlight on the roofs.` |
+| `bg_shop_morning.png` | 1024×1536 | `The same scene, same composition and camera, in the early morning: soft pale blue sky with a light pink horizon, the sun just rising on the right, gentle low mist between the houses, fresh dew sparkling on the leaves.` |
+
+#### B. Bề mặt mặt tiền (nhìn thẳng, kín khung)
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `shop_wall_old.png` | 1536×1024 | `Flat front texture of the outside wall of a small old corner shop, orthographic front view, no perspective, filling the whole image edge to edge, no doors, no windows, no objects: an old cream plaster wall, faded and stained with vertical water streaks, several thin dark cracks, two patches where the plaster has peeled off showing red bricks underneath, a little moss and grime along the bottom edge, dusty darker corners.` |
+| `shop_wall_patched.png` | 1536×1024 | `The same wall, same framing: every crack filled with fresh lighter plaster patches (slightly uneven, clearly freshly repaired), the brick holes plastered over, moss and grime cleaned off, but still faded and unpainted.` |
+| `shop_wall_new.png` | 1536×1024 | `The same wall, same framing, freshly renovated: smooth warm cream paint (#F6E7C8) with a very subtle plaster texture, a sky-blue base band (#4F9BE0) along the bottom 15% separated by a thin white trim line, clean and bright.` |
+| `shop_shutter_rust.png` | 1024×1024 | `Flat front texture of a closed rolling shutter door, orthographic front view, horizontal slats filling the whole image edge to edge: old galvanized steel slats with patches of orange-brown rust, small dents, two bent slats, peeling grey paint, dirt and dust gathered at the bottom.` |
+| `shop_shutter_silver.png` | 1024×1024 | `The same rolling shutter, same framing, repaired: straight even slats painted clean silver-grey with a smooth metallic sheen, small rivets at the slat ends, no rust.` |
+| `shop_shutter_premium.png` | 1024×1024 | `The same rolling shutter, same framing, premium: slats painted soft blue-grey (#5C7FA6) with a satin sheen, a thin gold line on the bottom slat, and a small round white emblem in the exact center showing a paw print with a wrench, no letters.` |
+| `shop_interior.png` | 1536×1024 | `The inside of a cozy little repair shop seen straight on through its open front, front view, filling the whole image: a wooden counter across the bottom with a brass service bell, shelves on the back wall full of repaired gadgets (retro radios, cameras, alarm clocks, handheld game consoles), a pegboard of neatly hung tools, a warm hanging lamp, a few potted plants, soft warm light, slight depth blur. No characters, no text.` |
+| `shop_station_screen.png` | 1536×1024 | `A diagnostic computer screen of a repair test bench, front view, filling the whole image, no bezel: dark navy background, a cute mint line graph, a battery icon, a progress ring and the outline of a small gadget with green check marks next to its parts, soft screen glow. No letters or numbers.` |
+
+#### C. Biển hiệu & bảng (nhìn thẳng, nền trong suốt, chừa trống chỗ chữ)
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `shop_sign_old.png` | 1536×1024 | `An old shop sign seen straight from the front, filling the width of the image: a weathered wooden plank sign, grey-brown boards with peeling paint, two rusty nails, chipped corners, wide and short (about 4:1), with a large EMPTY central area for the shop name (the game writes the text), no letters.` |
+| `shop_sign_basic.png` | 1536×1024 | `A new simple shop sign seen straight from the front, filling the width of the image: a painted metal panel in sky blue (#4F9BE0) with a white rounded border, a small white wrench icon on the left end, slightly glossy, wide and short (about 4:1), a large EMPTY area for the text, no letters.` |
+| `shop_sign_pro.png` | 1536×1024 | `A 3D box shop sign seen straight from the front, filling the width of the image: a deep blue (#2F6FC0) face with a thick raised cream frame, small round light bulbs along the frame (switched off), an empty round socket on the left end for an emblem, wide (about 3.5:1), a large EMPTY area for the text, no letters.` |
+| `shop_sign_premium.png` | 1536×1024 | `A premium illuminated shop sign seen straight from the front, filling the width of the image: a navy blue (#1F3B73) face with a polished gold rim and small gold corner ornaments, a soft warm glow around the rim, an empty round socket on the left end for an emblem, wide (about 3.5:1), a large EMPTY area for the text, no letters.` |
+| `shop_badge_gear.png` | 1024×1024 | `A round repair shop emblem seen from the front: a golden gear ring around a navy blue enamel disc, a crossed silver wrench and screwdriver in front, a tiny cream paw print in the center, glossy enamel and polished metal. No letters.` |
+| `shop_awning.png` | 1536×1024 | `The front of a striped shop awning seen straight on, filling the width of the image: canvas with alternating sky-blue and white vertical stripes, a scalloped wavy bottom edge with a thin blue trim, gentle fabric folds and soft shading under the top edge, wide (about 3.5:1).` |
+| `shop_icon_phone.png` | 1024×1024 | `A rounded-square shop sign tile seen from the front: white enamel face with a thick sky-blue rim and two small screws, a bold simple navy-blue icon of a smartphone in the center.` |
+| `shop_icon_gamepad.png` | 1024×1024 | `The same rounded-square shop sign tile, with a bold simple navy-blue icon of a game controller in the center.` |
+| `shop_icon_camera.png` | 1024×1024 | `The same rounded-square shop sign tile, with a bold simple navy-blue icon of a photo camera in the center.` |
+| `shop_icon_laptop.png` | 1024×1024 | `The same rounded-square shop sign tile, with a bold simple navy-blue icon of a laptop in the center.` |
+| `shop_board_services.png` | 1024×1536 | `A wooden A-frame sidewalk chalkboard seen straight from the front: honey-wood frame, dark green-black chalk surface with three EMPTY rows for writing (the game adds the words), small cute chalk doodles in the corners: a wrench, a sparkle, a heart and a little leaf. No letters.` |
+| `shop_open_sign.png` | 1024×1536 | `A cute hanging shop sign on a short string from a small hook, seen from the front: a rounded wooden board painted mint green with a cream border and a tiny painted flower in one corner, the center left EMPTY for the word (the game writes it). No letters.` |
+| `shop_dropoff_sign.png` | 1536×1024 | `A long horizontal sign strip for a drop-off counter, seen from the front, filling the width of the image: sky-blue painted wood with a white rim, a small parcel box icon on the left end, very wide (about 6:1), the rest EMPTY for text. No letters.` |
+
+#### D. Vật trang trí đứng trong cảnh (nhìn từ trước, hơi từ trên ~15°, nền trong suốt)
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `shop_junk.png` | 1536×1024 | `A messy pile of old junk in front of a shop, seen from the front and slightly above (about 15 degrees): stacked dented cardboard boxes, a coil of tangled black cables, a broken old radio, an orange traffic cone and a few crumpled papers, dusty.` |
+| `shop_plant_big.png` | 1024×1536 | `A big potted plant standing on the sidewalk, seen from the front and slightly above (about 15 degrees): a round glazed terracotta pot, lush glossy monstera leaves, one small leaf heart-shaped.` |
+| `shop_plant_small.png` | 1536×1024 | `A small wooden planter box seen from the front and slightly above (about 15 degrees): blooming pink, yellow and white flowers and a little leafy herb spilling over the edge.` |
+| `shop_deco_shelf.png` | 1024×1024 | `A small outdoor wooden shelf seen from the front and slightly above (about 15 degrees): a tidy red metal toolbox, two little potted succulents and a mint watering can on its two planks.` |
+| `shop_bench.png` | 1536×1024 | `A cozy waiting bench for customers seen from the front and slightly above (about 15 degrees): honey-wood slats on curved navy metal legs, a small cream cushion with a paw print.` |
+| `shop_standing_sign.png` | 1024×1536 | `A modern standing sidewalk sign seen from the front and slightly above (about 15 degrees): a navy board with a gold frame on a round heavy base, a small gold gear emblem at the top, the face left EMPTY for text. No letters.` |
+| `shop_yard_light.png` | 1024×1536 | `A short garden lamp post seen from the front and slightly above (about 15 degrees): black metal post with a round lantern of warm glowing glass, a soft halo of light.` |
+| `shop_bunting.png` | 1536×1024 | `A string of festive triangle bunting flags hanging in a gentle curve across the whole width of the image, seen from the front: alternating sky blue, cream, gold and mint flags, a few small round paper lanterns and tiny warm fairy lights along the string.` |
+
+#### E. UI màn nâng cấp tiệm (nền trong suốt)
+
+| File | Kích thước | Prompt |
+|---|---|---|
+| `ui_reno_banner.png` | 1536×1024 | `A wide stage title ribbon banner: a navy-blue (#2A4A8A) satin ribbon across the middle with folded tail ends on both sides, a thin gold stitched border, a small gold star near each end, empty center for the title. 9-slice horizontally.` |
+| `ui_reno_card.png` | 1536×1024 | `A large upgrade card panel: cream paper center inside a honey-wood frame with rounded corners and small brass corner studs, a sky-blue fabric strip along the inner top edge. 9-slice.` |
+| `ui_reno_bar_frame.png` | 1536×1024 | `A horizontal shop-level progress bar frame: a rounded capsule of honey wood with a dark recessed empty groove inside, a round socket on the left end holding a tiny house icon. 9-slice horizontally.` |
+| `ui_reno_bar_fill.png` | 1536×1024 | `The filling of a progress bar: a rounded capsule of glossy mint-green jelly (#7CCFA0) with a white highlight strip along the top and faint diagonal stripes. 9-slice horizontally.` |
+| `ui_reno_pin.png` | 1024×1024 | `A map pin marker for an upgrade spot: a plump golden-yellow teardrop pin pointing down, with a white circle face showing a small hammer, glossy, a soft white outline.` |
+| `ui_reno_pin_done.png` | 1024×1024 | `The same map pin style but mint green, with a white check mark on its white circle face.` |
+| `ui_reno_pin_locked.png` | 1024×1024 | `The same map pin style but muted warm grey, with a small brass padlock on its white circle face.` |
+| `ui_reno_arrow.png` | 1024×1024 | `A round candy-like game button, sky blue with a darker blue bottom edge for depth, a chunky white arrow pointing RIGHT in the center.` |
+| `ui_reno_medal.png` | 1024×1024 | `A round stage medal: a gold rim wrapped with laurel leaves, a sky-blue enamel center left EMPTY for a number, a small navy ribbon hanging at the bottom.` |
+| `ui_reno_popup.png` | 1024×1536 | `A celebration popup frame for completing a renovation stage: a cream panel inside a honey-wood frame with rounded corners, a big navy ribbon banner across the top (empty), gold stars and confetti bursting out from the two top corners, the center left empty.` |
+| `fx_reno_dust.png` | 1024×1024 | `Only a soft puff cloud of construction dust: warm beige-grey cartoon smoke puffs with small debris specks, round and fluffy, on a fully transparent background.` |
+| `fx_reno_sparkle.png` | 1024×1024 | `Only a burst of golden sparkles: four-point stars of different sizes and small glowing dots radiating from the center, on a fully transparent background.` |
+| `fx_reno_confetti.png` | 1024×1024 | `Only colorful confetti: small paper rectangles and curls in sky blue, gold, coral, mint and white, scattered evenly over the image, on a fully transparent background.` |
+
+#### F. Icon 22 nâng cấp (1024×1024, nền trong) — cùng đuôi prompt như 6.1
+
+| File | Nâng cấp | Prompt |
+|---|---|---|
+| `icon_up_yard.png` | U01 Dọn sân trước | `A broom sweeping a small pile of dust next to a crumpled cardboard box.` |
+| `icon_up_wall.png` | U02 Trám tường | `A plaster trowel with a dab of fresh plaster over a cracked brick.` |
+| `icon_up_lamp.png` | U03 Sửa đèn tường | `A vintage wall lamp with a new glowing light bulb.` |
+| `icon_up_paint.png` | U04 Sơn lại tường | `A paint roller with cream paint beside a small sky-blue paint bucket.` |
+| `icon_up_shutter.png` | U05 Sửa cửa cuốn | `A small half-open silver rolling shutter with a wrench in front.` |
+| `icon_up_sign1.png` | U06 Biển REPAIR | `A small sky-blue shop sign with a white wrench symbol.` |
+| `icon_up_awning.png` | U07 Mái che | `A blue and white striped shop awning with a scalloped edge.` |
+| `icon_up_icons.png` | U08 Icon thiết bị | `Four tiny round tiles showing a phone, a game controller, a camera and a laptop.` |
+| `icon_up_board.png` | U09 Bảng dịch vụ | `A small wooden A-frame chalkboard sign with chalk doodles.` |
+| `icon_up_deco.png` | U10 Trang trí | `A potted plant next to a small red toolbox.` |
+| `icon_up_sign2.png` | U11 Biển 3D | `A navy 3D box sign with a gold gear-and-wrench emblem.` |
+| `icon_up_led.png` | U12 Đèn LED | `A glowing warm LED light strip curling around a small sign.` |
+| `icon_up_tools.png` | U13 Bảng dụng cụ | `A pegboard with a hammer, a screwdriver, pliers and a wrench hanging on it.` |
+| `icon_up_panel.png` | U14 Panel tường bên | `Two sky-blue wall panels with small screws in the corners.` |
+| `icon_up_annex.png` | U15 Mở rộng | `A small side kiosk with a blue roof and a parcel on its counter.` |
+| `icon_up_showcase.png` | U16 Tủ trưng bày | `A glass display cabinet with a tiny radio and a camera inside.` |
+| `icon_up_station.png` | U17 Bàn kiểm tra | `A compact test bench with a diagnostic screen showing a green check.` |
+| `icon_up_trim.png` | U18 Viền tường & mái | `A strip of blue and gold decorative molding with a gold corner ornament.` |
+| `icon_up_sign3.png` | U19 Thương hiệu | `A large illuminated navy and gold sign with a round gold badge.` |
+| `icon_up_shutter2.png` | U20 Cửa cuốn cao cấp | `A blue-grey rolling shutter with a small paw-and-wrench emblem.` |
+| `icon_up_finish.png` | U21 Hoàn thiện | `A cozy wooden bench with a glowing garden lamp post beside it.` |
+| `icon_up_grand.png` | U22 Khai trương | `A red ribbon with a big bow being cut by golden scissors, with confetti.` |
+
+**Sau khi nhận ảnh, tôi sẽ:** dán A làm nền trời theo giờ (sáng/trưa/hoàng hôn/đêm) ở màn home và màn nâng cấp, bỏ các khối nhà vuông phía sau; dán B, C lên khối nhà 3D theo đúng trạng thái nâng cấp; dựng D thành tấm ảnh đứng trong cảnh; thay UI màn nâng cấp bằng E (thêm popup hoàn thành giai đoạn) và gắn icon F lên thẻ nâng cấp. Chữ trên biển hiệu vẫn do game viết.
+
 ---
 
 ## 7. Thương hiệu (P1)
@@ -527,7 +642,7 @@ Từ `app_icon.png` tôi sẽ xuất ra `pwa/icons/` (192, 512, maskable, apple-
 
 ## 8. Checklist & tên file
 
-Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (249 file). Kiểm tra tiến độ bất cứ lúc nào:
+Danh sách đầy đủ, máy đọc được: [`manifest.json`](manifest.json) (317 file). Kiểm tra tiến độ bất cứ lúc nào:
 
 ```
 node reskin/check.mjs
@@ -546,6 +661,8 @@ node reskin/check.mjs --missing
 | P2 | Icon UI | 12 | `icon_{coin,settings,hint,collection,renovate,sound,music,vibrate,close,star,check,lock}.png` |
 | P2 | Chi tiết phẳng trên đồ vật 3D (mục 6.3) | 22 | `decal_*`, `tex_box_cardboard`, `tex_cutting_mat`, `screen_*`, `fx_*`, `tool_*` |
 | P2 | Dụng cụ làm sạch & sửa chữa (mục 6.4, trang "Dụng cụ") | 10 | `tool_{foamer,mister,hose,dryer,blower,solder_iron,slime_gel,wind_key,pencil,screw_dish}` |
+| P2 | Cửa tiệm: nền trời, tường, cửa cuốn, biển hiệu, mái che, UI nâng cấp (mục 6.5, trang "Cửa tiệm") | 26 | `bg_shop_*`, `shop_wall_*`, `shop_shutter_*`, `shop_sign_*`, `shop_badge_gear`, `shop_awning`, `ui_reno_*` |
+| P3 | Cửa tiệm: nội thất, bảng, vật trang trí, hiệu ứng, icon 22 nâng cấp (mục 6.5) | 42 | `shop_*` còn lại, `fx_reno_*`, `icon_up_*` |
 | P3 | Icon kỷ vật / album / nội thất | 17 | `icon_keep_*`, `icon_album_*`, `icon_track_*` |
 
 `<id>` = `kai, bin, vy, hoang, nina, lena, tuan, sau, ken, hana, long, duc, bao, linh, ha, mai, nhi, tu`

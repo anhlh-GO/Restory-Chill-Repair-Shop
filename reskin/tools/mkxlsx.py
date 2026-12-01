@@ -7,6 +7,7 @@ rows = json.load(open(sys.argv[1], encoding='utf-8'))
 out = sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 inbox = set(os.listdir(os.path.join(here, '..', 'inbox')))
+shop_meta = json.load(open(os.path.join(here, 'shop_meta.json'), encoding='utf-8'))
 tools_meta = json.load(open(os.path.join(here, 'tools_meta.json'), encoding='utf-8'))
 # keep what the user filled in the previous file (status, own notes)
 prev = {}
@@ -41,6 +42,7 @@ lines = [
  ('Lưu ý', True),
  ('• Cột bạn sửa: chỉ "Trạng thái" và "Ghi chú của bạn". Các cột khác là thông tin cố định.', False),
  ('• Trang "Dụng cụ": 14 dụng cụ làm sạch / sửa chữa, kèm chỗ dùng trong game và hướng đặt bắt buộc. Trạng thái ở đó tự lấy từ trang "Danh sách ảnh" (sửa trạng thái ở trang này).', False),
+ ('• Trang "Cửa tiệm": 68 ảnh cho mặt tiền tiệm ở màn home và màn nâng cấp tiệm (nền trời, tường, cửa cuốn, biển hiệu, vật trang trí, UI nâng cấp, icon 22 nâng cấp), kèm màn hình, nâng cấp liên quan và thứ được thay. Trạng thái tự lấy từ trang "Danh sách ảnh".', False),
  ('• Ảnh đã có trong reskin/inbox được tự đánh dấu "Xong" mỗi lần Claude tạo lại file.', False),
  ('• Nếu ChatGPT vẽ nền ca-rô giả hoặc nền trắng: yêu cầu lại nền magenta đặc #FF00FF, Claude sẽ tự tách nền.', False),
  ('• Ảnh nhân vật: cắt ngang eo đúng mép dưới, đầu cách mép trên ~5%, mọi trạng thái cùng khoảng cách camera.', False),
@@ -113,6 +115,31 @@ for val, col in [('Đã gắn', 'C8EFC8'), ('Có ảnh, chưa gắn', 'FFF1B8'),
 k.freeze_panes = 'C2'
 k.auto_filter.ref = f'A1:J{kn}'
 
+# --- Cửa tiệm: the storefront (home) and the renovation screen
+s = wb.create_sheet('Cửa tiệm')
+s.append(['Tên file', 'Hạng mục', 'Trạng thái', 'Ưu tiên', 'Màn hình', 'Nâng cấp liên quan', 'Thay cho gì trong game', 'Ảnh đính kèm cho ChatGPT', 'Prompt (dán vào ChatGPT)', 'Vị trí lưu file', 'Kích thước', 'Nền trong suốt'])
+shop_rows = [r for r in rows[1:] if r[0] in shop_meta]
+for i, r in enumerate(shop_rows, start=2):
+    m = shop_meta[r[0]]
+    s.append([r[0], m[3], f"=INDEX('Danh sách ảnh'!$C$2:$C${n},MATCH(A{i},'Danh sách ảnh'!$A$2:$A${n},0))", r[1], m[4], m[5], m[6], r[3], r[4], r[5], r[6], r[7]])
+sn = len(shop_rows) + 1
+for col, w in zip('ABCDEFGHIJKL', [26, 26, 12, 8, 16, 22, 36, 46, 90, 52, 12, 10]): s.column_dimensions[col].width = w
+for cc in s[1]:
+    cc.font = Font(name=F, bold=True); cc.fill = hdr_fill
+    cc.alignment = Alignment(vertical='center', wrap_text=True)
+for row in s.iter_rows(min_row=2, max_row=sn):
+    for cc in row:
+        cc.font = Font(name=F, bold=(cc.column in (1, 2)), size=10)
+        cc.alignment = Alignment(wrap_text=cc.column in (2, 5, 6, 7, 8, 9, 10), vertical='top')
+        cc.border = Border(bottom=thin)
+    s.row_dimensions[row[0].row].height = 150
+for val, col in [('Xong', 'C8EFC8'), ('Đang làm', 'CFE3FA'), ('Cần sửa', 'F8C9C4')]:
+    s.conditional_formatting.add(f'C2:C{sn}', FormulaRule(formula=[f'$C2="{val}"'], fill=PatternFill('solid', fgColor=col)))
+for val, col in [('P2', 'FFF1B8'), ('P3', 'D6F2EE')]:
+    s.conditional_formatting.add(f'D2:D{sn}', FormulaRule(formula=[f'$D2="{val}"'], fill=PatternFill('solid', fgColor=col)))
+s.freeze_panes = 'C2'
+s.auto_filter.ref = f'A1:L{sn}'
+
 # --- Tổng quan
 t = wb.create_sheet('Tổng quan')
 t.append(['Ưu tiên', 'Tổng', 'Xong', 'Đang làm', 'Cần sửa', 'Chưa làm', '% xong'])
@@ -131,7 +158,7 @@ for c in t[1]: c.fill = hdr_fill
 for r in range(2, 6): t.cell(row=r, column=7).number_format = '0%'
 for c in t[5]: c.border = Border(top=Side(style='thin'))
 for col, w in zip('ABCDEFG', [12, 8, 8, 11, 10, 11, 9]): t.column_dimensions[col].width = w
-order = ['Hướng dẫn', 'Tổng quan', 'Danh sách ảnh', 'Dụng cụ']
+order = ['Hướng dẫn', 'Tổng quan', 'Danh sách ảnh', 'Dụng cụ', 'Cửa tiệm']
 wb._sheets = [wb[nm] for nm in order]
 wb.active = 2
 wb.save(out)

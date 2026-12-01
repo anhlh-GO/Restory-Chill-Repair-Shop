@@ -20,6 +20,21 @@ function attach(f) {
   if (f === 'tex_counter_wood.png' || f === 'tex_wall_interior.png') return [[REF('ref_counter.jpg')], 'ATTACHED: a screenshot of the current game (old art) showing the shop counter and wall this texture will replace. Use it only to understand the use, not for style.'];
   if (f === 'tex_bench_wood.png') return [[REF('ref_bench.jpg')], 'ATTACHED: a screenshot of the current game (old art) showing the workbench. Use it only to understand the use, not for style.'];
   if (f === 'bg_collection.png') return [[INB('bg_street_noon.png')], 'ATTACHED: bg_street_noon.png, another background of this game: match its art style, lighting and palette.'];
+  // storefront & renovation (section 6.5)
+  const SHOT = 'a screenshot of the current game (old art): the shop front at the start (stage 1), showing where this goes. Use it only for layout and proportions, do NOT copy the old art style';
+  if (f === 'bg_shop_day.png') return [[REF('ref_shop_stage1.jpg'), INB('bg_street_noon.png')], `ATTACHED: ${SHOT}; and bg_street_noon.png, another background of this game: match its art style, lighting and palette.`];
+  if (f.startsWith('bg_shop_')) return [[INB('bg_shop_day.png')], 'ATTACHED: bg_shop_day.png. Draw EXACTLY the same scene, houses, camera and composition (center kept empty), only change the time of day and lighting as described.'];
+  if (f === 'shop_wall_old.png' || f === 'shop_shutter_rust.png' || f === 'shop_sign_old.png' || f === 'shop_junk.png') return [[REF('ref_shop_stage1.jpg'), INB('bg_shop_day.png')], `ATTACHED: ${SHOT}; and bg_shop_day.png (match its art style and palette).`];
+  if (/^shop_wall_/.test(f)) return [[INB('shop_wall_old.png')], 'ATTACHED: shop_wall_old.png. Keep exactly the same wall size, framing, plaster texture scale and lighting; change only what is described.'];
+  if (/^shop_shutter_/.test(f)) return [[INB('shop_shutter_rust.png')], 'ATTACHED: shop_shutter_rust.png. Keep exactly the same slat count, framing and lighting; change only what is described.'];
+  if (/^shop_sign_/.test(f)) return [[INB('shop_sign_old.png'), REF('ref_shop_final.jpg')], `ATTACHED: shop_sign_old.png (keep the same proportions and art style) and ${SHOT.replace('at the start (stage 1)', 'fully upgraded (stage 6)')}.`];
+  if (/^shop_icon_(gamepad|camera|laptop)/.test(f)) return [[INB('shop_icon_phone.png')], 'ATTACHED: shop_icon_phone.png. Use exactly the same tile shape, rim, screws, colors and icon style; change only the icon.'];
+  if (f.startsWith('shop_')) return [[REF('ref_shop_final.jpg'), INB('shop_sign_basic.png')], `ATTACHED: ${SHOT.replace('at the start (stage 1)', 'fully upgraded (stage 6)')}; and shop_sign_basic.png (match its art style, materials and palette).`];
+  if (f === 'ui_reno_banner.png' || f === 'ui_reno_card.png' || f === 'ui_reno_bar_frame.png') return [[INB('ui_panel.png'), REF('ref_shop_stage1.jpg')], 'ATTACHED: ui_panel.png (match its materials and art style) and a screenshot of the current renovation screen (old art) showing where this element sits. Do not copy the old art.'];
+  if (/^ui_reno_pin_/.test(f)) return [[INB('ui_reno_pin.png')], 'ATTACHED: ui_reno_pin.png. Use exactly the same pin shape, size, gloss and outline; change only what is described.'];
+  if (f === 'ui_reno_arrow.png') return [[INB('ui_btn_round.png')], 'ATTACHED: ui_btn_round.png. Match its shape, bevel, gloss and art style.'];
+  if (f.startsWith('fx_reno_')) return [[], ''];
+  if (f.startsWith('icon_up_')) return [[INB('icon_coin.png'), INB('shop_sign_basic.png')], 'ATTACHED: icon_coin.png (match its icon style, bevel, gloss and lighting exactly) and shop_sign_basic.png (the shop palette).'];
   if (f === 'ui_panel.png' || f === 'ui_btn_green.png' || f === 'ui_paw_pointer.png' || f === 'icon_coin.png' || f === 'logo_title.png' || f === 'ui_receipt.png') return [[], ''];
   if (/^ui_btn_(orange|blue|gray)\.png$/.test(f) || f === 'ui_btn_round.png') return [[INB('ui_btn_green.png')], 'ATTACHED: ui_btn_green.png. Use exactly the same shape, bevel, gloss and art style; change only what is described.'];
   if (f === 'ui_dialog.png' || f === 'ui_hanging_sign.png') return [[INB('ui_panel.png'), REF('ref_counter.jpg')], 'ATTACHED: ui_panel.png (match its materials and art style) and a screenshot of the current game (old art) showing where this element sits. Do not copy the old art.'];

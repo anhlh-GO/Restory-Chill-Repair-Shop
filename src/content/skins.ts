@@ -118,6 +118,59 @@ export function threeV(c: C, im: HTMLImageElement, x: number, y: number, w: numb
   c.drawImage(im, 0, ih - capB, iw, capB, x, y + h - B, w, B);
 }
 
+/** A soft drop shadow of an image drawn at (x, y, w, h) in the current transform. */
+function artShadow(c: C, im: HTMLImageElement, x: number, y: number, w: number, h: number, dx: number, dy: number, blur: number): void {
+  c.save();
+  c.globalAlpha = 0.28;
+  c.filter = `brightness(0) blur(${blur.toFixed(1)}px)`;
+  c.drawImage(im, x + dx, y + dy, w, h);
+  c.restore();
+}
+
+/**
+ * A pen-like tool painted lying diagonally with its working tip in the bottom-left corner
+ * (soldering iron, pencil): tip at (x, y), the rest of it out toward `dir` (radians), `len`
+ * from the tip to the far corner. Mirrored when it points left so its top stays up.
+ * `lift` drops a shadow that far below (it hovers). False if the art is not in.
+ */
+export function drawPenArt(c: C, name: string, x: number, y: number, dir: number, len: number, lift = 0): boolean {
+  const im = skin(name);
+  if (!im) return false;
+  const w0 = im.naturalWidth, h0 = im.naturalHeight;
+  const k = len / Math.hypot(w0, h0), w = w0 * k, h = h0 * k;
+  c.save();
+  c.translate(x, y);
+  if (lift > 0) {
+    // the shadow lies on the table, straight below: offset in screen space before turning
+    c.save(); c.translate(lift * 0.5, lift); penTurn(c, dir, w, h); artShadow(c, im, 0, -h, w, h, 0, 0, lift * 0.35); c.restore();
+  }
+  penTurn(c, dir, w, h);
+  c.drawImage(im, 0, -h, w, h);
+  c.restore();
+  return true;
+}
+function penTurn(c: C, dir: number, w: number, h: number): void {
+  if (Math.cos(dir) < 0) { c.scale(-1, 1); dir = Math.PI - dir; }
+  c.rotate(dir - Math.atan2(-h, w));
+}
+
+/**
+ * A tool painted upright with its tip at the bottom centre (screwdriver): tip at (x, y),
+ * its handle out toward `dir`, `len` long. False if the art is not in.
+ */
+export function drawStickArt(c: C, name: string, x: number, y: number, dir: number, len: number, lift = 0): boolean {
+  const im = skin(name);
+  if (!im) return false;
+  const k = len / im.naturalHeight, w = im.naturalWidth * k, h = len;
+  c.save();
+  c.translate(x, y);
+  if (lift > 0) { c.save(); c.translate(lift * 0.5, lift); c.rotate(dir + Math.PI / 2); artShadow(c, im, -w * 0.49, -h, w, h, 0, 0, lift * 0.35); c.restore(); }
+  c.rotate(dir + Math.PI / 2);
+  c.drawImage(im, -w * 0.49, -h, w, h);
+  c.restore();
+  return true;
+}
+
 /** Draw an image to fit a box, keeping its proportions, centred. */
 export function fitImg(c: C, im: HTMLImageElement, cx: number, cy: number, w: number, h: number): void {
   const k = Math.min(w / im.naturalWidth, h / im.naturalHeight);
@@ -148,6 +201,15 @@ export function panel(c: C, x: number, y: number, w: number, h: number, scale = 
 }
 
 /** Draw a painted icon centred on (cx, cy), fitting a size x size box; false = not there yet. */
+/** Cover the whole w x h screen with an image (cropping what sticks out), at `alpha`. */
+export function coverImg(c: C, im: HTMLImageElement, w: number, h: number, alpha = 1): void {
+  const k = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+  c.save();
+  c.globalAlpha *= alpha;
+  c.drawImage(im, (w - im.naturalWidth * k) / 2, (h - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+  c.restore();
+}
+
 export function drawIcon(c: C, name: string, cx: number, cy: number, size: number): boolean {
   const im = skin(name);
   if (!im) return false;
@@ -178,4 +240,4 @@ export function drawScreen(c: C, name: string, w: number, h: number, power: numb
 }
 
 // the small, shared art decodes up front; characters wait for their customer (see Counter)
-for (const p of ['ui_', 'icon_', 'tool_', 'fx_', 'decal_', 'tex_', 'bg_street']) preloadSkins(p);
+for (const p of ['ui_', 'icon_', 'tool_', 'fx_', 'decal_', 'tex_', 'bg_street', 'bg_shop_', 'shop_']) preloadSkins(p);

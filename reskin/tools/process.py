@@ -20,12 +20,17 @@ SIZES = [
     ('ui_dialog', 900), ('ui_btn_round', 256), ('ui_btn_', 640), ('ui_cash_bar', 640),
     ('ui_hanging_sign', 640), ('ui_shelf_plank', 900), ('ui_receipt', 720), ('ui_panel', 512),
     ('ui_notepad', 512), ('ui_calendar', 256), ('ui_badge_', 160), ('ui_paw_pointer', 256),
+    ('shop_wall_', 768), ('shop_shutter_', 512), ('shop_interior', 768), ('shop_station_screen', 384),
+    ('shop_sign_', 640), ('shop_awning', 640), ('shop_dropoff_sign', 512), ('shop_badge_', 256), ('shop_icon_', 192),
+    ('shop_bunting', 640), ('shop_', 384), ('bg_shop_', 1024),
+    ('ui_reno_card', 512), ('ui_reno_popup', 512), ('ui_reno_banner', 640), ('ui_reno_bar_', 512),
+    ('ui_reno_pin', 160), ('ui_reno_', 192), ('fx_reno_', 256),
     ('icon_', 192), ('decal_', 384), ('tool_', 384), ('fx_', 384), ('screen_', 512),
     ('tex_', 512), ('bg_street', 768), ('bg_', 1024), ('logo_', 900), ('app_icon', 512),
 ]
 QUALITY = 84
 # lower quality where the art is big and soft (characters, backdrops): a third of the bytes, no visible loss
-QUALITY_BY = [('char_', 70), ('bg_', 76), ('tex_', 78), ('screen_', 80)]
+QUALITY_BY = [('char_', 70), ('shop_wall_', 78), ('shop_shutter_', 78), ('shop_interior', 78), ('bg_', 76), ('tex_', 78), ('screen_', 80)]
 
 
 def size_for(name):

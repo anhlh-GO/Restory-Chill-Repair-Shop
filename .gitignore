@@ -14,3 +14,4 @@ android/
 reskin/inbox/*
 !reskin/inbox/.gitkeep
 reskin/tools/_rows*
+reskin/tools/_sheet_*.csv

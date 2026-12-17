@@ -142,6 +142,7 @@ const KP = { w: 104, h: 124 };
 const keypadPath = rrPath(0, 0, KP.w, KP.h, 14);
 const keypad: PartDef = {
   id: 'keypad', name: { en: 'Rubber Keymat', vi: 'Bàn phím cao su' }, side: 'F', z: 5, x: 0, y: KP_Y, w: KP.w, h: KP.h, icon: '🔢',
+  bumps: KEYS.map(k => ({ kind: 'box', x: k.x, y: k.y - KP_Y, w: k.w, h: k.h, height: 4.5, color: '#ced4db', printed: true })),
   shape: keypadPath, needs: ['cover'], tool: 'brush', elev: 8, thick: 10.7, round: 1.5, mat: 'rubber', body: '#8f97a8',
   draw(c, s) {
     // translucent silicone web, the keys moulded on it with their printed legends

@@ -4,17 +4,17 @@
 
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { THREE } from './stage';
-import { outlineOf, shapeFrom, paintMode, screwHead, rng, type Pts } from '../core/draw';
+import { outlineOf, shapeFrom, paintMode, rng, type Pts } from '../core/draw';
 import type { PartDef, DrawState, DeviceDef, Bump } from '../content/device';
 import { SCREW_R } from '../content/device';
-import { buildVolume, surfaceOf, type Surface } from './volume';
+import { buildVolume, buildFitting, surfaceOf, type Surface } from './volume';
 import { skin } from '../content/skins';
 
 const MATS: Record<string, { rough: number; metal: number }> = {
   plastic: { rough: 0.38, metal: 0.0 },
   metal: { rough: 0.3, metal: 0.8 },
   rubber: { rough: 0.88, metal: 0.0 },
-  glass: { rough: 0.06, metal: 0.05 },
+  glass: { rough: 0.16, metal: 0 },
   pcb: { rough: 0.5, metal: 0.05 },
 };
 
@@ -47,7 +47,7 @@ const brushed = () => noiseTex('brushed', (c, n) => {
   const r = rng(23);
   c.fillStyle = '#5a5a5a'; c.fillRect(0, 0, n, n);
   for (let i = 0; i < 1400; i++) {
-    const v = 60 + Math.floor(r() * 90);
+    const v = 160 + Math.floor(r() * 90);
     c.strokeStyle = `rgba(${v},${v},${v},0.55)`;
     c.lineWidth = 0.6 + r() * 0.8;
     const y = r() * n;
@@ -76,19 +76,19 @@ export function std(color: THREE.ColorRepresentation, kind = 'plastic', extra: T
   const p: THREE.MeshPhysicalMaterialParameters = { color, roughness: m.rough, metalness: m.metal };
   switch (kind) {
     case 'metal':
-      Object.assign(p, { roughnessMap: brushed(), envMapIntensity: 1.3 });
+      Object.assign(p, { roughnessMap: brushed(), envMapIntensity: 1.05 });
       break;
     case 'rubber':
       Object.assign(p, { bumpMap: pebble(), bumpScale: 0.6 });
       break;
     case 'glass':
-      Object.assign(p, { clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.6 });
+      Object.assign(p, { clearcoat: 0.35, clearcoatRoughness: 0.12, ior: 1.46, specularIntensity: 0.75, envMapIntensity: 0.72 });
       break;
     case 'pcb':
       Object.assign(p, { clearcoat: 0.7, clearcoatRoughness: 0.18, bumpMap: grain(), bumpScale: 0.25 });
       break;
     default:
-      Object.assign(p, { clearcoat: 0.35, clearcoatRoughness: 0.32, bumpMap: grain(), bumpScale: 0.18, envMapIntensity: 1.1 });
+      Object.assign(p, { clearcoat: 0.25, clearcoatRoughness: 0.21, bumpMap: grain(), bumpScale: 0.18, envMapIntensity: 1.1 });
   }
   return new THREE.MeshPhysicalMaterial({ ...p, ...(extra as THREE.MeshPhysicalMaterialParameters) });
 }
@@ -181,19 +181,21 @@ export class PartModel {
     this.thick = thick;
     this.bb = bbox(def);
     const w = this.bb.x1 - this.bb.x0, h = this.bb.y1 - this.bb.y0;
-    this.res = Math.min(3.2, 640 / Math.max(w, h));
+    this.res = Math.min(3.6, 768 / Math.max(w, h));
     this.canvas.width = Math.max(8, Math.ceil(w * this.res));
     this.canvas.height = Math.max(8, Math.ceil(h * this.res));
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 4;
     const kind = def.mat ?? 'plastic';
-    this.cap = std(0xffffff, kind, { map: this.tex, metalness: kind === 'metal' ? 0.35 : MATS[kind]?.metal ?? 0 });
+    this.cap = std(0xffffff, kind, { map: this.tex, metalness: kind === 'metal' ? 0.48 : MATS[kind]?.metal ?? 0 });
     this.side = std(def.body ?? 0x888888, kind, { side: THREE.DoubleSide });
     if (def.kind === 'screw') this.buildScrew();
     else {
       // a real volume: rounded / domed top over the outline, hollow tub for base shells
-      const { geo, surface } = buildVolume(def, thick, this.bb);
+      const { geo, surface } = def.fitting
+        ? { geo: buildFitting(def.fitting, thick, this.bb), surface: surfaceOf(def, thick, this.bb) }
+        : buildVolume(def, thick, this.bb);
       this.surface = surface;
       this.group.add(new THREE.Mesh(geo, [this.cap, this.side]));
       if (dual) {
@@ -225,6 +227,17 @@ export class PartModel {
     }
     for (const b of def.bumps ?? []) {
       const m = bumpMesh(b);
+      if (b.printed && m instanceof THREE.Mesh) {
+        // Project onto the same UVs as the parent so grime follows the keys.
+        const geo = m.geometry;
+        const { position, uv } = geo.attributes;
+        for (let i = 0; i < position.count; i++) {
+          uv.setXY(i, (b.x + position.getX(i) - this.bb.x0) / w, (this.bb.y1 - b.y - position.getZ(i)) / h);
+        }
+        m.material.dispose();
+        m.material = this.cap;
+      }
+      if (b.angle) m.rotation.y = -b.angle;
       const top = this.surface ? this.surface.heightAt(b.x, b.y) : thick;
       const y = (top || thick) + b.height / 2 - 0.6;
       if (dual && b.view === 'B') { m.position.set(-b.x, -y, b.y); m.rotation.z = Math.PI; }
@@ -237,29 +250,27 @@ export class PartModel {
   }
 
   buildScrew(): void {
-    // replace the slab with a proper domed screw head
-    this.group.clear();
-    const head = new THREE.CylinderGeometry(SCREW_R, SCREW_R * 1.05, 3.2, 28);
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 64;
-    const c = cv.getContext('2d')!;
-    c.translate(32, 32);
-    c.scale(64 / (SCREW_R * 2.2), 64 / (SCREW_R * 2.2));
-    screwHead(c, 0, 0, SCREW_R, 0.6, '#d5d8de');
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    const side = std(0xb7bcc4, 'metal');
-    const top = std(0xffffff, 'metal', { map: t, metalness: 0.5, roughness: 0.3 });
-    const m = new THREE.Mesh(head, [side, top, side]);
-    m.position.y = 1.6;
-    this.group.add(m);
-    this.tex.dispose();
+    this.group.add(makeScrewMesh());
   }
 
   buildCord(): void {
-    const mat = std(0xe8dcc4, 'rubber');
+    const mat = std(0x423639, 'rubber');
     const inPts = [[0, 14], [0, 40], [20, 64], [60, 74], [100, 64], [130, 46], [140, 24]].map(([x, z]) => new THREE.Vector3(x, 4, z));
     this.cordIn = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inPts), 48, 4, 10), mat);
+    // The moulded plug belongs to the extended cable, hidden when coiled.
+    const plug = new THREE.Group();
+    plug.position.copy(inPts[inPts.length - 1]);
+    plug.rotation.y = -0.38;
+    const body = new THREE.Mesh(new RoundedBoxGeometry(19, 12, 23, 3, 4), mat);
+    body.position.z = -10;
+    plug.add(body);
+    for (const x of [-5, 5]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 13, 12), std(0xd0b991, 'metal'));
+      pin.rotation.x = Math.PI / 2;
+      pin.position.set(x, 0, -27);
+      plug.add(pin);
+    }
+    this.cordIn.add(plug);
     const coil: THREE.Vector3[] = [];
     for (let i = 0; i <= 60; i++) {
       const a = (i / 60) * Math.PI * 4;
@@ -283,6 +294,13 @@ export class PartModel {
     if (this.def.kind === 'screw') return;
     const onBack = !!(this.dual && this.back && (state.inDevice || this.showBack) && state.view === 'B');
     const face = this.faces[onBack ? 1 : 0];
+    // Only animated artwork (e.g. a clock face) needs a fresh texture at
+    // running speed. Power transitions get a final paint at full brightness.
+    const power = state.power;
+    const frame = power > 0 && face.timed ? Math.floor(state.time * 30) : 0;
+    const stamp = '|' + frame + '|' + (face.powered ? Math.ceil(power * 24) : 0);
+    key += stamp;
+    baseKey += stamp;
     if (key === (onBack ? this.back!.key : this.key)) return;
     // Only the dirt changed (scrubbing, spraying, the shine): the face itself is cached, and
     // the texture goes to the GPU at most ~30 times a second, not on every touch event.
@@ -302,7 +320,14 @@ export class PartModel {
       b.fillRect(0, 0, canvas.width, canvas.height);
       b.setTransform(this.res, 0, 0, this.res, -bb.x0 * this.res, -bb.y0 * this.res);
       paintMode.flat = true;
-      try { this.def.draw(b, state); } finally { paintMode.flat = false; }
+      face.timed = face.powered = false;
+      try {
+        this.def.draw(b, {
+          ...state,
+          get time() { face.timed = true; return state.time; },
+          get power() { face.powered = true; return power; },
+        });
+      } finally { paintMode.flat = false; }
       finishFace(b, this.def, this.res);
     }
     const c = canvas.getContext('2d')!;
@@ -321,13 +346,13 @@ export class PartModel {
       this.key = '';
       face.key = '';
       face.at = 0;
-      this.paint(state, key, overlays, baseKey);
+      this.paint(state, key.slice(0, -stamp.length), overlays, baseKey.slice(0, -stamp.length));
       return;
     }
     this.tex.needsUpdate = true;
   }
   /** The clean face of each side (front, back), cached by its state, and when it was last sent. */
-  faces: { canvas: HTMLCanvasElement | null; key: string; at: number }[] = [{ canvas: null, key: '', at: 0 }, { canvas: null, key: '', at: 0 }];
+  faces = [0, 1].map(() => ({ canvas: null as HTMLCanvasElement | null, key: '', at: 0, timed: false, powered: false }));
 
   dispose(): void {
     this.tex.dispose();
@@ -392,7 +417,7 @@ function finishFace(c: CanvasRenderingContext2D, def: PartDef, res: number): voi
     c.restore();
   }
   // a sticker the owner put on the big shell
-  if (def.z === 0 && def.kind !== 'screw' && (def.side === 'F' || def.side === 'A') && def.w * def.h > 9000) {
+  if (def.z === 0 && !def.cavity && !def.bumps && mat === 'plastic' && def.w * def.h > 9000) {
     const kinds = ['decal_sticker_paw', 'decal_sticker_heart', 'decal_sticker_star', 'decal_sticker_leaf', 'decal_sticker_fruit'];
     const st = skin(kinds[Math.floor(r() * kinds.length)]);
     if (st) {
@@ -422,7 +447,12 @@ function finishFace(c: CanvasRenderingContext2D, def: PartDef, res: number): voi
 function bumpMesh(b: Bump): THREE.Object3D {
   const mat = std(b.color, b.metal ? 'metal' : 'plastic', b.metal ? { metalness: 0.6, roughness: 0.28 } : {});
   if (b.kind === 'cyl') {
-    const g = new THREE.CylinderGeometry(b.w / 2, b.w / 2 * 1.04, b.height, 28);
+    const r = b.w / 2, h = b.height / 2, f = Math.min(r * 0.26, h * 0.68);
+    const g = new THREE.LatheGeometry([
+      new THREE.Vector2(0, -h), new THREE.Vector2(r, -h), new THREE.Vector2(r, h - f),
+      new THREE.Vector2(r - f * 0.3, h - f * 0.3), new THREE.Vector2(r - f, h),
+      new THREE.Vector2(0, h),
+    ], r > 8 ? 40 : 20);
     return new THREE.Mesh(g, mat);
   }
   if (b.kind === 'box') {
@@ -483,20 +513,26 @@ export function makeDish(): THREE.Group {
 
 export function makeScrewMesh(): THREE.Group {
   const g = new THREE.Group();
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const c = cv.getContext('2d')!;
-  c.translate(32, 32);
-  c.scale(64 / (SCREW_R * 2.2), 64 / (SCREW_R * 2.2));
-  screwHead(c, 0, 0, SCREW_R, 0.6, '#d9a0c8');
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const side = std(0xc9a0bc, 'metal');
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(SCREW_R, SCREW_R, 3, 20), [side, std(0xffffff, 'metal', { map: t, metalness: 0.4 }), side]);
-  head.position.y = 1.5;
-  const thread = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.6, 12, 10), side);
-  thread.position.y = -6;
-  g.add(head, thread);
+  const steel = std(0xbcc2ca, 'metal', { roughness: 0.42 });
+  const r = SCREW_R;
+  const head = new THREE.LatheGeometry([[0, 0], [r - 0.4, 0], [r, 0.6], [r, 1.6],
+    [r - 0.5, 2.4], [r - 1.5, 2.95], [r - 2, 3], [0, 3]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+  g.add(new THREE.Mesh(head, steel));
+  // A dark cross with a bevel stays readable as the driver turns.
+  const cross = new THREE.Shape();
+  const pts = [[-1,-4.6],[1,-4.6],[1,-1],[4.6,-1],[4.6,1],[1,1],[1,4.6],[-1,4.6],[-1,1],[-4.6,1],[-4.6,-1],[-1,-1]];
+  pts.forEach(([x,y], i) => i ? cross.lineTo(x,y) : cross.moveTo(x,y));
+  const recess = new THREE.Mesh(new THREE.ExtrudeGeometry(cross, { depth: 0.1, bevelThickness: 0.12, bevelSize: 0.22, bevelSegments: 1 }), std(0x24252b, 'metal', { metalness: 0.3 }));
+  recess.rotation.x = -Math.PI / 2;
+  recess.position.y = 2.99;
+  g.add(recess);
+  const thread = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.45, 8, 14), steel);
+  thread.position.y = -4;
+  const helix = Array.from({ length: 65 }, (_, i) => {
+    const t = i / 64, a = t * Math.PI * 9, radius = 1.55 + 0.65 * t;
+    return new THREE.Vector3(radius * Math.cos(a), -7.6 + t * 7.3, radius * Math.sin(a));
+  });
+  g.add(thread, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 64, 0.36, 5), steel));
   return shadowed(g);
 }
 
@@ -589,9 +625,11 @@ export class BoxModel {
 
   setOpen(k: number): void {
     this.artCheck();
-    // side flaps go first, then the long ones; open = folded out and down
+    // Lift the outer pair clear of the inner flaps before they unfold.
     for (const f of this.flaps) {
-      const a = Math.min(Math.PI * 1.15, k * Math.PI * 1.15);
+      const delay = (f.axis === 'z' ? 0.15 : 0) + (f.sign < 0 ? 0.045 : 0);
+      const u = THREE.MathUtils.clamp((k - delay) / 0.8, 0, 1);
+      const a = Math.PI * (1.15 * u + 0.045 * Math.sin(u * Math.PI * 3) * u);
       if (f.axis === 'x') { f.pivot.rotation.x = -f.sign * a; f.pivot.rotation.z = 0; }
       else { f.pivot.rotation.z = f.sign * a; f.pivot.rotation.x = 0; }
     }

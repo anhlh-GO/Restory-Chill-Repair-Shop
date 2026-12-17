@@ -2,7 +2,6 @@
 // World units ≈ CSS pixels on the table plane (y = 0), screen-down = +z.
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export { THREE };
 
@@ -26,6 +25,38 @@ export function stageReady(): boolean {
   return !!renderer;
 }
 
+/** A dark tabletop and three large diffusers. Bake once per renderer so the
+ * highlights travel with the curvature of the object, including on phones. */
+export function lightStudio(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
+  const studio = new THREE.Scene();
+  studio.background = new THREE.Color(0x77818e);
+  const panel = new THREE.PlaneGeometry(1, 1);
+  const card = (x: number, y: number, z: number, w: number, h: number, tint: number, brightness: number) => {
+    const mat = new THREE.MeshBasicMaterial({ color: tint });
+    mat.color.multiplyScalar(brightness);
+    const m = new THREE.Mesh(panel, mat);
+    m.scale.set(w, h, 1);
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    studio.add(m);
+  };
+  card(0, -6, 0, 40, 40, 0x705849, 0.8);
+  card(-6, 7, -3, 4.5, 10, 0xfff8e9, 5.5);
+  card(6, 3, -3, 2.4, 8, 0xe3efff, 6);
+  card(0, 4, 8, 14, 2, 0xffefe1, 3);
+  card(0, 1, -8, 18, 4, 0x1c2630, 1);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(studio, 0.045).texture;
+  scene.environmentIntensity = 0.85;
+  pmrem.dispose();
+  panel.dispose();
+  for (const m of studio.children) (m as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>).material.dispose();
+  scene.add(new THREE.HemisphereLight(0xfff7ee, 0x636682, 0.8));
+  const bounce = new THREE.DirectionalLight(0xd8e7ff, 0.52);
+  bounce.position.set(-4, 3, 4);
+  scene.add(bounce);
+}
+
 export function initStage(): boolean {
   if (renderer) return true;
   try {
@@ -46,27 +77,19 @@ export function initStage(): boolean {
   renderer.shadowMap.autoUpdate = false;
 
   scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.68;
+  lightStudio(scene, renderer);
 
   camera = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
   counterCam = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
 
-  const hemi = new THREE.HemisphereLight(0xfff6ea, 0x5a6690, 0.85);
-  scene.add(hemi);
   // the desk lamp: warm key light from the top-right, shadows fall down-left
-  sun = new THREE.DirectionalLight(0xfff0dc, 1.55);
+  sun = new THREE.DirectionalLight(0xfff1e1, 2.05);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 1.5;
-  sun.shadow.radius = 6;
+  sun.shadow.normalBias = 0.85;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.75);
-  fill.position.set(-400, 600, 500);
-  scene.add(fill);
 
   shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x08102a, opacity: 0.45 }));
   shadowPlane.rotation.x = -Math.PI / 2;
@@ -118,8 +141,10 @@ export function resizeStage(W: number, H: number, dpr: number): void {
   sun.position.set(S * 0.55, S * 1.4, -S * 0.45);
   sun.target.position.set(0, 0, 0);
   const sc = sun.shadow.camera;
-  sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S;
-  sc.near = 10; sc.far = S * 5;
+  // Concentrate texels where the hands and the tool meet the work surface.
+  const span = S * 0.68;
+  sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span;
+  sc.near = S * 0.45; sc.far = S * 2.9;
   sc.updateProjectionMatrix();
   shadowPlane.scale.set(S * 3, S * 3, 1);
 }
@@ -200,7 +225,7 @@ export function renderOnly(objs: THREE.Object3D[], opts: PassOpts = {}): HTMLCan
   const S = Math.max(size.W, size.H);
   // on the bench the lamp shines from the top-right; at the counter the light comes from the shop, in front
   if (counter) sun.position.set(S * 0.5, S * 1.3, S * 0.9);
-  else sun.position.set(S * 0.55, S * 1.4, -S * 0.45);
+  else sun.position.set(S * 0.84, S * 1.35, -S * 0.56);
   renderer.shadowMap.needsUpdate = opts.shadows !== false;
   renderer.render(scene, counter ? counterCam : camera);
   return renderer.domElement;

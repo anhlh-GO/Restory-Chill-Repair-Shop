@@ -2,7 +2,18 @@
 
 import { type C, sparkleShape, pill, star5, text } from './draw';
 
-type Kind = 'spark' | 'dust' | 'bubble' | 'star' | 'ring' | 'steam' | 'note' | 'confetti' | 'flash';
+type Kind = 'spark' | 'dust' | 'bubble' | 'drop' | 'star' | 'ring' | 'steam' | 'note' | 'confetti' | 'flash';
+
+const TAU = Math.PI * 2;
+const MAX_PARTS = 180;
+// Linear drag in s^-1, separate from gravity so light material can drift up.
+const drag: Record<Kind, number> = {
+  spark: 1.65, dust: 4.6, bubble: 2.1, drop: 0.65, star: 1.2,
+  ring: 0, steam: 1.5, note: 0.8, confetti: 1.7, flash: 0,
+};
+const gravity: Partial<Record<Kind, number>> = {
+  bubble: -52, steam: -36, note: -28, star: 125, drop: 245, confetti: 320,
+};
 
 interface P {
   kind: Kind;
@@ -13,6 +24,7 @@ interface P {
 const parts: P[] = [];
 
 export function emit(kind: Kind, x: number, y: number, n: number, o: Partial<{ speed: number; size: number; color: string | string[]; life: number; spread: number; dir: number; g: number }> = {}): void {
+  n = Math.min(n, MAX_PARTS - parts.length);
   for (let i = 0; i < n; i++) {
     const dir = (o.dir ?? -Math.PI / 2) + (Math.random() - 0.5) * (o.spread ?? Math.PI * 2);
     const sp = (o.speed ?? 120) * (0.4 + Math.random() * 0.8);
@@ -23,79 +35,138 @@ export function emit(kind: Kind, x: number, y: number, n: number, o: Partial<{ s
       vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp,
       life, max: life,
       size: (o.size ?? 6) * (0.6 + Math.random() * 0.8),
-      color: col, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, g: o.g ?? 0,
+      color: col, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 8, g: o.g ?? gravity[kind] ?? 0,
     });
   }
 }
 
 export function updateFx(dt: number): void {
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i];
+  let live = 0;
+  for (const p of parts) {
     p.life -= dt;
-    if (p.life <= 0) { parts.splice(i, 1); continue; }
-    p.vy += p.g * dt;
-    if (p.kind === 'bubble' || p.kind === 'steam') { p.vx *= 0.97; p.vy *= 0.97; }
-    if (p.kind === 'dust') { p.vx *= 0.92; p.vy *= 0.92; }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    if (p.life <= 0) continue;
+    parts[live++] = p;
+    // Integrate v' = g - drag*v exactly. A burst travels the same distance
+    // on a 30 Hz phone and a 120 Hz display, even when a frame is dropped.
+    const d = drag[p.kind];
+    const decay = Math.exp(-d * dt);
+    const travel = d ? (1 - decay) / d : dt;
+    p.x += p.vx * travel;
+    p.y += p.vy * travel + p.g * (d ? (dt - travel) / d : dt * dt / 2);
+    p.vx *= decay;
+    p.vy = p.vy * decay + p.g * travel;
     p.rot += p.vr * dt;
   }
+  parts.length = live;
   for (let i = toasts.length - 1; i >= 0; i--) {
     toasts[i].t += dt;
     if (toasts[i].t > toasts[i].dur) toasts.splice(i, 1);
   }
 }
 
+// Small reusable soft sprites avoid canvas filters or gradients per particle.
+const softSpots = new Map<string, HTMLCanvasElement>();
+function softSpot(c: C, color: string, x: number, y: number, r: number): void {
+  let tile = softSpots.get(color);
+  if (!tile) {
+    tile = document.createElement('canvas');
+    tile.width = tile.height = 64;
+    const ctx = tile.getContext('2d')!;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 64, 64);
+    if (softSpots.size >= 32) softSpots.clear();
+    softSpots.set(color, tile);
+  }
+  c.drawImage(tile, x - r, y - r, r * 2, r * 2);
+}
+
 export function drawFx(c: C): void {
   for (const p of parts) {
-    const k = p.life / p.max;
+    const k = p.life / p.max, age = p.max - p.life;
+    const fade = Math.min(1, k * 1.65);
     c.save();
-    c.globalAlpha = Math.min(1, k * 1.6);
+    c.globalAlpha *= fade * fade * (3 - 2 * fade);
     switch (p.kind) {
-      case 'spark':
-        sparkleShape(c, p.x, p.y, p.size * (0.4 + k * 0.6), p.color);
+      case 'spark': {
+        const r = p.size * (0.28 + 0.72 * k) * (1 + 0.22 * Math.sin(age * 18 + p.rot));
+        c.translate(p.x, p.y);
+        c.rotate(p.rot * 0.4);
+        sparkleShape(c, 0, 0, r, p.color);
+        c.globalAlpha *= 0.32;
+        softSpot(c, p.color, 0, 0, r * 1.9);
         break;
+      }
       case 'star':
         c.fillStyle = p.color;
         c.translate(p.x, p.y);
         c.rotate(p.rot);
-        star5(c, 0, 0, p.size);
+        star5(c, 0, 0, p.size * (0.6 + k * 0.4));
+        c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.65)';
+        star5(c, -p.size * 0.07, -p.size * 0.1, p.size * 0.44);
         c.fill();
         break;
       case 'dust':
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.globalAlpha *= 0.7 * k;
+        softSpot(c, p.color, 0, 0, p.size * (2.15 - k));
         c.fillStyle = p.color;
-        c.globalAlpha = k * 0.7;
         c.beginPath();
-        c.arc(p.x, p.y, p.size * (1.4 - k * 0.6), 0, Math.PI * 2);
+        c.ellipse(0, 0, p.size * 0.48, p.size * 0.24, 0, 0, TAU);
+        c.moveTo(p.size * 0.84, p.size * 0.46);
+        c.arc(p.size * 0.7, p.size * 0.46, p.size * 0.14, 0, TAU);
         c.fill();
         break;
-      case 'bubble':
-        c.strokeStyle = 'rgba(255,255,255,0.85)';
-        c.fillStyle = 'rgba(200,240,255,0.25)';
-        c.lineWidth = 1.2;
-        c.beginPath();
-        c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-        c.fillStyle = 'rgba(255,255,255,0.9)';
-        c.beginPath();
-        c.arc(p.x - p.size * 0.35, p.y - p.size * 0.35, p.size * 0.22, 0, Math.PI * 2);
-        c.fill();
+      case 'drop': {
+        // Stretch along the jet, then contract as the bead loses momentum.
+        const len = p.size + Math.hypot(p.vx, p.vy) * 0.008 * k;
+        c.translate(p.x, p.y);
+        c.rotate(Math.atan2(p.vy, p.vx));
+        c.fillStyle = p.color;
+        c.globalAlpha *= 0.78;
+        c.beginPath(); c.ellipse(0, 0, len, p.size * 0.76, 0, 0, TAU); c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(len * 0.28, -p.size * 0.22, len * 0.45, p.size * 0.25, 0, 0, TAU); c.fill();
         break;
+      }
+      case 'bubble': {
+        const radius = p.size * (0.86 + 0.14 * Math.min(age * 14, 1));
+        const wobble = Math.sin(p.rot + age * 8) * 0.07;
+        c.translate(p.x + wobble * radius * 2, p.y);
+        c.scale(1 + wobble, 1 - wobble);
+        c.strokeStyle = p.color;
+        c.fillStyle = 'rgba(184,226,252,0.22)';
+        c.lineWidth = Math.max(0.65, radius * 0.12);
+        c.beginPath(); c.arc(0, 0, radius, 0, TAU); c.fill(); c.stroke();
+        c.lineWidth = radius * 0.2;
+        c.lineCap = 'round';
+        c.strokeStyle = 'rgba(201,240,255,0.85)';
+        c.beginPath(); c.arc(0, 0, radius * 0.78, 0.24, 1.42); c.stroke();
+        c.strokeStyle = '#fff';
+        c.beginPath(); c.arc(0, 0, radius * 0.7, 3.78, 4.36); c.stroke();
+        break;
+      }
       case 'ring':
         c.strokeStyle = p.color;
-        c.globalAlpha = k;
-        c.lineWidth = 3 * k + 0.5;
+        c.globalAlpha *= k;
+        c.lineWidth = 2.2 * k + 0.4;
         c.beginPath();
-        c.arc(p.x, p.y, p.size * (1 + (1 - k) * 3), 0, Math.PI * 2);
+        c.arc(p.x, p.y, p.size * (1 + (1 - k * k) * 2.3), 0, TAU);
         c.stroke();
         break;
       case 'steam':
-        c.fillStyle = p.color;
-        c.globalAlpha = k * 0.35;
-        c.beginPath();
-        c.arc(p.x, p.y, p.size * (2 - k), 0, Math.PI * 2);
-        c.fill();
+        c.globalAlpha *= 0.55 * k;
+        c.translate(p.x + Math.sin(p.rot + age * 5) * p.size * (1 - k), p.y);
+        c.rotate(p.rot * 0.3);
+        c.scale(1, 1.4);
+        softSpot(c, p.color, 0, 0, p.size * (2.8 - 1.8 * k));
         break;
       case 'note':
         text(c, p.vr > 0 ? '♪' : '♫', p.x, p.y, p.size * 3, p.color, { font: 'bold' });
@@ -104,14 +175,13 @@ export function drawFx(c: C): void {
         c.fillStyle = p.color;
         c.translate(p.x, p.y);
         c.rotate(p.rot);
+        c.scale(1, Math.cos(p.rot + age * 9));
         c.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
         break;
       case 'flash':
-        c.globalAlpha = k * k;
-        c.fillStyle = p.color;
-        c.beginPath();
-        c.arc(p.x, p.y, p.size * (2 - k), 0, Math.PI * 2);
-        c.fill();
+        c.globalAlpha *= k;
+        softSpot(c, p.color, p.x, p.y, p.size * (2.5 - k));
+        softSpot(c, '#ffffff', p.x, p.y, p.size * 0.55);
         break;
     }
     c.restore();
@@ -131,12 +201,12 @@ export function toast(s: string, x: number, y: number, size: number, dur = 1.4):
 
 export function drawToasts(c: C): void {
   for (const t of toasts) {
-    const inK = Math.min(1, t.t / 0.18);
+    const inK = 1 - Math.pow(1 - Math.min(1, t.t / 0.21), 3);
     const outK = Math.min(1, (t.dur - t.t) / 0.3);
     const a = Math.min(inK, outK);
     c.save();
-    c.translate(t.x, t.y - (1 - inK) * 10);
-    const s = 0.85 + 0.15 * (inK < 1 ? inK : 1);
+    c.translate(t.x, t.y + t.size * ((1 - inK) * 0.6 - (1 - outK) ** 2 * 0.45));
+    const s = 0.92 + 0.08 * inK;
     c.scale(s, s);
     pill(c, 0, 0, t.s, t.size, a);
     c.restore();

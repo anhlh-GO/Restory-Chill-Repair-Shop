@@ -2,8 +2,14 @@
 
 export type Ease = (t: number) => number;
 
+/** Exponential damping. The same part of the distance remains after a second at any refresh rate. */
+export const follow = (rate: number, dt: number): number => -Math.expm1(-rate * dt);
+
 export const ease = {
   linear: (t: number) => t,
+  smooth: (t: number) => t * t * (3 - 2 * t),
+  // A light, damped stop, with less than 2% overshoot.
+  settle: (t: number) => 1 - (1 - t) ** 3 * (1 - 1.95 * t),
   inQuad: (t: number) => t * t,
   outQuad: (t: number) => 1 - (1 - t) * (1 - t),
   outCubic: (t: number) => 1 - Math.pow(1 - t, 3),
@@ -29,6 +35,9 @@ interface Job {
 }
 
 let jobs: Job[] = [];
+// A callback may start the next beat between frames. Pass the excess time on
+// so a sequence of short mechanical steps doesn't gradually lose sync.
+let carry = 0;
 
 /** Animate numeric props of `obj` to `to` over `dur` seconds. */
 export function tween(
@@ -43,7 +52,7 @@ export function tween(
   const from: Record<string, number> = {};
   for (const k in to) from[k] = o[k];
   jobs.push({
-    t: 0,
+    t: carry,
     dur: Math.max(0.0001, dur),
     ease: e,
     tag,
@@ -56,11 +65,11 @@ export function tween(
 
 /** Run `fn(k)` with eased k from 0..1 over `dur` seconds. */
 export function animate(dur: number, step: (k: number) => void, e: Ease = ease.linear, done?: () => void, tag?: string): void {
-  jobs.push({ t: 0, dur: Math.max(0.0001, dur), step, ease: e, done, tag });
+  jobs.push({ t: carry, dur: Math.max(0.0001, dur), step, ease: e, done, tag });
 }
 
 export function wait(dur: number, done: () => void, tag?: string): void {
-  jobs.push({ t: 0, dur, ease: ease.linear, done, tag });
+  jobs.push({ t: carry, dur: Math.max(0, dur), ease: ease.linear, done, tag });
 }
 
 export function cancelTag(tag: string): void {
@@ -72,6 +81,7 @@ export function clearTweens(): void {
 }
 
 export function updateTweens(dt: number): void {
+  if (dt <= 0 || !jobs.length) return;
   const list = jobs;
   jobs = [];
   const keep: Job[] = [];
@@ -79,8 +89,11 @@ export function updateTweens(dt: number): void {
     j.t += dt;
     const k = Math.min(1, j.t / j.dur);
     j.step?.(j.ease(k));
-    if (k >= 1) j.done?.();
-    else keep.push(j);
+    if (k < 1) keep.push(j);
+    else if (j.done) {
+      carry = j.t - j.dur;
+      try { j.done(); } finally { carry = 0; }
+    }
   }
   // jobs added during callbacks land in `jobs`
   jobs = keep.concat(jobs);

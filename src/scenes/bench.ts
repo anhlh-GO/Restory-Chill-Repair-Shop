@@ -3,7 +3,7 @@
 
 import { type C, rrc, text, pill, hand, button, clamp, dist, rng, sparkleShape, rgba } from '../core/draw';
 import { view, ctx as mainCtx } from '../core/view';
-import { tween, animate, wait, ease, cancelTag } from '../core/tween';
+import { tween, animate, wait, ease, cancelTag, follow } from '../core/tween';
 import { sfx, haptic } from '../core/audio';
 import { emit, toast } from '../core/fx';
 import { t, tr } from '../core/i18n';
@@ -34,6 +34,8 @@ export interface RT {
   def: PartDef;
   state: 'in' | 'out';
   anim: boolean; // drawn from x/y/sc/rot instead of home
+  /** Blend the carried part into the gadget's actual 3D orientation. */
+  seated: number;
   x: number; y: number; sc: number; rot: number; lift: number; alpha: number;
   flipX: number;
   slot: number;
@@ -95,9 +97,12 @@ export class Bench {
   phase: Phase = 'box';
   viewSide: 'F' | 'B' = 'F';
   flipK = 1; // cos of the flip angle (double-tap flip)
-  /** Fling speed of the free 3D turn (screen px per frame). */
+  /** Fling speed in CSS pixels/second. Sample displacement once per frame
+   * so browsers coalescing touch events give the same momentum. */
   spinVx = 0;
   spinVy = 0;
+  spinDx = 0;
+  spinDy = 0;
   spinAt = 0; // when the finger last moved
   time = 0;
   idle = 0;
@@ -112,6 +117,7 @@ export class Bench {
   /** 0..1 — the gadget held up above the box rim (unboxing / packing). */
   devLift = 0;
   power = 0;
+  powerTime = 0;
   doneBtn = 0;
   doneBtnDown = false;
   listOpen = 0;
@@ -139,13 +145,18 @@ export class Bench {
    * controls below. Eased, so it swings round smoothly as the finger moves.
    */
   toolAim = -Math.PI / 4;
-  /** Seconds until the next spray sound. */
-  sprayT = 0;
+  /** Distance and time left over after distributing particles along a stroke. */
+  rubPx = 0;
+  sprayCount = 0;
+  scrubPhase = 0;
   scrubR = rng(77);
   driver = { x: 0, y: 0, ang: 0.95, stand: 0, twist: 0, prog: 0, busy: false, held: false, rest: true };
+  screw: RT | null = null;
+  /** Height of the screw head above its seat in device units. */
+  screwFeed = 0;
   drag: Drag = { kind: 'none', sx: 0, sy: 0, ox: 0, oy: 0, px: 0, py: 0, moved: false, from: 'device' };
   lastTap = { t: -1, x: 0, y: 0 };
-  flying: { x: number; y: number; sc: number; a: number }[] = [];
+  flying: { x: number; y: number; sc: number; turn: number; tilt: number }[] = [];
   packed = false;
   /** Last stacking order handed out on the mat. */
   topZ = 0;
@@ -162,7 +173,7 @@ export class Bench {
     const r = rng(level.pay * 131 + level.device.id.length);
     this.parts = level.device.parts.map((def) => {
       const rt: RT = {
-        def, state: 'in', anim: false, x: 0, y: 0, sc: 1, rot: 0, lift: 0, alpha: 1, flipX: 1,
+        def, state: 'in', anim: false, seated: 1, x: 0, y: 0, sc: 1, rot: 0, lift: 0, alpha: 1, flipX: 1,
         slot: -1, dirt: null, dirtVer: 0, side: 0, broken: this.jobs.has(def.id), fixed: false, seen: false, wig: 0, pop: 0, spot: null, tz: 0, shine: 0, polished: false, recipes: null, stepI: 0,
       };
       if (level.dirty.includes(def.id)) {
@@ -237,7 +248,8 @@ export class Bench {
   home(rt: RT): { x: number; y: number } {
     if (this.g3?.ok) return this.g3.homeScreen(rt);
     const c = this.center;
-    return { x: c.x + rt.def.x * this.k * this.flipK, y: c.y + rt.def.y * this.k };
+    const lift = this.screw === rt ? this.screwFeed * 0.65 : 0;
+    return { x: c.x + rt.def.x * this.k * this.flipK, y: c.y + (rt.def.y - lift) * this.k };
   }
 
   resetDriver(): void {
@@ -294,7 +306,7 @@ export class Bench {
       dg.rt.y += (dg.ty - dg.rt.y) * k;
     }
     this.bulbPress = Math.max(0, this.bulbPress - dt * 5);
-    this.listOpen += ((this.listShown ? 1 : 0) - this.listOpen) * Math.min(1, dt * 14);
+    this.listOpen += ((this.listShown ? 1 : 0) - this.listOpen) * follow(15, dt);
     this.notePulse = Math.max(0, this.notePulse - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 4);
     for (const p of this.parts) {
@@ -303,35 +315,33 @@ export class Bench {
     }
     if (this.mini) this.mini.update(dt);
     if (this.diag) this.diag.update(dt);
-    if (this.drag.kind !== 'spin' && Math.abs(this.spinVx) + Math.abs(this.spinVy) > 0.05) {
-      this.g3.turn(this.spinVx, this.spinVy);
-      const f = Math.pow(0.04, dt);
-      this.spinVx *= f; this.spinVy *= f;
-    }
+    this.updateSpin(dt);
     if (this.g3.ok && this.phase !== 'box' && this.phase !== 'pack') this.g3.syncDevice();
     if (this.phase === 'done') {
-      this.power = Math.min(1, this.power + dt * 1.5);
+      this.powerTime += dt;
+      this.power = ease.smooth(Math.min(1, this.powerTime * 1.65));
       // (with WebGL the celebration is 3D and rides on the gadget: three/donefx.ts)
       const fxd = this.L.device.workFx;
-      if (fxd && !this.g3.ok && Math.random() < dt * 6) {
+      if (fxd && fxd.kind !== 'flash' && !this.g3.ok && Math.random() < dt * 5) {
         const c = this.center;
-        emit(fxd.kind === 'flash' ? 'flash' : fxd.kind, c.x + fxd.x * this.k, c.y + fxd.y * this.k, 1, {
-          color: fxd.color, speed: 60, dir: fxd.dir, spread: 0.8, life: 1.2, size: fxd.kind === 'flash' ? 30 : 6,
+        emit(fxd.kind, c.x + fxd.x * this.k, c.y + fxd.y * this.k, 1, {
+          color: fxd.color, speed: 84 * view.U, dir: fxd.dir, spread: 0.5, life: 1.2, size: 6 * view.U,
         });
       }
     }
-    // tool follows nothing when resting
+    const settle = follow(14, dt);
     if (this.focus && this.toolPos.rest) {
       const r = this.toolRest();
-      this.toolPos.x += (r.x - this.toolPos.x) * Math.min(1, dt * 12);
-      this.toolPos.y += (r.y - this.toolPos.y) * Math.min(1, dt * 12);
+      this.toolPos.x += (r.x - this.toolPos.x) * settle;
+      this.toolPos.y += (r.y - this.toolPos.y) * settle;
     }
     this.toolPos.scrub = Math.max(0, this.toolPos.scrub - dt * 2);
     this.stepPop = Math.max(0, this.stepPop - dt * 1.5);
     if (this.focus) {
       let d = this.aimTarget() - this.toolAim;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.toolAim = Math.atan2(Math.sin(this.toolAim + d * Math.min(1, dt * 7)), Math.cos(this.toolAim + d * Math.min(1, dt * 7)));
+      // Keep the angle continuous across ±π so the cloth can't jump a quarter turn.
+      this.toolAim += d * follow(9, dt);
     }
     const fp = this.focus;
     const turned = fp ? fp.flipX >= 0.99 || fp.flipX <= -0.99 : false;
@@ -357,13 +367,35 @@ export class Bench {
         emit('spark', s.x + (Math.random() - 0.5) * p.def.w * sc * 0.7, s.y + (Math.random() - 0.5) * p.def.h * sc * 0.6, 1, { color: ['#ffffff', '#fff6c8'], speed: 6, size: 7 * view.U, life: 0.7 });
       }
     }
-    for (const f of this.flying) if (Math.random() < dt * 30) emit('spark', f.x, f.y, 1, { color: ['#ffffff', '#e8d8f0'], speed: 20, size: 3, life: 0.3 });
     if (this.driver.rest && !this.driver.busy) {
       const r = this.driverRest();
-      this.driver.x += (r.x - this.driver.x) * Math.min(1, dt * 12);
-      this.driver.y += (r.y - this.driver.y) * Math.min(1, dt * 12);
-      this.driver.ang += (r.ang - this.driver.ang) * Math.min(1, dt * 12);
+      this.driver.x += (r.x - this.driver.x) * settle;
+      this.driver.y += (r.y - this.driver.y) * settle;
+      this.driver.ang += (r.ang - this.driver.ang) * settle;
     }
+  }
+
+  private updateSpin(dt: number): void {
+    if (dt <= 0) return;
+    if (this.drag.kind === 'spin' || this.spinDx || this.spinDy) {
+      const k = follow(18, dt);
+      this.spinVx += (this.spinDx / dt - this.spinVx) * k;
+      this.spinVy += (this.spinDy / dt - this.spinVy) * k;
+      this.spinDx = this.spinDy = 0;
+      return;
+    }
+    const speed = Math.hypot(this.spinVx, this.spinVy);
+    if (speed < 2) { this.spinVx = this.spinVy = 0; return; }
+    // Integrate the decay over this frame. Bound even a very fast flick to
+    // less than a quarter-turn after release so the screws stay reachable.
+    const drag = 5.6, k = follow(drag, dt), limit = Math.min(1, 720 / speed);
+    this.spinVx *= limit; this.spinVy *= limit;
+    this.g3.turn(this.spinVx * k / drag, this.spinVy * k / drag);
+    this.spinVx *= 1 - k; this.spinVy *= 1 - k;
+  }
+
+  stopSpin(): void {
+    this.spinDx = this.spinDy = this.spinVx = this.spinVy = 0;
   }
 
   // ---------------- phase flow ----------------
@@ -438,20 +470,18 @@ export class Bench {
     }
     if (this.phase === 'rebuild') {
       this.phase = 'done';
-      if (this.g3.ok) { this.spinVx = this.spinVy = 0; this.g3.resetPose(0.6); }
+      if (this.g3.ok) { this.stopSpin(); cancelTag('pose'); this.g3.resetPose(0.6); }
       else this.viewSide = 'F';
       sfx.fanfare();
       haptic(60);
-      const powerSfx: Record<string, () => void> = { dryer: sfx.heat, camera: sfx.shutter, handheld: sfx.sparkle, walkman: sfx.door };
-      wait(0.4, () => powerSfx[this.L.device.id]?.());
+      wait(0.4, () => sfx.device(this.L.device.id));
       const c = this.center;
       if (!this.g3.ok) {
         emit('ring', c.x, c.y, 1, { color: '#fff3c0', size: 60 * view.U, life: 0.8, speed: 0 });
         emit('spark', c.x, c.y, 36, { color: ['#fff', '#ffe28a', '#c8f7ff'], speed: 320, size: 9, life: 1.2 });
         emit('star', c.x, c.y, 14, { color: ['#ffd23f', '#fff'], speed: 260, size: 7, life: 1.1 });
       }
-      for (const p of this.parts) if (p.def.kind !== 'screw') p.pop = 1;
-      wait(1.0, () => tween(this, { doneBtn: 1 }, 0.4, ease.outBack));
+      wait(1.0, () => tween(this, { doneBtn: 1 }, 0.4, ease.settle));
     }
   }
 
@@ -670,29 +700,14 @@ export class Bench {
     // the gadget
     if ((this.phase !== 'box' || this.devAppear > 0) && !(this.phase === 'pack' && this.devAppear === 0)) this.drawDevice(c);
 
-    // ghost of where the held part goes
-    const dr = this.drag;
-    if (this.phase === 'rebuild' && dr.kind === 'part' && dr.rt && dr.from === 'tray' && this.canFit(dr.rt)) {
-      const h = this.home(dr.rt);
-      c.save();
-      c.translate(h.x, h.y);
-      c.scale(this.k * this.flipK, this.k);
-      const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
-      c.fillStyle = `rgba(255,246,200,${0.18 + pulse * 0.12})`;
-      c.fill(dr.rt.def.shape);
-      c.setLineDash([6, 5]);
-      c.lineDashOffset = -this.time * 20;
-      c.strokeStyle = `rgba(255,255,255,${0.6 + pulse * 0.4})`;
-      c.lineWidth = 2.5 / this.k;
-      c.stroke(dr.rt.def.shape);
-      c.restore();
-    }
+    this.drawGhost(c);
 
     // animating / dragged parts (on top)
     for (const p of this.parts) if (p.anim && p !== this.focus) this.drawPartFree(c, p);
     for (const f of this.flying) {
-      c.save(); c.globalAlpha = f.a;
-      c.translate(f.x, f.y); c.scale(f.sc * this.k, f.sc * this.k);
+      c.save();
+      c.translate(f.x, f.y); c.rotate(f.turn);
+      c.scale(f.sc * this.k, f.sc * this.k * Math.max(0.25, Math.abs(Math.cos(f.tilt))));
       this.parts.find((p) => p.def.kind === 'screw')?.def.draw(c, this.ds(null));
       c.restore();
     }
@@ -704,7 +719,7 @@ export class Bench {
     if (this.phase === 'apart' || this.phase === 'rebuild' || this.phase === 'repair' || this.phase === 'clean') {
       if (!this.focus) {
         const d = this.driver;
-        drawScrewdriver(c, d.x, d.y, d.ang, U * 1.05, d.stand, d.twist, d.prog);
+        drawScrewdriver(c, d.x, d.y, d.ang, U * 1.05, d.stand, -d.twist, d.prog);
       }
     }
 
@@ -734,11 +749,18 @@ export class Bench {
     this.drawBulb(c);
   }
 
+  /** Local device clock. The first flash and toast ejection match the
+   * 400 ms power-on cue, regardless of time spent at the bench. */
+  get workTime(): number {
+    const id = this.L.device.id;
+    return this.powerTime + (id === 'camera' ? 1.25 - 0.4 : id === 'toaster' ? 0.6 / 0.35 - 0.4 : 0);
+  }
+
   ds(rt: RT | null, inDevice = false): DrawState {
     return {
       view: inDevice ? this.viewSide : 'F',
       inDevice,
-      time: this.time,
+      time: this.power > 0 ? this.workTime : this.time,
       broken: !!rt && rt.broken && !rt.fixed,
       power: this.power,
     };
@@ -747,21 +769,26 @@ export class Bench {
   drawDevice(c: C): void {
     const cc = this.center;
     const k = this.k;
-    const appear = this.phase === 'box' ? this.devAppear : 1;
+    const inBox = this.phase === 'box' || this.phase === 'pack';
+    const appear = inBox ? this.devAppear * (0.58 + 0.42 * this.devLift) : 1;
     const vis = this.parts
       .filter((p) => p.state === 'in' && !p.anim && this.visibleOnSide(p))
       .sort((a, b) => a.def.z - b.def.z);
     c.save();
-    c.translate(cc.x, cc.y);
-    const pk = this.phase === 'pack' ? this.boxScale : 1;
-    c.scale(this.flipK * appear * pk, appear * pk);
+    c.translate(cc.x, cc.y - this.devLift * 24 * view.U);
+    if (inBox) c.globalAlpha = Math.min(1, this.boxOpen * 1.6);
+    c.scale(this.flipK * appear, appear);
     for (const p of vis) {
       if (this.blockers(p).length === 0) p.seen = true;
       c.save();
       c.translate(p.def.x * k, p.def.y * k);
       const wig = Math.sin(this.time * 50) * p.wig * 0.06;
+      if (this.screw === p) {
+        c.translate(0, -this.screwFeed * k * 0.65);
+        c.rotate(-this.driver.twist);
+      }
       c.rotate(wig);
-      const s = k * (1 + p.pop * 0.06);
+      const s = k * (1 + p.pop * 0.014);
       c.scale(s, s);
       p.def.draw(c, this.ds(p, true));
       this.overlays(c, p);
@@ -785,7 +812,7 @@ export class Bench {
     if (this.power > 0) {
       c.save();
       c.scale(k, k);
-      this.L.device.working(c, this.time, this.power);
+      this.L.device.working(c, this.workTime, this.power);
       c.restore();
     }
     c.restore();
@@ -856,8 +883,8 @@ export class Bench {
     const sc = this.traySc(p);
     c.save();
     c.translate(s.x, s.y);
-    const sc2 = sc * (1 + p.pop * 0.1);
-    c.rotate(Math.sin(this.time * 50) * p.wig * 0.06);
+    const sc2 = sc * (1 + p.pop * 0.024);
+    c.rotate(s.rot + Math.sin(this.time * 50) * p.wig * 0.06);
     c.scale(sc2 * p.flipX, sc2);
     p.def.draw(c, this.ds(p));
     this.overlays(c, p);
@@ -1255,6 +1282,8 @@ export class Bench {
       return;
     }
 
+    // A new touch catches any remaining momentum on the mat.
+    this.stopSpin();
     // screwdriver?
     const d = this.driver;
     if (!d.busy && dist(x, y, d.x + Math.cos(d.ang) * 70 * U, d.y + Math.sin(d.ang) * 70 * U) < 52 * U) {
@@ -1313,7 +1342,8 @@ export class Bench {
       hit.anim = true;
       emit('ring', h.x, h.y, 1, { color: 'rgba(255,255,255,0.75)', size: 34 * U, life: 0.3, speed: 0 });
       hit.x = h.x; hit.y = h.y; hit.sc = this.k; hit.rot = -this.heading; hit.flipX = this.g3.ok ? 1 : this.flipK; hit.alpha = 1;
-      tween(hit, { lift: 1 }, 0.15);
+      hit.seated = 1;
+      tween(hit, { lift: 1, seated: 0 }, 0.16, ease.smooth, undefined, 'grab');
       sfx.lift();
       haptic(8);
       return;
@@ -1340,9 +1370,10 @@ export class Bench {
       this.drag.tap = job;
       this.drag.ox = s.x - x; this.drag.oy = s.y - y;
       tp.anim = true;
+      tp.seated = 0;
       tp.x = s.x; tp.y = s.y; tp.sc = this.traySc(tp); tp.rot = s.rot; tp.flipX = 1; tp.alpha = 1;
       // rebuilding: it grows to its fitted size on the way to the gadget; otherwise it just lifts
-      tween(tp, rebuild ? { lift: 1, sc: this.k * 0.9, rot: 0 } : { lift: 0.55, sc: this.traySc(tp) * 1.08 }, 0.18, ease.outBack);
+      tween(tp, rebuild ? { lift: 1, sc: this.k * 0.93, rot: -this.heading } : { lift: 0.55, sc: this.traySc(tp) * 1.05 }, 0.19, ease.smooth, undefined, 'grab');
       emit('ring', s.x, s.y, 1, { color: 'rgba(255,255,255,0.7)', size: 26 * U, life: 0.3, speed: 0 });
       sfx.lift();
       haptic(8);
@@ -1358,7 +1389,7 @@ export class Bench {
     if (!this.g3.ok) { tapOnly?.(); return; }
     this.drag.kind = 'spin';
     this.drag.blocked = tapOnly;
-    this.spinVx = this.spinVy = 0;
+    this.stopSpin();
   }
 
   move(x: number, y: number): void {
@@ -1377,11 +1408,13 @@ export class Bench {
     }
     if (dr.kind === 'spin') {
       if (!dr.moved) return;
+      if (this.driver.busy) return;
       // sideways turns it on the mat; up/down tips it to show the sides and the bottom
+      cancelTag('pose');
       this.g3.turn(dx, dy);
       this.spinAt = this.time;
-      this.spinVx = this.spinVx * 0.5 + dx * 0.5;
-      this.spinVy = this.spinVy * 0.5 + dy * 0.5;
+      this.spinDx += dx;
+      this.spinDy += dy;
       return;
     }
     if (dr.kind === 'driver') {
@@ -1410,6 +1443,7 @@ export class Bench {
       return;
     }
     if (dr.kind === 'part' && dr.rt) {
+      cancelTag('grab');
       const p = dr.rt;
       if (dr.from === 'device') {
         const h = this.home(p);
@@ -1435,15 +1469,18 @@ export class Bench {
       }
     }
     if (dr.kind === 'driver') {
+      // The tip sits above the finger for visibility. Also accept a direct
+      // drop on the screw indicated by the tutorial, within a tighter radius.
+      if (dr.moved && !this.driver.busy) this.tryScrew(x, y, 16);
       this.driver.held = false;
       this.screwNope = null;
       if (!this.driver.busy) this.driver.rest = true;
     }
     if (dr.kind === 'tool') this.toolPos.rest = true;
     if (dr.kind === 'spin') {
-      if (!dr.moved) { this.spinVx = this.spinVy = 0; dr.blocked?.(); }
+      if (!dr.moved) { this.stopSpin(); dr.blocked?.(); }
       // a finger that came to rest before lifting does not fling
-      else if (this.time - this.spinAt > 0.1) this.spinVx = this.spinVy = 0;
+      else if (this.time - this.spinAt > 0.1) this.stopSpin();
     }
     this.drag = { kind: 'none', sx: 0, sy: 0, ox: 0, oy: 0, px: 0, py: 0, moved: false, from: 'device' };
   }
@@ -1451,66 +1488,57 @@ export class Bench {
   // ---------------- actions ----------------
 
   tapBox(x: number, y: number): void {
-    if (this.boxOpen > 0 || !this.inDeviceArea(x, y)) return;
+    if (this.devAppear > 0 || !this.inDeviceArea(x, y)) return;
     sfx.box();
     haptic(15);
     this.devAppear = 1;
     this.devLift = 0;
-    const cc0 = this.center;
-    // the flaps pop and a few peanuts jump out
-    wait(0.12, () => emit('dust', cc0.x, cc0.y - 10 * view.U, 14, { color: ['#ffffff', '#eef1f4', '#dfe4ea'], speed: 210, size: 7 * view.U, life: 0.8, dir: -Math.PI / 2, spread: 1.6, g: 420 }));
-    tween(this, { boxOpen: 1 }, 0.35, ease.outBack, () => {
-      wait(0.35, () => {
-        // the gadget rises out of the packing peanuts, the box slides away under it, it lands on the mat
-        sfx.pop();
-        sfx.sparkle();
-        const cc = this.center;
-        emit('spark', cc.x, cc.y, 24, { color: ['#fff', '#ffe28a'], speed: 260, size: 8 });
-        this.devAppear = 1;
-        this.devLift = 0;
-        tween(this, { devLift: 1 }, 0.45, ease.outCubic, () => {
-          sfx.whoosh();
-          tween(this, { boxY: view.H * 0.7, boxScale: 0.8 }, 0.4, ease.inBack, () => {
-            tween(this, { devLift: 0 }, 0.22, ease.inQuad, () => {
-              sfx.place();
-              haptic(15);
-              emit('dust', cc.x, cc.y + this.L.device.h * this.k * 0.4, 12, { color: 'rgba(255,255,255,0.7)', speed: 110, size: 5, life: 0.5 });
-              this.phase = 'apart';
-              this.notePulse = 1;
-              const spinHint = () => wait(0.5, () => toast(t('spinHint'), view.W / 2, view.H * 0.64, 14 * view.U, 2.4));
-              if (this.host.diagnose) {
-                this.diag = new Diagnosis(this.L, this.host.diagnose, (right) => {
-                  this.diag = null;
-                  this.idle = 0;
-                  // the culprit gives a little wiggle: that's the one to get to
-                  const p = this.parts.find((q) => q.def.id === this.L.broken);
-                  if (p && right) p.wig = 1;
-                  if (right) {
-                    // the bonus goes straight into the cash pill
-                    this.host.earn(diagBonus(this.L));
-                    sfx.cash();
-                    emit('star', 70 * view.U, view.top + 32 * view.U, 12, { color: ['#ffd23f', '#fff'], speed: 160, size: 6 });
-                  }
-                  spinHint();
-                });
-              } else spinHint();
-              this.boxOpen = 0;
-              this.boxY = 0;
-              this.boxScale = 1;
-            });
-          });
-        });
-      });
+    const cc = this.center, U = view.U;
+    // Let the box start sliding once the gadget clears the flaps.
+    tween(this, { boxOpen: 1 }, 0.43, ease.smooth);
+    wait(0.18, () => emit('dust', cc.x, cc.y - 10 * U, 9, { color: ['#fff8e8', '#f3e4cf'], speed: 230 * U, size: 5 * U, life: 0.75, dir: -Math.PI / 2, spread: 2.2, g: 340 * U }));
+    wait(0.36, () => {
+      sfx.lift();
+      tween(this, { devLift: 1 }, 0.52, ease.smooth);
     });
+    wait(0.78, () => {
+      sfx.whoosh();
+      tween(this, { boxY: view.H * 0.82 }, 0.52, ease.smooth);
+      emit('spark', cc.x, cc.y - 28 * U, 9, { color: ['#fff', '#ffe7b8'], speed: 220 * U, size: 5 * U });
+    });
+    wait(1.12, () => tween(this, { devLift: 0 }, 0.32, ease.inOutSine, () => {
+      sfx.place(this.L.device.parts[0].mat);
+      haptic(15);
+      emit('dust', cc.x, cc.y + this.L.device.h * this.k * 0.4, 7, { color: 'rgba(233,219,195,0.6)', speed: 140 * U, size: 3 * U, life: 0.45 });
+      this.phase = 'apart';
+      this.notePulse = 1;
+      this.boxOpen = this.boxY = 0;
+      const spinHint = () => wait(0.5, () => toast(t('spinHint'), view.W / 2, view.H * 0.64, 14 * view.U, 2.4));
+      if (this.host.diagnose) {
+        this.diag = new Diagnosis(this.L, this.host.diagnose, (right) => {
+          this.diag = null;
+          this.idle = 0;
+          if (right) {
+            const p = this.parts.find((q) => q.def.id === this.L.broken);
+            if (p) p.wig = 1;
+            this.host.earn(diagBonus(this.L));
+            sfx.cash();
+            emit('star', 70 * view.U, view.top + 32 * view.U, 12, { color: ['#ffd23f', '#fff'], speed: 160, size: 6 });
+          }
+          spinHint();
+        });
+      } else spinHint();
+    }));
   }
 
   flip(): void {
-    if (!this.L.device.hasBack) return;
+    if (!this.L.device.hasBack || this.driver.busy) return;
     sfx.flip();
     haptic(10);
     if (this.g3.ok) {
       // a real roll in 3D; the face that ends up toward you decides the side
-      this.spinVx = this.spinVy = 0;
+      this.stopSpin();
+      cancelTag('pose');
       this.g3.flip();
       return;
     }
@@ -1527,7 +1555,7 @@ export class Bench {
 
   returnHome(p: RT): void {
     const h = this.home(p);
-    tween(p, { x: h.x, y: h.y, rot: -this.heading, lift: 0 }, 0.18, ease.outCubic, () => { p.anim = false; });
+    tween(p, { x: h.x, y: h.y, rot: -this.heading, lift: 0, seated: 1 }, 0.18, ease.smooth, () => { p.anim = false; });
   }
 
   removePart(p: RT): void {
@@ -1538,7 +1566,7 @@ export class Bench {
     sfx.whoosh();
     haptic(12);
     this.toSlot(p, () => {
-      if (this.countIn() === 0) this.advance();
+      if (this.phase === 'apart' && this.countIn() === 0) this.advance();
     });
     this.notePulse = 0.6;
   }
@@ -1546,10 +1574,10 @@ export class Bench {
   /** Put a carried part down where it is (clamped to the mat), with a little landing. */
   dropOnMat(p: RT): void {
     const c = this.clampSpot(p.x, p.y);
-    const rot = clamp(p.rot, -0.6, 0.6);
+    const rot = p.rot;
     p.spot = { x: c.x, y: c.y, rot };
     p.tz = ++this.topZ;
-    tween(p, { x: c.x, y: c.y, sc: this.traySc(p), rot, lift: 0, flipX: 1 }, 0.16, ease.inQuad, () => {
+    tween(p, { x: c.x, y: c.y, sc: this.traySc(p), rot, lift: 0, flipX: 1 }, 0.18, ease.smooth, () => {
       p.anim = false;
       this.land(c.x, c.y, p);
     });
@@ -1559,51 +1587,77 @@ export class Bench {
   land(x: number, y: number, p: RT): void {
     const U = view.U;
     p.pop = 1;
-    sfx.place();
+    sfx.place(p.def.mat);
     haptic(10);
-    emit('dust', x, y + 8 * U, 8, { color: 'rgba(255,255,255,0.75)', speed: 70, size: 4 * U, life: 0.45, spread: Math.PI });
-    emit('ring', x, y, 1, { color: 'rgba(255,255,255,0.45)', size: 30 * U, life: 0.35, speed: 0 });
+    if (!p.polished) emit('dust', x, y + 8 * U, 4, { color: 'rgba(235,222,195,0.58)', speed: 90 * U, size: 2.4 * U, life: 0.42, spread: Math.PI });
   }
 
   toSlot(p: RT, done?: () => void): void {
     const s = this.trayPos(p);
     p.anim = true;
     p.tz = ++this.topZ;
-    tween(p, { x: s.x, y: s.y, sc: this.traySc(p), rot: s.rot, lift: 0, flipX: 1 }, 0.32, ease.outCubic, () => {
+    // Carry the weight over the mat first, then lower it. A near drop stays small.
+    const x = p.x, y = p.y, rot = p.rot, lift = p.lift, sc = p.sc;
+    const seat = p.seated;
+    const reach = Math.min(1, dist(x, y, s.x, s.y) / (280 * view.U));
+    const turn = Math.atan2(Math.sin(s.rot - rot), Math.cos(s.rot - rot));
+    const endSc = this.traySc(p);
+    animate(0.19 + 0.17 * reach, (t) => {
+      const glide = ease.smooth(t);
+      const height = 4 * t * (1 - t) * reach;
+      p.x = x + (s.x - x) * glide;
+      p.y = y + (s.y - y) * glide - height * 24 * view.U;
+      p.sc = sc + (endSc - sc) * glide;
+      p.rot = rot + turn * glide;
+      p.seated = seat * (1 - ease.smooth(Math.min(1, 2 * t)));
+      p.lift = lift * (1 - t * t) + height * 0.38;
+    }, ease.linear, () => {
       p.anim = false;
+      p.rot = s.rot;
       this.land(s.x, s.y, p);
       done?.();
     });
   }
 
   fitPart(p: RT): void {
-    const h = this.home(p);
-    tween(p, { x: h.x, y: h.y, sc: this.k, rot: -this.heading, lift: 0 }, 0.16, ease.outCubic, () => {
+    const x = p.x, y = p.y, sc = p.sc, rot = p.rot, lift = p.lift;
+    // A tray pick-up may already be rotating the gadget to its other face.
+    // Follow the moving seat and align the part before pressing it in.
+    animate(0.22, (t) => {
+      const pos = this.home(p);
+      const angle = -this.heading - rot;
+      const k = ease.smooth(Math.min(1, t / 0.85));
+      p.x = x + (pos.x - x) * k;
+      p.y = y + (pos.y - y) * k;
+      p.sc = sc + (this.k - sc) * k;
+      p.rot = rot + Math.atan2(Math.sin(angle), Math.cos(angle)) * k;
+      p.lift = lift * (1 - t * t);
+      p.seated = k;
+    }, ease.linear, () => {
       p.state = 'in';
       p.anim = false;
       p.pop = 1;
-      sfx.place();
+      sfx.place(p.def.mat);
       sfx.tick();
       haptic(18);
-      emit('dust', h.x, h.y, 10, { color: 'rgba(255,255,255,0.8)', speed: 90, size: 4, life: 0.5 });
-      emit('ring', h.x, h.y, 1, { color: 'rgba(255,244,190,0.9)', size: 44 * view.U, life: 0.35, speed: 0 });
-      emit('star', h.x, h.y, 5, { color: ['#ffe28a', '#ffffff'], speed: 150, size: 5, life: 0.6 });
+      emit('ring', p.x, p.y, 1, { color: 'rgba(255,244,190,0.8)', size: 36 * view.U, life: 0.31, speed: 0 });
+      emit('spark', p.x, p.y, 4, { color: ['#ffe7aa', '#ffffff'], speed: 145 * view.U, size: 4 * view.U, life: 0.45 });
       this.notePulse = 0.6;
-      if (this.countIn() === this.parts.length) this.advance();
+      if (this.phase === 'rebuild' && !this.driver.busy && this.countIn() === this.parts.length) this.advance();
     });
   }
 
-  tryScrew(): void {
+  tryScrew(x = this.driver.x, y = this.driver.y, radius = 30): void {
     const d = this.driver;
     if (d.busy) return;
     const U = view.U;
     // the nearest screw under the tip, not just the first one in the list
-    let near: RT | null = null, nd = 30 * U;
+    let near: RT | null = null, nd = radius * U;
     for (const p of this.parts) {
       if (p.def.kind !== 'screw' || !this.visibleOnSide(p) || p.anim) continue;
       if (this.phase === 'apart' ? p.state !== 'in' : p.state !== 'out') continue;
       const h = this.home(p);
-      const dd = dist(d.x, d.y, h.x, h.y);
+      const dd = dist(x, y, h.x, h.y);
       if (dd < nd) { nd = dd; near = p; }
     }
     if (!near) { this.screwNope = null; return; }
@@ -1630,74 +1684,87 @@ export class Bench {
     return !top || top === p || top.def.z <= p.def.z;
   }
 
-  unscrew(p: RT): void {
+  /** A short toss. The slot and driver tip are stationary at hand-off. */
+  private flyScrew(from: Pt, to: Pt, out: boolean, done: () => void): void {
+    const U = view.U, dishSc = 0.75 * U / this.k;
+    const f = { ...from, sc: out ? 1 : dishSc, turn: 0, tilt: 0 };
+    this.flying.push(f);
+    const rise = Math.min(80 * U, dist(from.x, from.y, to.x, to.y) * 0.23);
+    animate(out ? 0.42 : 0.32, (t) => {
+      const k = out ? t : ease.outQuad(t);
+      const arc = 4 * k * (1 - k);
+      f.x = from.x + (to.x - from.x) * k;
+      f.y = from.y + (to.y - from.y) * k - rise * arc;
+      f.sc = 1 + (dishSc - 1) * (out ? k : 1 - k) + 0.2 * arc;
+      f.turn = (out ? -1 : 1) * k * Math.PI * 2;
+      f.tilt = Math.sin(k * Math.PI) * 1.36;
+    }, ease.linear, () => {
+      this.flying.splice(this.flying.indexOf(f), 1);
+      done();
+    });
+  }
+
+  /** One mechanical cycle for both directions. Feed and driver follow each
+   * ratchet stroke together. Neither part judders sideways in the housing. */
+  private driveScrew(p: RT, out: boolean): void {
     const d = this.driver;
-    const h = this.home(p);
-    d.busy = true;
-    d.x = h.x; d.y = h.y;
-    tween(d, { stand: 1 }, 0.12, ease.outCubic, () => {
-      sfx.ratchet(7);
-      animate(0.5, (k) => { d.twist = -k * Math.PI * 4; d.prog = k; p.wig = 0.4; }, ease.linear, () => {
-        d.prog = 0;
-        p.state = 'out';
-        p.seen = true;
-        sfx.pop();
-        haptic(15);
-        emit('spark', h.x, h.y - 20 * view.U, 6, { color: '#fff', speed: 100, size: 4 });
-        const f = { x: h.x, y: h.y - 26 * view.U, sc: 1.4, a: 1 };
-        this.flying.push(f);
-        const dp = this.dishPos();
-        const sx = f.x, sy = f.y;
-        animate(0.42, (k) => {
-          f.x = sx + (dp.x - sx) * k;
-          f.y = sy + (dp.y - sy) * k - Math.sin(k * Math.PI) * 80 * view.U;
-          f.sc = 1.4 - k * 0.7;
-        }, ease.inOutSine, () => {
-          this.flying.splice(this.flying.indexOf(f), 1);
-          this.dishScrews++;
+    const strokes = out ? 7 : 6;
+    this.screw = p;
+    this.screwFeed = out ? 0 : 8;
+    const seat = this.home(p);
+    tween(d, { stand: 1, x: seat.x, y: seat.y }, 0.13, ease.smooth, () => {
+      sfx.ratchet(strokes);
+      animate(strokes * 0.07, (t) => {
+        // Slow briefly at each detent, but never reverse the screw.
+        const a = Math.PI * 2 * strokes;
+        const k = t - 0.62 * Math.sin(t * a) / a;
+        d.twist = (out ? 1 : -1) * k * Math.PI * 4;
+        d.prog = k;
+        this.screwFeed = (out ? k : 1 - k) * 8;
+        const h = this.home(p);
+        d.x = h.x; d.y = h.y;
+      }, ease.linear, () => {
+        d.prog = d.twist = 0;
+        this.screw = null;
+        this.screwFeed = 0;
+        haptic(14);
+        if (out) {
+          p.state = 'out';
+          p.seen = true;
+          sfx.tick();
+          this.flyScrew({ x: d.x, y: d.y }, this.dishPos(), true, () => {
+            this.dishScrews++;
+            sfx.screwIn();
+          });
+        } else {
           sfx.clink();
-        });
-        tween(d, { stand: 0 }, 0.12, ease.outCubic, () => {
+          emit('spark', d.x, d.y, 3, { color: ['#fff', '#ffe3a6'], speed: 70 * view.U, size: 3 * view.U, life: 0.33 });
+        }
+        this.notePulse = 0.6;
+        tween(d, { stand: 0 }, 0.12, ease.smooth, () => {
           d.busy = false;
           if (!d.held) d.rest = true;
-          if (this.countIn() === 0) this.advance();
+          if (this.phase === 'apart' && this.countIn() === 0) this.advance();
+          if (this.phase === 'rebuild' && this.countIn() === this.parts.length) this.advance();
         });
-        this.notePulse = 0.6;
       });
     });
   }
 
+  unscrew(p: RT): void {
+    this.driver.busy = true;
+    this.driveScrew(p, true);
+  }
+
   screwIn(p: RT): void {
-    const d = this.driver;
-    const h = this.home(p);
-    d.busy = true;
+    this.driver.busy = true;
     this.dishScrews--;
-    const dp = this.dishPos();
-    const f = { x: dp.x, y: dp.y, sc: 0.7, a: 1 };
-    this.flying.push(f);
     sfx.whoosh();
-    animate(0.3, (k) => {
-      f.x = dp.x + (h.x - dp.x) * k;
-      f.y = dp.y + (h.y - dp.y) * k - Math.sin(k * Math.PI) * 80 * view.U;
-      f.sc = 0.7 + k * 0.3;
-    }, ease.inOutSine, () => {
-      this.flying.splice(this.flying.indexOf(f), 1);
+    this.screw = p;
+    this.screwFeed = 8;
+    this.flyScrew(this.dishPos(), this.home(p), false, () => {
       p.state = 'in';
-      p.pop = 1;
-      d.x = h.x; d.y = h.y;
-      tween(d, { stand: 1 }, 0.1, ease.outCubic, () => {
-        sfx.ratchet(6);
-        animate(0.42, (k) => { d.twist = k * Math.PI * 4; d.prog = k; }, ease.linear, () => {
-          d.prog = 0;
-          sfx.clink();
-          haptic(15);
-          tween(d, { stand: 0 }, 0.1, ease.outCubic, () => {
-            d.busy = false;
-            if (!d.held) d.rest = true;
-            if (this.countIn() === this.parts.length) this.advance();
-          });
-        });
-      });
+      this.driveScrew(p, false);
     });
   }
 
@@ -1713,7 +1780,7 @@ export class Bench {
     const s = this.trayPos(p);
     p.x = s.x; p.y = s.y; p.sc = this.traySc(p); p.rot = s.rot;
     sfx.whoosh();
-    tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 1 }, 0.35, ease.outBack, () => {
+    tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 1 }, 0.36, ease.smooth, () => {
       wait(0.15, () => {
         this.mini = new Minigame(this.jobs.get(p.def.id) ?? this.L.puzzle, {
           money: () => this.host.money(),
@@ -1730,7 +1797,6 @@ export class Bench {
               emit('spark', f.x, f.y, 24, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 240, size: 8 });
               toast(t('repaired'), view.W / 2, f.y + p.def.h * this.focusSc(p) * 0.5 + 30 * view.U, 16 * view.U);
               wait(0.8, () => {
-                p.lift = 0;
                 this.toSlot(p, () => this.afterJob());
               });
             });
@@ -1753,7 +1819,7 @@ export class Bench {
     measure(face);
     this.beginStep(p, face);
     sfx.whoosh();
-    tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 0.4 }, 0.35, ease.outBack);
+    tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 0.4 }, 0.36, ease.smooth);
   }
 
   focusHit(x: number, y: number): boolean {
@@ -1783,14 +1849,14 @@ export class Bench {
     const tp = this.toolPos;
     const brush = tool === 'brush';
     const h = (brush ? 96 : 66) * U, w = (h * im.naturalWidth) / im.naturalHeight;
-    const wob = tp.rest ? 0 : -0.14 + Math.sin(tp.scrub * 30) * 0.08 * Math.min(1, tp.scrub);
+    const wob = tp.rest ? 0 : -0.11 + Math.sin(this.scrubPhase) * 0.055 * tp.scrub;
     const squash = tp.rest || brush ? 1 : 1 - Math.min(1, tp.scrub) * 0.05;
     c.save();
     c.translate(tp.x, tp.y + 14 * U); // the contact point
     c.fillStyle = 'rgba(10,20,40,0.22)';
     c.beginPath(); c.ellipse(-6 * U, 8 * U, w * 0.42, h * 0.12, 0, 0, Math.PI * 2); c.fill();
     // a brush's handle leans out the way the hand holds it; a sponge or cloth only turns a little
-    c.rotate(brush ? this.toolAim + Math.PI / 2 + wob : (this.toolAim + Math.PI / 4) * 0.25 + wob);
+    c.rotate(brush ? this.toolAim + Math.PI / 2 + wob : Math.sin(this.toolAim + Math.PI / 4) * 0.24 + wob);
     c.scale(1 / squash, squash);
     // a brush stands on its bristles; a sponge or a cloth lies flat under the hand
     c.drawImage(im, -w / 2, brush ? -h * 0.96 : -h * 0.62, w, h);
@@ -1817,6 +1883,8 @@ export class Bench {
     const st = steps[p.stepI];
     if (!st) { this.faceDone(p, face); return; }
     this.tool = st.tool;
+    this.rubPx = this.sprayCount = 0;
+    this.toolPos.scrub = 0;
     this.stepFrom = stepStart(face);
     this.stepPop = 1;
     this.toolPos.rest = true;
@@ -1861,8 +1929,13 @@ export class Bench {
       for (const l of Object.keys(got) as Layer[]) got[l] += g[l];
     }
     p.dirtVer++;
-    if (moved < 1.5) return;
-    tp.scrub = 1;
+    if (!moved) return;
+    this.scrubPhase += moved / (17 * U);
+    tp.scrub = Math.min(1, tp.scrub + moved / (15 * U));
+    sfx.clean(st.act, cx / view.W);
+    this.rubPx += moved / U;
+    if (this.rubPx < 9) return;
+    this.rubPx %= 9;
     // what comes off shows what the tool is doing
     if (st.act === 'brush' && got.dust > 0.002 && Math.random() < 0.7) {
       emit('dust', cx + (Math.random() - 0.5) * 44 * U, cy + 4 * U, 2 + Math.floor(Math.random() * 2), {
@@ -1873,12 +1946,10 @@ export class Bench {
     if (st.act === 'scrub') {
       if (Math.random() < 0.45) emit('bubble', cx + (Math.random() - 0.5) * 40 * U, cy, 1, { speed: 40, size: 5 * U, life: 1.1, color: ['rgba(255,255,255,0.9)', 'rgba(210,235,255,0.9)'] });
       if (got.grime > 0.002 && Math.random() < 0.35) emit('dust', cx + (Math.random() - 0.5) * 30 * U, cy + 8 * U, 1, { color: 'rgba(130,84,36,0.7)', speed: 30, size: 3 * U, life: 0.5, g: 200 });
-      if (Math.random() < 0.12) sfx.squish();
     }
     if ((st.act === 'wipe' || st.act === 'polish') && Math.random() < 0.35) {
       emit('spark', cx + (Math.random() - 0.5) * 50 * U, cy + (Math.random() - 0.5) * 20 * U, 1, { color: ['#ffffff', '#eaf6ff'], speed: 10, size: 6 * U, life: 0.45 });
     }
-    if (Math.random() < 0.3) sfx.scrub();
   }
 
   /** A spraying step: works every frame the finger holds the tool on the part. */
@@ -1894,34 +1965,32 @@ export class Bench {
     const lx = (cx - p.x) / (p.sc * p.flipX), ly = (cy - p.y) / p.sc;
     const onPart = Math.abs(lx) <= p.def.w * 0.62 && Math.abs(ly) <= p.def.h * 0.62;
     const R = ((st.act === 'dry' || st.act === 'mist' ? 40 : st.act === 'air' ? 26 : 32) * U) / p.sc;
-    const roll = Math.random();
-    // the stream from the nozzle to the spot
-    switch (st.act) {
-      case 'foam':
-        if (roll < dt * 40) emit('bubble', nx, ny, 2, { dir, spread: 0.35, speed: 170, size: 6 * U, life: 0.35, color: ['rgba(255,255,255,0.95)', 'rgba(255,214,230,0.9)'] });
-        break;
-      case 'rinse':
-        if (roll < dt * 50) emit('spark', nx, ny, 3, { dir, spread: 0.18, speed: 340, size: 4 * U, life: 0.18, color: ['#d8efff', '#9fd2ff'] });
-        if (roll < dt * 20) emit('bubble', cx, cy, 1, { speed: 60, size: 3 * U, life: 0.4, color: 'rgba(200,230,255,0.9)' });
-        break;
-      case 'mist':
-        if (roll < dt * 40) emit('spark', nx, ny, 3, { dir, spread: 0.55, speed: 150, size: 2.5 * U, life: 0.35, color: ['#e8fbff', '#bfeee8'] });
-        break;
-      case 'dry':
-        if (roll < dt * 25) emit('steam', cx + (Math.random() - 0.5) * 30 * U, cy, 1, { dir: -Math.PI / 2, spread: 0.8, speed: 40, size: 9 * U, life: 0.9, color: 'rgba(255,255,255,0.55)' });
-        break;
-      case 'air':
-        if (roll < dt * 25) emit('dust', cx, cy, 2, { dir: dir, spread: 1.0, speed: 110, size: 4 * U, life: 0.6, color: ['rgba(176,166,146,0.8)', 'rgba(205,198,182,0.7)'] });
-        break;
-      default: break;
+    // A fixed stream per second, even on a slower phone. The actual work
+    // below only depends on the time held on the part.
+    const hz = st.act === 'rinse' ? 50 : st.act === 'foam' || st.act === 'mist' ? 40 : 25;
+    this.sprayCount += dt * hz;
+    while (this.sprayCount >= 1) {
+      this.sprayCount--;
+      switch (st.act) {
+        case 'foam':
+          emit('bubble', nx, ny, 2, { dir, spread: 0.35, speed: 170 * U, size: 5 * U, life: 0.35, color: ['rgba(255,255,255,0.95)', 'rgba(255,214,230,0.9)'] });
+          break;
+        case 'rinse':
+          emit('drop', nx, ny, 3, { dir, spread: 0.18, speed: 340 * U, size: 1.7 * U, life: 0.18, color: ['#d8efff', '#9fd2ff'] });
+          if (onPart && Math.random() < 0.4) emit('bubble', cx, cy, 1, { speed: 60 * U, size: 3 * U, life: 0.4, color: 'rgba(200,230,255,0.9)' });
+          break;
+        case 'mist':
+          emit('drop', nx, ny, 3, { dir, spread: 0.55, speed: 150 * U, size: 1.1 * U, life: 0.35, color: ['#e8fbff', '#bfeee8'] });
+          break;
+        case 'dry':
+          if (onPart) emit('steam', cx + (Math.random() - 0.5) * 30 * U, cy, 1, { dir: -Math.PI / 2, spread: 0.8, speed: 40 * U, size: 9 * U, life: 0.9, color: 'rgba(255,255,255,0.55)' });
+          break;
+        case 'air':
+          if (onPart) emit('dust', cx, cy, 2, { dir, spread: 1.0, speed: 110 * U, size: 4 * U, life: 0.6, color: ['rgba(176,166,146,0.8)', 'rgba(205,198,182,0.7)'] });
+          break;
+      }
     }
-    this.sprayT -= dt;
-    if (this.sprayT <= 0) {
-      this.sprayT = st.act === 'foam' ? 0.28 : 0.4;
-      if (st.act === 'foam') sfx.squish();
-      else if (st.act === 'dry' || st.act === 'air') sfx.blow();
-      else sfx.sizzle();
-    }
+    sfx.clean(st.act, cx / view.W);
     if (!onPart) return;
     apply(p.dirt[p.side], st.act, lx, ly, 0, 0, dt * 60, R, this.scrubR);
     p.dirtVer++;
@@ -1968,7 +2037,9 @@ export class Bench {
   }
 
   pack(): void {
-    this.spinVx = this.spinVy = 0;
+    this.stopSpin();
+    sfx.stopDevice();
+    cancelTag('pose');
     if (this.g3.ok) this.g3.resetPose(0.3);
     this.phase = 'pack';
     sfx.tap();
@@ -1976,17 +2047,17 @@ export class Bench {
     this.packed = true;
     this.boxOpen = 1;
     this.boxScale = 1;
-    this.boxY = view.H * 0.6;
+    this.boxY = view.H * 0.8;
     sfx.whoosh();
     this.devAppear = 1;
     // lift the gadget, slide the open box in under it, lower it into the peanuts
-    tween(this, { devLift: 1 }, 0.25, ease.outCubic);
-    tween(this, { boxY: 0 }, 0.45, ease.outBack, () => {
+    tween(this, { devLift: 1 }, 0.34, ease.smooth);
+    tween(this, { boxY: 0 }, 0.52, ease.smooth, () => {
       sfx.box();
-      tween(this, { devLift: 0 }, 0.35, ease.inCubic, () => {
+      tween(this, { devLift: 0 }, 0.36, ease.smooth, () => {
         // device is inside, in the peanuts: fold the flaps over it
         emit('dust', this.center.x, this.center.y, 8, { color: ['#ffffff', '#eef1f4'], speed: 120, size: 6 * view.U, life: 0.5, dir: -Math.PI / 2, spread: 1.4, g: 300 });
-        tween(this, { boxOpen: 0 }, 0.3, ease.inCubic, () => {
+        tween(this, { boxOpen: 0 }, 0.36, ease.smooth, () => {
           sfx.box();
           haptic(20);
           const cc = this.center;

@@ -21,7 +21,15 @@ export interface Surface {
 
 interface BB { x0: number; x1: number; y0: number; y1: number }
 
-const EDGE = 1.2; // the little vertical lip at the very edge
+interface Profile extends Surface {
+  dist(x: number, y: number): number;
+  inside(x: number, y: number): boolean;
+  height(d: number): number;
+  hollow: boolean;
+  wall: number;
+  R: number;
+  lip: number;
+}
 
 function polysOf(def: PartDef, bb: BB): Pts[] {
   const o = outlineOf(def.shape);
@@ -38,17 +46,10 @@ function inPoly(x: number, y: number, p: Pts): boolean {
   return c;
 }
 
-function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax, dy = by - ay;
-  const l2 = dx * dx + dy * dy;
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
-}
-
-const cache = new WeakMap<PartDef, Map<number, Surface>>();
+const cache = new WeakMap<PartDef, Map<number, Profile>>();
 
 /** Shape of the top surface for a part at a given thickness (cached). */
-export function surfaceOf(def: PartDef, thick: number, bb: BB): Surface {
+export function surfaceOf(def: PartDef, thick: number, bb: BB): Profile {
   let m = cache.get(def);
   if (!m) cache.set(def, (m = new Map()));
   const hit = m.get(thick);
@@ -58,21 +59,34 @@ export function surfaceOf(def: PartDef, thick: number, bb: BB): Surface {
   const wall = def.wall ?? 8;
   const R = Math.max(0.5, def.round ?? (hollow ? thick * 0.5 : Math.min(thick * 0.45, 8)));
   const floor = hollow ? Math.max(1.5, thick - (def.cavity ?? 10)) : 0;
+  // A small bevel on a deep box should keep a straight wall. Only wide
+  // radii (barrels, cushions, handles) should turn the whole part into a dome.
+  const lip = Math.max(Math.min(1, thick * 0.28), thick - R);
   const outer = (d: number) => {
     const t = Math.min(1, d / R);
-    return EDGE + (thick - EDGE) * Math.sqrt(1 - (1 - t) * (1 - t));
+    return lip + (thick - lip) * Math.sqrt(t * (2 - t));
   };
+  const segments = polys.flatMap(p => p.map(([ax, ay], i) => {
+    const [bx, by] = p[(i + 1) % p.length];
+    const dx = bx - ax, dy = by - ay;
+    return { ax, ay, dx, dy, inv: 1 / (dx * dx + dy * dy || 1) };
+  }));
   const dist = (x: number, y: number) => {
     let best = Infinity;
-    for (const p of polys) for (let i = 0, j = p.length - 1; i < p.length; j = i++) best = Math.min(best, segDist(x, y, p[j][0], p[j][1], p[i][0], p[i][1]));
-    return best;
+    for (const e of segments) {
+      const rx = x - e.ax, ry = y - e.ay;
+      const t = Math.max(0, Math.min(1, (rx * e.dx + ry * e.dy) * e.inv));
+      const u = rx - e.dx * t, v = ry - e.dy * t;
+      best = Math.min(best, u * u + v * v);
+    }
+    return Math.sqrt(best);
   };
-  const inside = (x: number, y: number) => inPoly(x, y, polys[0]) && !polys.slice(1).some((h) => inPoly(x, y, h));
-  const s: Surface & { dist: typeof dist; inside: typeof inside; hollow: boolean; wall: number; R: number } = {
-    thick, dist, inside, hollow, wall, R,
-    heightAt(x, y) {
-      if (!inside(x, y)) return 0;
-      const d = dist(x, y);
+  const holes = polys.slice(1);
+  const inside = (x: number, y: number) => inPoly(x, y, polys[0]) && !holes.some((h) => inPoly(x, y, h));
+  const s: Profile = {
+    thick, dist, inside, hollow, wall, R, lip,
+    heightAt(x, y) { return inside(x, y) ? this.height(dist(x, y)) : 0; },
+    height(d) {
       if (!hollow || d <= wall) return outer(d);
       // inner wall falls to the floor over a few units
       const k = Math.min(1, (d - wall) / 3);
@@ -98,7 +112,7 @@ function densify(p: Pts, step: number): Pts {
  * Body geometry: group 0 = the painted top, group 1 = bottom + edge lip.
  */
 export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.BufferGeometry; surface: Surface } {
-  const surf = surfaceOf(def, thick, bb) as Surface & { dist(x: number, y: number): number; inside(x: number, y: number): boolean; hollow: boolean; wall: number; R: number };
+  const surf = surfaceOf(def, thick, bb);
   const polys = polysOf(def, bb);
   const w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
   // ~44 samples across the long side: smooth curves at a phone-friendly triangle count
@@ -109,17 +123,45 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
   const xs: number[] = [];
   for (const r of rings) for (const [x, y] of r) xs.push(x, y);
   const nB = xs.length / 2;
-  const R = surf.R;
+  const { R, lip } = surf;
+  const distances: number[] = new Array(nB).fill(0);
+  // Put a continuous row of samples on the fillet, even on 1 mm rims
+  // that would otherwise fall between grid points. Holes face the other way.
+  const outward: [number, number][] = [];
+  rings.forEach((r, index) => {
+    let area = 0;
+    for (let i = 0; i < r.length; i++) {
+      const [x, y] = r[i], [a, b] = r[(i + 1) % r.length];
+      area += x * b - y * a;
+    }
+    const sign = (area < 0 ? -1 : 1) * (index ? -1 : 1);
+    r.forEach(([x, y], i) => {
+      const [ax, ay] = r[(i + r.length - 1) % r.length], [bx, by] = r[(i + 1) % r.length];
+      const len = Math.hypot(by - ay, bx - ax) || 1;
+      const nx = sign * (by - ay) / len, nz = sign * (ax - bx) / len;
+      outward.push([nx, nz]);
+      const radius = Math.min(step, R);
+      for (const offset of [0.21 * radius, 0.86 * radius]) {
+        const u = x - nx * offset, v = y - nz * offset;
+        if (!surf.inside(u, v)) continue;
+        const d = surf.dist(u, v);
+        if (d < offset * 0.8) continue;
+        xs.push(u, v);
+        distances.push(d);
+      }
+    });
+  });
   for (let y = bb.y0 + step / 2; y < bb.y1; y += step / 2) {
     for (let x = bb.x0 + step / 2; x < bb.x1; x += step / 2) {
       const half = (Math.round((x - bb.x0) / (step / 2)) % 2) + (Math.round((y - bb.y0) / (step / 2)) % 2);
       if (!surf.inside(x, y)) continue;
       const d = surf.dist(x, y);
-      if (d < step * 0.4) continue;
+      if (d < Math.min(R, step) || d < step * 0.35) continue;
       // full density on the bends (edge fillet, the tub's inner wall), every other point on the flats
       const bend = d < Math.min(R, thick) + step || (surf.hollow && Math.abs(d - surf.wall - 1.5) < 4);
-      if (!bend && half !== 0) continue;
+      if (!bend && (half !== 0 || Math.round((x - bb.x0) / step) % 2 || Math.round((y - bb.y0) / step) % 2)) continue;
       xs.push(x, y);
+      distances.push(d);
     }
   }
   const tri = new Delaunator(xs).triangles;
@@ -129,10 +171,9 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
   const U = (x: number) => (x - bb.x0) / w, V = (y: number) => (bb.y1 - y) / h;
   for (let i = 0; i < nV; i++) {
     const x = xs[i * 2], y = xs[i * 2 + 1];
-    pos.push(x, i < nB ? EDGE : surf.heightAt(x, y), y);
+    pos.push(x, surf.height(distances[i]), y);
     uv.push(U(x), V(y));
   }
-  const keep: [number, number, number][] = [];
   for (let t = 0; t < tri.length; t += 3) {
     const a = tri[t], b = tri[t + 1], c = tri[t + 2];
     const ax = xs[a * 2], ay = xs[a * 2 + 1], bx = xs[b * 2], by = xs[b * 2 + 1], cx = xs[c * 2], cy = xs[c * 2 + 1];
@@ -143,23 +184,33 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
     if (!surf.inside((cx + ax) / 2, (cy + ay) / 2) && Math.hypot(cx - ax, cy - ay) > step) continue;
     // face up (+y): in (x, z) the winding must be clockwise seen from above
     const cr = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    keep.push(cr < 0 ? [a, b, c] : [a, c, b]);
+    if (cr < 0) idx.push(a, b, c);
+    else idx.push(a, c, b);
   }
-  for (const [a, b, c] of keep) idx.push(a, b, c);
   const capCount = idx.length;
 
-  // bottom: the same triangles flat at y = 0, facing down
-  const off = nV;
-  for (let i = 0; i < nV; i++) { pos.push(xs[i * 2], 0, xs[i * 2 + 1]); uv.push(U(xs[i * 2]), V(xs[i * 2 + 1])); }
-  for (const [a, b, c] of keep) idx.push(off + a, off + c, off + b);
+  // The flat underside needs only its boundary, not the cap's dense grid.
+  const bottom = polys.map(p => p.map(([x, y]) => new THREE.Vector2(x, y)));
+  const faces = THREE.ShapeUtils.triangulateShape(bottom[0], bottom.slice(1));
+  for (const p of bottom) for (const { x, y } of p) {
+    pos.push(x, 0, y);
+    uv.push(U(x), V(y));
+  }
+  for (const [a, b, c] of faces) idx.push(nV + a, nV + b, nV + c);
   // the lip around every ring
   for (const r of rings) {
     const n = r.length;
     const base = pos.length / 3;
-    for (const [x, y] of r) { pos.push(x, 0, y, x, EDGE, y); uv.push(U(x), V(y), U(x), V(y)); }
+    let along = 0;
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = r[i % n];
+      if (i) along += Math.hypot(x - r[i - 1][0], y - r[i - 1][1]);
+      pos.push(x, 0, y, x, lip, y);
+      uv.push(along / w, 0, along / w, lip / w);
+    }
     for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      idx.push(base + i * 2, base + j * 2, base + i * 2 + 1, base + j * 2, base + j * 2 + 1, base + i * 2 + 1);
+      const a = base + i * 2;
+      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
     }
   }
 
@@ -170,5 +221,59 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
   geo.addGroup(0, capCount, 0);
   geo.addGroup(capCount, idx.length - capCount, 1);
   geo.computeVertexNormals();
+  // Keep each fillet tangent at its join with the sidewall. A mesh-normal
+  // average alone produces wavering bands of light near the perimeter.
+  const normal = geo.getAttribute('normal');
+  for (let i = 0; i < nB; i++) normal.setXYZ(i, outward[i][0], 0, outward[i][1]);
+  for (let i = nB; i < nV; i++) {
+    const d = distances[i];
+    if (surf.hollow && d > surf.wall - 0.2 && d < surf.wall + 3.5) continue;
+    const cos = Math.max(0, 1 - d / R);
+    if (!cos || (surf.hollow && d > surf.wall)) { normal.setXYZ(i, 0, 1, 0); continue; }
+    const nx = normal.getX(i), nz = normal.getZ(i);
+    const l = Math.hypot(nx, nz);
+    if (l < 1e-5) continue;
+    const flat = Math.sqrt(1 - cos * cos), slope = cos * (thick - lip) / R;
+    const mag = Math.hypot(flat, slope);
+    normal.setXYZ(i, nx / l * slope / mag, flat / mag, nz / l * slope / mag);
+  }
   return { geo, surface: surf };
+}
+
+/** Sweep the dryer's fittings along the barrel. Each station supplies its
+ * axial position, vertical radius and transverse radius. The return path
+ * inside the rim forms a real opening visible from either end. */
+export function buildFitting(kind: NonNullable<PartDef['fitting']>, thick: number, bb: BB): THREE.BufferGeometry {
+  const profile = {
+    nozzle: [[-26,28,32],[-25,30,34],[-21,30,34],[-19,28,32],[-11,23,29],
+      [10,11,20],[21,8,15],[27,8,14],[28,7,13],[28,5,11],[27,4,10],[20,4,11],
+      [9,7,16],[-12,19,25],[-26,24,28],[-26,28,32]],
+    collar: [[-7,24,39],[-6,26,42],[-4,27,43],[4,27,43],[6,26,42],[7,24,39],
+      [7,20,33],[-7,20,33],[-7,24,39]],
+    intake: Array.from({length: 25}, (_, i) => {
+      const a = Math.PI * i / 24;
+      return [-16 * Math.cos(a), 23 * Math.sin(a), 34 * Math.sin(a)];
+    }),
+  }[kind];
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const N = 56;
+  for (const [i, [x, ry, rz]] of profile.entries()) {
+    for (let j = 0; j < N; j++) {
+      const a = j * Math.PI * 2 / N, z = rz * Math.sin(a);
+      pos.push(x, thick / 2 + ry * Math.cos(a), z);
+      uv.push((x - bb.x0) / (bb.x1 - bb.x0), (bb.y1 - z) / (bb.y1 - bb.y0));
+      if (!i) continue;
+      const u = (i - 1) * N + j, v = (i - 1) * N + (j + 1) % N;
+      idx.push(u, v, u + N, v, v + N, u + N);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const outer = (kind === 'nozzle' ? 9 : kind === 'collar' ? 5 : profile.length - 1) * N * 6;
+  geo.addGroup(0, outer, 0);
+  if (outer < idx.length) geo.addGroup(outer, idx.length - outer, 1);
+  geo.computeVertexNormals();
+  return geo;
 }

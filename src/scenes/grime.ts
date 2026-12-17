@@ -56,7 +56,9 @@ export interface GrimeFace {
   grime0: Float32Array;
   /** Per cell: 1 inside the part's outline. */
   inside: Float32Array;
-  stale: boolean;
+  readonly stale: boolean;
+  pending: Set<Layer>;
+  sprayCarry: number;
   shape: Path2D;
 }
 
@@ -168,7 +170,9 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
     grid: { dust: new Float32Array(G * G), grime: new Float32Array(G * G), prints: new Float32Array(G * G), foam: new Float32Array(G * G), water: new Float32Array(G * G) },
     grime0: new Float32Array(G * G),
     inside: new Float32Array(G * G),
-    stale: true,
+    get stale() { return this.pending.size > 0; },
+    pending: new Set(),
+    sprayCarry: 0,
   };
   const scale = Math.sqrt(w * h);
   const seed = Math.floor(r() * 1e6);
@@ -474,12 +478,15 @@ function area(f: GrimeFace): number {
 /** Re-read what is there (first call: remember it as "all of it"). */
 export function measure(f: GrimeFace, first = false): void {
   for (const l of LAYERS) {
+    // A brush usually touches just the dust. Avoid a synchronous canvas
+    // readback for every other layer at each progress-bar refresh.
+    if (!first && !f.pending.has(l)) continue;
     const s = sample(f.layers[l], f.grid[l]);
     if (l === 'foam' || l === 'water') { f.left[l] = f.inside.length && !first ? clamp(s / (area(f) * 0.6), 0, 1) : 0; continue; }
     if (first) f.init[l] = s;
     f.left[l] = f.init[l] > 0.5 ? clamp(s / f.init[l], 0, 1) : 0;
   }
-  f.stale = false;
+  f.pending.clear();
 }
 
 /** Share of the grimy cells that the foam covers (the foam step's goal). */
@@ -534,14 +541,23 @@ export function cellAt(f: GrimeFace, x: number, y: number): Record<Layer, number
 // ---------------- acting on the face ----------------
 
 function eraseDisc(g: CanvasRenderingContext2D, x: number, y: number, rr: number, a: number, ang = 0, squash = 1): void {
+  if (squash !== 1) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.scale(1, squash);
+    x = y = 0;
+  }
   const gr = g.createRadialGradient(x, y, rr * 0.2, x, y, rr);
   gr.addColorStop(0, `rgba(0,0,0,${clamp(a, 0, 1)})`);
   gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr;
-  g.beginPath(); g.ellipse(x, y, rr, rr * squash, ang, 0, Math.PI * 2); g.fill();
+  g.fillRect(x - rr, y - rr, 2 * rr, 2 * rr);
+  if (squash !== 1) g.restore();
 }
 
 function foamPuffs(f: GrimeFace, x: number, y: number, R: number, n: number, r: () => number, big = false): void {
+  f.pending.add('foam');
   const g = ctxOf(f, 'foam');
   const art = skin('fx_foam');
   if (art) {
@@ -575,7 +591,32 @@ function foamPuffs(f: GrimeFace, x: number, y: number, R: number, n: number, r: 
   g.restore();
 }
 
+// Bake refraction, a crescent of light and a small cast shadow just once.
+let bead: HTMLCanvasElement | undefined;
+function waterBead(): HTMLCanvasElement {
+  if (bead) return bead;
+  bead = canvas(48, 48);
+  const c = bead.getContext('2d')!;
+  const shadow = c.createRadialGradient(25, 27, 12, 25, 27, 21);
+  shadow.addColorStop(0, 'rgba(28,52,73,0.32)');
+  shadow.addColorStop(1, 'rgba(28,52,73,0)');
+  c.fillStyle = shadow;
+  c.fillRect(0, 0, 48, 48);
+  const water = c.createRadialGradient(29, 33, 1, 24, 24, 18);
+  water.addColorStop(0, 'rgba(225,249,255,0.85)');
+  water.addColorStop(0.42, 'rgba(157,214,249,0.41)');
+  water.addColorStop(0.84, 'rgba(67,131,179,0.22)');
+  water.addColorStop(1, 'rgba(63,101,140,0.61)');
+  c.fillStyle = water;
+  c.beginPath(); c.arc(24, 24, 18, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.96)';
+  c.beginPath(); c.ellipse(17, 15, 6.4, 3.5, -0.64, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(25, 11, 2, 0, Math.PI * 2); c.fill();
+  return bead;
+}
+
 function droplets(f: GrimeFace, x: number, y: number, R: number, n: number, r: () => number, fine: boolean): void {
+  f.pending.add('water');
   const g = ctxOf(f, 'water');
   // a thin wet sheen first, then beads
   const gr = g.createRadialGradient(x, y, 0, x, y, R);
@@ -587,20 +628,18 @@ function droplets(f: GrimeFace, x: number, y: number, R: number, n: number, r: (
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
     const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d;
     const br = R * (fine ? 0.015 + r() * 0.03 : 0.03 + r() * 0.07);
-    g.fillStyle = 'rgba(150,190,230,0.45)';
-    g.beginPath(); g.ellipse(bx, by, br, br * (0.85 + r() * 0.3), r() * 3, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(80,120,170,0.45)';
-    g.lineWidth = br * 0.2;
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.9)';
-    g.beginPath(); g.arc(bx - br * 0.3, by - br * 0.35, br * 0.28, 0, Math.PI * 2); g.fill();
-    // a big bead runs a little
+    const rw = br * 1.33, rh = rw * (0.9 + r() * 0.25);
+    let endX = bx, endY = by;
+    // Large drops collect at the foot of a slightly meandering trail.
     if (!fine && br > R * 0.07 && r() < 0.3) {
-      g.strokeStyle = 'rgba(150,190,230,0.35)';
-      g.lineWidth = br * 0.8;
+      endX += (r() - 0.5) * br;
+      endY += br * (2 + r() * 3);
+      g.strokeStyle = 'rgba(166,208,235,0.3)';
+      g.lineWidth = br * 0.68;
       g.lineCap = 'round';
-      g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + (r() - 0.5) * br, by + br * (3 + r() * 4)); g.stroke();
+      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx, (by + endY) / 2, endX, endY); g.stroke();
     }
+    g.drawImage(waterBead(), endX - rw, endY - rh, 2 * rw, 2 * rh);
   }
   g.restore();
 }
@@ -616,8 +655,11 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const k = clamp(amt, 0, 3);
+  if (!k) return got;
+  const spraying = act === 'foam' || act === 'air' || act === 'dry' || act === 'rinse' || act === 'mist';
   for (const l of LAYERS) {
-    let rate = (RATE[act][l] ?? 0) * k;
+    const base = RATE[act][l] ?? 0;
+    let rate = spraying ? 1 - (1 - base) ** k : base * k;
     // nothing left of this layer (as of the last measure): no need to erase it
     if (rate <= 0 || f.left[l] <= 0.0001) continue;
     // grime only gives way under foam
@@ -625,6 +667,7 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     // a cleaner mist lifts the grease that the cloth then takes
     if ((act === 'wipe' || act === 'polish') && l === 'prints') rate *= under && under.water > 0.1 ? 1.6 : 1;
     if (under) got[l] = under[l] * rate;
+    f.pending.add(l);
     const g = ctxOf(f, l, false);
     g.globalCompositeOperation = 'destination-out';
     if (act === 'brush') {
@@ -645,36 +688,40 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     }
     g.globalCompositeOperation = 'source-over';
   }
-  // what a tool leaves behind
-  if (act === 'foam') foamPuffs(f, x, y, R * 1.1, 3 + Math.floor(k * 3), r, true);
-  if (act === 'scrub' && amt > 0.1 && r() < 0.6) foamPuffs(f, x, y, R * 0.7, 1, r);
-  if (act === 'rinse') droplets(f, x, y, R * 1.1, 2 + Math.floor(k * 2), r, false);
-  if (act === 'mist') droplets(f, x, y, R * 1.2, 4 + Math.floor(k * 4), r, true);
+  // Deposit at the recipe's 60 Hz rate. Retain sub-frame work on high
+  // refresh screens so a second of mist always leaves the same wetness.
+  if (act === 'foam' || act === 'rinse' || act === 'mist') {
+    f.sprayCarry += k;
+    while (f.sprayCarry >= 1) {
+      f.sprayCarry -= 1;
+      if (act === 'foam') foamPuffs(f, x, y, R * 1.1, 6, r, true);
+      else if (act === 'rinse') droplets(f, x, y, R * 1.1, 4, r, false);
+      else droplets(f, x, y, R * 1.2, 8, r, true);
+    }
+  }
+  if (act === 'scrub' && r() < 1 - 0.4 ** k) foamPuffs(f, x, y, R * 0.7, 1, r);
   if (act === 'scrub' && got.grime > 0) {
     // dissolved grime tints the foam
     const g = ctxOf(f, 'foam');
     g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgba(150,110,60,0.05)';
+    f.pending.add('foam');
+    g.fillStyle = `rgba(150,110,60,${1 - 0.95 ** k})`;
     g.beginPath(); g.arc(x, y, R * 0.7, 0, Math.PI * 2); g.fill();
     g.globalCompositeOperation = 'source-over';
     g.restore();
   }
-  f.stale = true;
   return got;
 }
 
 /** Wipe away the last traces (the finish of a face). */
 export function clearAll(f: GrimeFace): void {
-  for (const l of LAYERS) {
-    const c = f.layers[l];
-    { const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); }
-    f.left[l] = 0;
-    f.grid[l].fill(0);
-  }
+  for (const l of LAYERS) clearLayer(f, l);
+  f.sprayCarry = 0;
 }
 
 /** Clear one layer (the last specks once its step is done). */
 export function clearLayer(f: GrimeFace, l: Layer): void {
+  f.pending.delete(l);
   const c = f.layers[l];
   { const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); }
   f.left[l] = 0;

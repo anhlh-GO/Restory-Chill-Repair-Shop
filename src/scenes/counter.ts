@@ -56,11 +56,13 @@ export class Counter {
   custX = 1; // 0 = in place, 1 = off to the right
   custAlpha = 1;
   ch: CharState = { pose: 'idle', expr: 'neutral', time: 0, bounce: 0 };
+  private nodTime = 1;
   boxOnCounter: boolean;
   boxY = 0;
   dialogA = 0;
   receipt = 0; // 0 hidden .. 1 shown
   stamp = 0;
+  stampImpact = 0;
   stampOn = false;
   dayCard = 0;
   /** 0..1 through the night-to-morning sequence before the first customer of a day. */
@@ -97,7 +99,7 @@ export class Counter {
       this.custX = 1;
       const enter = () => {
         sfx.door();
-        tween(this, { custX: 0 }, 0.7, ease.outCubic, () => {
+        tween(this, { custX: 0 }, 0.78, ease.smooth, () => {
           // they tap the service bell, then start talking
           this.ding = 1;
           sfx.bell();
@@ -132,7 +134,10 @@ export class Counter {
   update(dt: number): void {
     this.time += dt;
     this.ch.time = this.time;
-    this.ch.bounce = Math.max(0, this.ch.bounce - dt * 4);
+    this.nodTime += dt;
+    // Ease into the nod instead of stretching the portrait on the first frame.
+    this.ch.bounce = Math.sin(this.nodTime * 19) * Math.exp(-this.nodTime * 10) * 0.55;
+    this.stampImpact = Math.max(0, this.stampImpact - dt * 4.8);
     this.ding = Math.max(0, this.ding - dt * 5);
     if (this.tryT >= 0) {
       this.tryT += dt / TRY_DURATION;
@@ -151,7 +156,10 @@ export class Counter {
     if (line && this.chars < this.lineText(line).length) {
       this.chars = Math.min(this.lineText(line).length, this.chars + dt * 42);
       this.blipT -= dt;
-      if (this.blipT <= 0) { sfx.blip(this.L.voice); this.blipT = 0.07; }
+      if (this.blipT <= 0) {
+        if (this.lineText(line)[Math.floor(this.chars)]?.trim()) sfx.blip(this.L.voice);
+        this.blipT += 0.08;
+      }
     }
   }
 
@@ -171,7 +179,7 @@ export class Counter {
       this.chars = 0;
       this.ch.pose = l.pose ?? this.ch.pose;
       this.ch.expr = l.expr ?? this.ch.expr;
-      this.ch.bounce = 1;
+      this.nodTime = this.blipT = 0;
       this.busy = false;
       if (this.dialogA === 0) tween(this, { dialogA: 1 }, 0.2);
       if (this.mode === 'leave' && this.li === 0) {
@@ -190,13 +198,12 @@ export class Counter {
     sfx.whoosh();
     this.ch.pose = 'idle';
     this.ch.expr = 'happy';
-    tween(this, { boxY: 1 }, 0.45, ease.inBack, () => {
+    tween(this, { boxY: 1 }, 0.54, ease.inQuad, () => {
       this.boxOnCounter = false;
       wait(0.1, () => this.host.onDone());
     });
   }
 
-  /** The customer lifts the gadget and tries it before saying anything. */
   /**
    * The customer picks the gadget up off the counter with both hands (their own
    * 'hold' pose), tries it, and puts it back down before saying anything.
@@ -210,7 +217,7 @@ export class Counter {
       this.ch.expr = 'surprised';
       this.ch.bounce = 0;
       sfx.lift();
-      tween(this, { hold: 1 }, 0.4, ease.inOutCubic, () => {
+      tween(this, { hold: 1 }, 0.46, ease.smooth, () => {
         this.tryT = 0;
         tryOutSounds(this.L.device.id);
         const p = this.heldPos();
@@ -220,13 +227,14 @@ export class Counter {
   }
 
   endTry(): void {
+    sfx.stopDevice();
     this.tryT = -1;
     // set it down gently, then hands free to talk
-    tween(this, { hold: 0 }, 0.35, ease.inOutCubic, () => {
-      sfx.place();
+    tween(this, { hold: 0 }, 0.38, ease.smooth, () => {
+      sfx.place(this.L.device.parts[0].mat);
       this.ch.pose = 'idle';
       this.ch.expr = 'happy';
-      this.ch.bounce = 1;
+      this.nodTime = 0;
       wait(0.15, () => this.next());
     });
   }
@@ -241,7 +249,8 @@ export class Counter {
     const hx = cu.x + (hp.cx ?? 0) * cu.s, hy = cu.y + (hp.y + breatheAt(this.time)) * cu.s;
     const rx = cu.x, ry = yC - s * 0.32;
     const k = this.hold;
-    return { x: rx + (hx - rx) * k, y: ry + (hy - ry) * k, s };
+    const arc = Math.sin(k * Math.PI);
+    return { x: rx + (hx - rx) * k - s * 0.055 * arc, y: ry + (hy - ry) * k - s * 0.055 * arc, s };
   }
 
   /** The repaired gadget: on the counter, or held up and tried. */
@@ -256,12 +265,19 @@ export class Counter {
     // the try-out show behind and around it
     if (this.tryT >= 0) drawTryOut(c, this.L.device.id, x, y, s, this.tryT, this.time, U);
     // a soft contact shadow while it sits on the counter
-    if (this.hold < 0.5) {
-      c.fillStyle = `rgba(0,0,0,${0.22 * (1 - this.hold * 2)})`;
-      c.beginPath(); c.ellipse(x, this.layout.yC - 2 * U, s * 0.42, s * 0.06, 0, 0, Math.PI * 2); c.fill();
+    if (this.hold < 1) {
+      c.save();
+      c.translate(x, this.layout.yC - 2 * U);
+      c.scale(s * (0.54 + 0.12 * this.hold), s * (0.09 + 0.06 * this.hold));
+      const shadow = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      shadow.addColorStop(0, `rgba(30,15,10,${0.5 * (1 - this.hold) ** 2})`);
+      shadow.addColorStop(1, 'rgba(30,15,10,0)');
+      c.fillStyle = shadow;
+      c.fillRect(-1, -1, 2, 2);
+      c.restore();
     }
     c.translate(x, y);
-    c.rotate(tilt * this.hold);
+    c.rotate(tilt * this.hold - 0.055 * Math.sin(this.hold * Math.PI));
     // the picture has room around the gadget: draw it a size up
     const ps = s * 1.35;
     if (this.pic) c.drawImage(this.pic, -ps / 2, -ps / 2, ps, ps);
@@ -272,12 +288,13 @@ export class Counter {
     // the gadget goes into their bag before they pay
     tween(this, { heldA: 0 }, 0.35, ease.inCubic);
     sfx.whoosh();
-    tween(this, { receipt: 1 }, 0.5, ease.outBack, () => {
+    tween(this, { receipt: 1 }, 0.5, ease.settle, () => {
       wait(0.5, () => {
         this.stampOn = true;
         this.stamp = 0;
         animate(0.22, (k) => (this.stamp = k), ease.inQuad, () => {
           sfx.stamp();
+          this.stampImpact = 1;
           haptic(40);
           const { W, H, U } = this.layout;
           emit('dust', W / 2 + 60 * U, H * 0.5, 10, { color: 'rgba(200,40,40,0.5)', speed: 100, size: 4, life: 0.4 });
@@ -299,11 +316,15 @@ export class Counter {
         given += amt;
         const sx = view.W / 2 + (Math.random() - 0.5) * 80 * U, sy = view.H * 0.55;
         const tx = 68 * U, ty = view.top + 32 * U;
-        const coin = { x: sx, y: sy };
+        const coin = { x: sx, y: sy, angle: 0, radius: 0 };
+        const arc = (i % 2 ? 1 : -1) * (24 + (i % 4) * 12) * U;
         animate(0.5, (k) => {
-          coin.x = sx + (tx - sx) * k;
-          coin.y = sy + (ty - sy) * k - Math.sin(k * Math.PI) * 60 * U;
-        }, ease.inOutSine, () => {
+          const spin = Math.sin(k * Math.PI);
+          coin.x = sx + (tx - sx) * k + arc * spin;
+          coin.y = sy + (ty - sy) * k - spin * 48 * U;
+          coin.angle = k * Math.PI * (2 + i % 2);
+          coin.radius = (0.84 + spin * 0.32) * Math.min(1, k * 8, (1 - k) * 12);
+        }, ease.smooth, () => {
           this.coins.splice(this.coins.indexOf(coin), 1);
           this.host.addMoney(amt);
           sfx.coin();
@@ -312,17 +333,17 @@ export class Counter {
       });
     }
     wait(n * 0.07 + 0.9, () => {
-      tween(this, { receipt: 0 }, 0.35, ease.inBack, () => {
+      tween(this, { receipt: 0 }, 0.35, ease.smooth, () => {
         this.ch.pose = 'wave';
         this.ch.expr = 'happy';
         wait(0.7, () => {
           sfx.door();
-          tween(this, { custX: -1.2 }, 0.6, ease.inCubic, () => wait(0.2, () => this.host.onDone()));
+          tween(this, { custX: -1.2 }, 0.72, ease.smooth, () => wait(0.2, () => this.host.onDone()));
         });
       });
     });
   }
-  coins: { x: number; y: number }[] = [];
+  coins: { x: number; y: number; angle: number; radius: number }[] = [];
 
   /** A little wooden sign on the wall that opens the collection. */
   shelfSign() {
@@ -499,11 +520,11 @@ export class Counter {
       // medium shot, chest up: the waist sits well below the counter, the crown just under the wall
       const sink = 70 * U;
       const s = Math.min(U * 1.45, (yC + sink - wallH - 14 * U) / 318);
-      const walk = Math.abs(Math.sin(this.custX * 14)) * 8 * U * Math.min(1, Math.abs(this.custX) * 6);
+      const walk = (1 - Math.cos(this.custX * 18)) * 3 * U;
       c.save();
       c.globalAlpha = this.custAlpha;
       c.beginPath(); c.rect(0, winY0, W, yC - winY0); c.clip();
-      const talk = this.li >= 0 && this.lines[this.li] && this.chars < this.lineText(this.lines[this.li]).length ? (Math.sin(this.time * 22) > 0 ? 1 : 0.2) : 0;
+      const talk = this.li >= 0 && this.lines[this.li] && this.chars < this.lineText(this.lines[this.li]).length ? 0.49 + 0.42 * Math.sin(this.time * 19) : 0;
       this.cust = { x: W * 0.5 + this.custX * W * 0.8, y: yC + sink - walk, s };
       drawCustomer(c, this.L.look, this.cust.x, this.cust.y, s, this.ch, talk);
       c.restore();
@@ -521,14 +542,21 @@ export class Counter {
     if (this.receipt > 0.01 || this.coins.length) drawCash(c, 14 * U, view.top + 12 * U, this.host.money(), U, this.host.cashPulse());
 
     // dialogue
-    if (this.dialogA > 0.01 && this.li >= 0 && this.li < this.lines.length) this.drawDialog(c);
+    if (this.dialogA > 0.01 && this.li >= 0 && this.lines.length) this.drawDialog(c);
 
     // receipt
     if (this.receipt > 0.01) this.drawReceipt(c);
     for (const coin of this.coins) {
-      c.fillStyle = '#c98a00'; c.beginPath(); c.arc(coin.x, coin.y + 2, 9 * U, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(coin.x, coin.y, 9 * U, 0, Math.PI * 2); c.fill();
-      text(c, '$', coin.x, coin.y + 1, 11 * U, '#a86a00', { font: 'bold' });
+      c.save();
+      c.translate(coin.x, coin.y);
+      c.rotate(-0.3);
+      c.scale(coin.radius * (0.15 + 0.85 * Math.abs(Math.cos(coin.angle))), coin.radius);
+      if (!drawIcon(c, 'icon_coin', 0, 0, 22 * U)) {
+        c.fillStyle = '#c98a00'; c.beginPath(); c.arc(0, 2 * U, 9 * U, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, 0, 9 * U, 0, Math.PI * 2); c.fill();
+        text(c, '$', 0, U, 11 * U, '#a86a00', { font: 'bold' });
+      }
+      c.restore();
     }
 
     // day title card
@@ -612,7 +640,7 @@ export class Counter {
 
   drawDialog(c: C): void {
     const { W, H, U } = this.layout;
-    const l = this.lines[this.li];
+    const l = this.lines[Math.min(this.li, this.lines.length - 1)];
     const s = this.lineText(l);
     const bw = W - 28 * U, bh = Math.min(150 * U, H * 0.2);
     const bx = 14 * U, by = H * 0.67;
@@ -672,8 +700,9 @@ export class Counter {
     c.save();
     c.fillStyle = `rgba(10,10,20,${0.35 * this.receipt})`;
     c.fillRect(0, 0, W, H);
-    c.translate(x, y);
-    c.rotate(-0.02);
+    const hit = Math.sin((1 - this.stampImpact) * Math.PI * 3) * this.stampImpact ** 2;
+    c.translate(x, y + hit * 4 * U);
+    c.rotate(-0.02 + 0.012 * hit + 0.05 * (1 - this.receipt));
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.fillRect(4, 8, rw, rh);
     const paper = skin('ui_receipt');
@@ -725,7 +754,7 @@ export class Counter {
       c.save();
       c.translate(rw - 62 * U, 150 * U);
       c.rotate(-0.25);
-      const sc = 2.4 - 1.4 * k;
+      const sc = 2.1 - 1.1 * k - 0.07 * hit;
       c.scale(sc, sc);
       c.globalAlpha = Math.min(1, k * 1.5) * 0.85;
       c.strokeStyle = '#d0342c'; c.lineWidth = 3 * U;

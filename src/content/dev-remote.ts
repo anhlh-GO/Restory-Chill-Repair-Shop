@@ -72,7 +72,7 @@ const KEY_BUMPS: Bump[] = [
   { kind: 'cyl', x: RING.x, y: RING.y, w: 26, height: 4.6, color: KEY, view: 'F' },
   ...ROCK.map(([x]) => ({ kind: 'box' as const, x, y: ROCK_Y, w: 17, h: 38, height: 4.2, color: KEY, view: 'F' as const })),
   ...COLOURS.map((color, i) => ({ kind: 'box' as const, x: -33 + i * 22, y: COL_Y, w: 17, h: 7, height: 2.6, color, view: 'F' as const })),
-  ...NUM.map(([x, y]) => ({ kind: 'box' as const, x, y, w: 21, h: 12, height: 3.6, color: KEY, view: 'F' as const })),
+  ...NUM.map(([x, y]) => ({ kind: 'box' as const, x, y, w: 21, h: 12, printed: true, height: 3.6, color: KEY, view: 'F' as const })),
 ];
 
 const SCREWS: [number, number][] = [[-30, -128], [30, -128]];
@@ -106,7 +106,11 @@ const top: PartDef = {
       }
       label(c, 'MUTE', 0, ROCK_Y - 10, 4.2, '#9a968e', 800);
       c.fillStyle = '#9a968e'; c.beginPath(); c.arc(0, ROCK_Y - 2, 1.6, 0, Math.PI * 2); c.fill();
-      for (const [x, y, l] of NUM) label(c, l, x, y - 9.5, 5.4, INK, 800);
+      for (const [x, y, l] of NUM) {
+        c.fillStyle = KEY;
+        c.beginPath(); rrc(c, x, y, 21, 12, 3); c.fill();
+        label(c, l, x, y, 8, GRAPHITE, 800);
+      }
       // the send LED next to the nose
       const on = s.power > 0 && Math.sin(s.time * 14) > 0;
       if (on) {

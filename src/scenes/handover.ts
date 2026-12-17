@@ -5,7 +5,6 @@
 
 import { type C, text } from '../core/draw';
 import { sfx } from '../core/audio';
-import { wait } from '../core/tween';
 
 /** How long the try-out lasts, seconds. */
 export const TRY_DURATION = 2.4;
@@ -14,28 +13,7 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math
 
 /** Sounds of the try-out, played as it starts. */
 export function tryOutSounds(id: string): void {
-  const tune = (notes: number[], gap = 0.22) => notes.forEach((n, i) => wait(0.15 + i * gap, () => sfx.connect(n)));
-  switch (id) {
-    case 'dryer': sfx.heat(); wait(0.8, () => sfx.heat()); break;
-    case 'camera': wait(0.6, () => sfx.shutter()); wait(1.6, () => sfx.shutter()); break;
-    case 'handheld': tune([0, 4, 7, 12, 7, 12], 0.18); break;
-    case 'walkman': case 'radio': tune([0, 2, 4, 7, 4, 9, 7]); break;
-    case 'musicbox': tune([12, 11, 9, 7, 9, 11, 12], 0.26); break;
-    case 'headphones': tune([0, 7, 0, 7, 5, 7], 0.2); break;
-    case 'phone': sfx.bell(); wait(0.7, () => sfx.bell()); break;
-    case 'clock': wait(0.3, () => sfx.bell()); wait(0.6, () => sfx.bell()); wait(0.9, () => sfx.bell()); break;
-    case 'remote': for (let i = 0; i < 4; i++) wait(0.3 + i * 0.35, () => sfx.tick()); break;
-    case 'keyboard': for (let i = 0; i < 8; i++) wait(0.2 + i * 0.2, () => sfx.snap()); break;
-    case 'calculator': for (let i = 0; i < 4; i++) wait(0.25 + i * 0.25, () => sfx.blip(1.4)); break;
-    case 'lamp': case 'flashlight': wait(0.3, () => sfx.snap()); break;
-    case 'kettle': for (let i = 0; i < 6; i++) wait(0.3 + i * 0.25, () => sfx.bubble()); break;
-    case 'watch': for (let i = 0; i < 3; i++) wait(0.4 + i * 0.5, () => sfx.blip(1.6)); break;
-    case 'fan': sfx.blow(); wait(0.9, () => sfx.blow()); break;
-    case 'gamepad': for (let i = 0; i < 5; i++) wait(0.3 + i * 0.12, () => sfx.squish()); break;
-    case 'toaster': wait(0.7, () => sfx.pop()); break;
-    case 'toothbrush': for (let i = 0; i < 6; i++) wait(0.3 + i * 0.2, () => sfx.zap()); break;
-    default: sfx.sparkle();
-  }
+  sfx.device(id, true);
 }
 
 /** How the held gadget moves while it is tried: [dx, dy, tilt] in units of its size. */

@@ -285,6 +285,7 @@ const matPath = shapeFrom(rrPts(0, 0, MAT_W, MAT_H, 8), matHoles);
 
 const keys: PartDef = {
   id: 'keys', name: { en: 'Rubber Key Mat', vi: 'Bàn phím cao su' }, side: 'F', z: 5, x: 0, y: KEYS_Y, w: MAT_W, h: MAT_H, icon: '🔢',
+  bumps: KEYS.map(([x, y, , color]) => ({ kind: 'box', x, y, w: KEY_W, h: KEY_H, height: 4, color, printed: true })),
   shape: matPath, needs: ['case'], tool: 'brush', elev: 6, thick: 18, round: 8, mat: 'rubber', body: '#6a5a4c',
   draw(c, s) {
     c.fillStyle = '#7a6a5c'; c.fill(matPath);

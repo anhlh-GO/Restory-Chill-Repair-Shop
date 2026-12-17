@@ -1,4 +1,8 @@
-// Synthesised SFX + a soft lo-fi loop. No audio files: everything is WebAudio.
+// All instruments and workshop sounds are generated locally with Web Audio.
+import { Foley } from './foley';
+import { playDevice } from './deviceAudio';
+import type { PartDef } from '../content/device';
+import type { Act } from '../scenes/grime';
 
 type Key = 'sound' | 'music' | 'haptic';
 
@@ -8,65 +12,127 @@ try {
   if (raw) Object.assign(settings, JSON.parse(raw));
 } catch { /* ignore */ }
 
-let ac: AudioContext | null = null;
-let master: GainNode;
+const SFX_LEVEL = .81, MUSIC_LEVEL = .31;
+let foley: Foley | undefined;
 let sfxBus: GainNode;
 let musicBus: GainNode;
-let noiseBuf: AudioBuffer;
+let band: Foley;
+let demoBus: GainNode | undefined;
 let musicTimer = 0;
 let nextBeat = 0;
 let beatIndex = 0;
 let suspended = false;
+let unlocking = false;
 
-function ensure(): AudioContext | null {
-  if (ac) return ac;
-  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  ac = new Ctor();
-  master = ac.createGain();
-  master.gain.value = 0.9;
-  master.connect(ac.destination);
-  sfxBus = ac.createGain();
-  sfxBus.gain.value = settings.sound ? 0.7 : 0;
+function setup(a: AudioContext): Foley {
+  // Leave headroom for a reward cue over a tool and the backing track.
+  const master = a.createDynamicsCompressor();
+  master.threshold.value = -10;
+  master.knee.value = 10;
+  master.ratio.value = 5;
+  master.attack.value = .003;
+  master.release.value = .19;
+  master.connect(a.destination);
+
+  musicBus = a.createGain();
+  musicBus.gain.value = settings.music ? MUSIC_LEVEL : 0;
+  const warm = a.createBiquadFilter();
+  warm.type = 'lowpass';
+  warm.frequency.value = 3900;
+  warm.Q.value = -.5;
+  musicBus.connect(warm).connect(master);
+
+  sfxBus = a.createGain();
+  sfxBus.gain.value = settings.sound ? SFX_LEVEL : 0;
   sfxBus.connect(master);
-  musicBus = ac.createGain();
-  musicBus.gain.value = settings.music ? 0.32 : 0;
-  const lp = ac.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 2400;
-  musicBus.connect(lp);
-  lp.connect(master);
-  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return ac;
+  const bench = a.createGain();
+  bench.connect(sfxBus);
+  // Two very quiet early reflections give close sounds some room. No
+  // feedback loop, convolution asset or per-event reverb on mobile.
+  const wall = a.createBiquadFilter();
+  wall.type = 'lowpass';
+  wall.frequency.value = 3200;
+  bench.connect(wall);
+  for (const [time, level, position] of [[.018, .085, -.68], [.033, .054, .68]]) {
+    const delay = a.createDelay(.05);
+    delay.delayTime.value = time;
+    const gain = a.createGain();
+    gain.gain.value = level;
+    wall.connect(delay).connect(gain);
+    const pan = a.createStereoPanner?.();
+    if (pan) {
+      pan.pan.value = position;
+      gain.connect(pan).connect(sfxBus);
+    } else gain.connect(sfxBus);
+  }
+  const workshop = new Foley(a, bench);
+  band = new Foley(a, musicBus, workshop);
+  return workshop;
 }
 
-/** Call from a user gesture: unlocks audio and starts the music loop. */
-export function unlockAudio(): void {
-  const a = ensure();
-  if (!a) return;
-  if (a.state === 'suspended' && !suspended) void a.resume();
-  if (!musicTimer) {
-    nextBeat = a.currentTime + 0.1;
-    musicTimer = window.setInterval(scheduleMusic, 100);
+function updateTimer(): void {
+  const a = foley?.a;
+  if (!a || a.state !== 'running' || suspended || document.hidden || !settings.music) {
+    if (musicTimer) window.clearInterval(musicTimer);
+    musicTimer = 0;
+  } else if (!musicTimer) {
+    nextBeat = Math.max(nextBeat, a.currentTime + .05);
+    scheduleMusic();
+    musicTimer = window.setInterval(scheduleMusic, 110);
   }
+}
+
+function syncAudio(): void {
+  const a = foley?.a;
+  if (!a) return;
+  if (suspended || document.hidden) {
+    // A quick tab switch can make the page visible before suspend resolves.
+    void a.suspend().then(() => {
+      if (!suspended && !document.hidden) return a.resume();
+    }).catch(() => {});
+  } else if (a.state !== 'running') void a.resume().catch(() => {});
+  updateTimer();
+}
+
+/** Create the context on a gesture. Don't queue pre-gesture dialogue and
+ * intro sounds in a locked context where they would all play on first tap. */
+export function unlockAudio(): void {
+  if (!foley) {
+    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    let a: AudioContext | undefined;
+    try {
+      a = new Ctor();
+      foley = setup(a);
+      a.onstatechange = updateTimer;
+      document.addEventListener('visibilitychange', syncAudio);
+    } catch {
+      void a?.close().catch(() => {});
+      return; // Some embedded browsers expose Web Audio but disable output.
+    }
+  }
+  // WebViews may resume asynchronously. Admit the triggering pointer event,
+  // but never accumulate later cues while the context is still blocked.
+  if (foley.a.state === 'suspended') {
+    unlocking = true;
+    queueMicrotask(() => { unlocking = false; });
+  }
+  syncAudio();
 }
 
 export function pauseAudio(p: boolean): void {
   suspended = p;
-  if (!ac) return;
-  if (p) void ac.suspend();
-  else void ac.resume();
+  syncAudio();
 }
 
 export const audioSettings = {
   set(key: Key, on: boolean): void {
     settings[key] = on;
     try { localStorage.setItem('chillfix_audio', JSON.stringify(settings)); } catch { /* ignore */ }
-    if (ac) {
-      sfxBus.gain.value = settings.sound ? 0.7 : 0;
-      musicBus.gain.value = settings.music ? 0.32 : 0;
+    if (foley && key !== 'haptic') {
+      const gain = key === 'sound' ? sfxBus.gain : musicBus.gain;
+      gain.setTargetAtTime(on ? (key === 'sound' ? SFX_LEVEL : MUSIC_LEVEL) : 0, foley.a.currentTime, .012);
+      updateTimer();
     }
   },
   get(key: Key): boolean {
@@ -75,176 +141,256 @@ export const audioSettings = {
 };
 
 export function haptic(ms = 12): void {
-  if (!settings.haptic) return;
+  if (!settings.haptic || suspended) return;
   try { navigator.vibrate?.(ms); } catch { /* ignore */ }
 }
 
-// ---------- building blocks ----------
-
-function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.3, at = 0, slideTo?: number, bus?: GainNode): void {
-  const a = ensure();
-  if (!a || (!settings.sound && !bus)) return;
-  const t0 = a.currentTime + at;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g);
-  g.connect(bus ?? sfxBus);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
+function sound(): Foley | undefined {
+  if (settings.sound && !suspended && !document.hidden && (unlocking || foley?.a.state === 'running')) return foley;
 }
 
-function noise(dur: number, freq: number, q = 1, vol = 0.3, at = 0, type: BiquadFilterType = 'bandpass', bus?: GainNode): void {
-  const a = ensure();
-  if (!a || (!settings.sound && !bus)) return;
-  const t0 = a.currentTime + at;
-  const s = a.createBufferSource();
-  s.buffer = noiseBuf;
-  s.playbackRate.value = 0.8 + Math.random() * 0.4;
-  const f = a.createBiquadFilter();
-  f.type = type;
-  f.frequency.value = freq;
-  f.Q.value = q;
-  const g = a.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(f);
-  f.connect(g);
-  g.connect(bus ?? sfxBus);
-  s.start(t0, Math.random() * 0.5);
-  s.stop(t0 + dur + 0.02);
-}
+const vary = (range = .045) => 1 + (Math.random() * 2 - 1) * range;
+const pitch = (semitones: number) => 2 ** (semitones / 12);
 
-// ---------- SFX ----------
+function chimes(notes: number[], gap: number, level: number): void {
+  const f = sound();
+  if (!f || !f.ready('chime', .115)) return;
+  notes.forEach((note, i) => f.hit('tine', level * (1 - i * .045), pitch(note), i * gap));
+}
 
 export const sfx = {
-  tap(): void { tone(880, 0.06, 'triangle', 0.15); },
-  blip(pitch = 1): void { tone(520 * pitch + Math.random() * 60, 0.045, 'square', 0.035); },
-  pop(): void { tone(420, 0.12, 'sine', 0.3, 0, 900); noise(0.05, 3000, 2, 0.08); },
-  lift(): void { tone(300, 0.1, 'triangle', 0.15, 0, 520); },
-  place(): void {
-    tone(180, 0.12, 'sine', 0.35, 0, 90);
-    noise(0.06, 1800, 3, 0.25);
-    tone(1400, 0.05, 'square', 0.05, 0.03);
+  tap(): void { sound()?.hit('plastic', .18, 1.7 * vary()); },
+  blip(voice = 1): void {
+    const f = sound();
+    if (!f?.ready('voice', .05)) return;
+    // Rounded syllables with a small pitch inflection per character.
+    const hz = 328 * voice * vary(.085);
+    f.tone(hz, .077, .053, 0, hz * .93, .007, .012);
+    f.tone(hz * 2, .042, .019, 0, hz * 1.85);
+  },
+  pop(): void {
+    const f = sound();
+    f?.hit('rubber', .32, 1.9 * vary());
+    f?.tone(426, .115, .14, .004, 920);
+  },
+  lift(): void {
+    const f = sound();
+    f?.hiss(740, .15, .165, 0, 1950, .017);
+    f?.hit('plastic', .13, 1.14 * vary(), .027);
+  },
+  place(mat: PartDef['mat'] = 'plastic'): void {
+    const f = sound();
+    if (!f) return;
+    const rate = vary(.085);
+    f.hit('wood', mat === 'rubber' ? .21 : .32, rate);
+    f.hit(mat, mat === 'metal' || mat === 'glass' ? .145 : .2, rate, .003);
+    f.hiss(1140, .07, .155, 0, 445);
+    if (mat !== 'rubber') f.hit(mat, .044, rate * 1.04, .034);
   },
   ratchet(n = 6): void {
-    for (let i = 0; i < n; i++) noise(0.025, 4200 + Math.random() * 800, 6, 0.22, i * 0.07);
+    const f = sound();
+    if (!f) return;
+    const shutter = n >= 10;
+    const speed = (shutter ? .63 : 1.07) * vary();
+    f.hiss(shutter ? 450 : 1120, n * .07, .09, 0, shutter ? 210 : 820, .02, n * .044);
+    for (let i = 0; i < n; i++) {
+      const at = i * .07 + Math.random() * .004;
+      f.hit('latch', (i % 3 === 0 ? .26 : .19) * vary(.1), speed * vary(.08), at);
+      f.hit(shutter ? 'wood' : 'metal', shutter ? .13 : .05, speed * .8, at + .011);
+    }
   },
-  clink(): void { tone(2200, 0.18, 'sine', 0.12); tone(3300, 0.12, 'sine', 0.06, 0.02); },
-  whoosh(): void { noise(0.25, 900, 0.7, 0.18, 0, 'bandpass'); },
-  scrub(): void { noise(0.07, 2500 + Math.random() * 1500, 1.5, 0.08); },
-  bubble(): void { tone(600 + Math.random() * 600, 0.07, 'sine', 0.06, 0, 1400); },
-  sparkle(): void {
-    [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 0.25, 'sine', 0.08, i * 0.06));
+  clink(): void {
+    const f = sound();
+    f?.hit('metal', .205, 1.18 * vary());
+    f?.hit('latch', .14, .91, .004);
   },
-  success(): void {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, 'triangle', 0.18, i * 0.08));
-    tone(1568, 0.6, 'sine', 0.08, 0.32);
+  screwIn(): void {
+    const f = sound();
+    if (!f) return;
+    // Successive contacts in the tray lose height and get closer together.
+    const rate = vary(.085);
+    f.hit('metal', .21, rate);
+    f.hit('glass', .15, .87);
+    f.hit('metal', .105, rate * 1.12, .069);
+    f.hit('metal', .061, rate * .92, .112);
+    f.hit('latch', .053, rate, .139);
   },
+  whoosh(): void { sound()?.hiss(490, .31, .19, 0, 1830, .083); },
+  clean(act: Act, x = .5): void { sound()?.clean(act, x); },
+  scrub(): void { sound()?.hiss(1850 * vary(.23), .21, .16, 0, 530, .032); },
+  bubble(): void {
+    const f = sound();
+    if (!f?.ready('bubble', .035)) return;
+    const hz = 755 * vary(.4);
+    f.tone(hz, .075, .101, 0, hz * 1.67);
+  },
+  sparkle(): void { chimes([15, 22, 27, 31], .063, .113); },
+  success(): void { chimes([3, 7, 10, 14, 15], .085, .21); },
   fanfare(): void {
-    [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 'triangle', 0.16, i * 0.07));
-    noise(0.6, 6000, 0.5, 0.05, 0.3, 'highpass');
+    chimes([-2, 3, 7, 10, 14, 19], .081, .23);
+    sound()?.hiss(3700, .57, .065, .18, 5200, .18);
   },
   cash(): void {
-    noise(0.05, 3000, 2, 0.2);
-    tone(2637, 0.4, 'sine', 0.15, 0.06);
-    tone(3520, 0.5, 'sine', 0.12, 0.12);
+    const f = sound();
+    f?.hit('latch', .27, .75);
+    f?.hit('wood', .25, 1.1, .052);
+    f?.hit('bell', .19, 1.13, .084);
   },
-  coin(): void { tone(1976, 0.08, 'square', 0.05); tone(2637, 0.14, 'square', 0.05, 0.06); },
-  stamp(): void { tone(90, 0.2, 'sine', 0.5, 0, 50); noise(0.1, 600, 1, 0.35); },
-  error(): void { tone(160, 0.16, 'square', 0.08); tone(130, 0.18, 'square', 0.08, 0.08); },
-  box(): void { noise(0.18, 700, 0.8, 0.28); noise(0.12, 1400, 1, 0.15, 0.08); },
-  flip(): void { noise(0.15, 1200, 0.8, 0.15); tone(500, 0.12, 'triangle', 0.08, 0.04, 700); },
-  connect(step = 0): void { tone(440 * Math.pow(2, (step % 12) / 12), 0.12, 'triangle', 0.16); },
-  zap(): void { noise(0.12, 5000, 4, 0.12); tone(1200, 0.08, 'sawtooth', 0.03, 0, 2400); },
-  // ---- ASMR / antistress ----
-  /** Soldering iron on a pad: a short hiss + crackle. Call repeatedly while held. */
-  sizzle(): void { noise(0.12, 5200 + Math.random() * 1500, 1.2, 0.07); if (Math.random() < 0.4) noise(0.02, 2400, 6, 0.08, 0.04); },
-  /** Silicone dome popping (pop-it / rubber keys); pitch varies a little. */
-  popit(pitch = 1): void { tone(260 * pitch + Math.random() * 40, 0.09, 'sine', 0.32, 0, 120); noise(0.03, 1800, 3, 0.12); },
-  /** Protective film coming off: call every few pixels of peel. */
-  peel(): void { noise(0.05, 3200 + Math.random() * 2500, 2.5, 0.09); },
-  /** Puff of the bulb blower. */
-  blow(): void { noise(0.28, 1100, 0.6, 0.16, 0, 'lowpass'); noise(0.18, 3500, 0.8, 0.05, 0.02); },
-  /** Cleaning gel pressed and pulled. */
-  squish(): void { tone(140 + Math.random() * 40, 0.16, 'sine', 0.18, 0, 70); noise(0.1, 700, 2, 0.08, 0.03, 'lowpass'); },
-  /** Small mechanical tick (tape reel, terminal screw, switch). */
-  tick(): void { noise(0.015, 4800, 8, 0.2); tone(1800, 0.02, 'square', 0.03); },
-  /** Wire snapping into a terminal. */
-  snap(): void { noise(0.03, 2600, 5, 0.3); tone(900, 0.06, 'triangle', 0.12, 0.01, 1300); },
-  bell(): void { tone(2093, 0.7, 'sine', 0.14); tone(4186, 0.45, 'sine', 0.05, 0.01); tone(2637, 0.5, 'sine', 0.04, 0.02); },
-  door(): void { tone(1318, 0.25, 'sine', 0.12); tone(1046, 0.35, 'sine', 0.12, 0.18); },
-  rotate(): void { noise(0.04, 2600, 4, 0.18); tone(700, 0.05, 'triangle', 0.08); },
-  heat(): void { noise(0.8, 400, 0.6, 0.12, 0, 'lowpass'); },
-  shutter(): void { noise(0.03, 5000, 3, 0.3); noise(0.05, 3000, 3, 0.25, 0.07); },
+  coin(): void {
+    const f = sound();
+    if (!f?.ready('coin', .037)) return;
+    f.hit('metal', .12, 1.17 * vary());
+    f.hit('tine', .13, 4, .023);
+  },
+  stamp(): void {
+    const f = sound();
+    f?.hit('wood', .46, .76);
+    f?.hiss(680, .095, .31, 0, 320);
+    f?.hit('latch', .16, .67, .072);
+  },
+  error(): void {
+    const f = sound();
+    if (!f?.ready('error', .135)) return;
+    f.hit('wood', .25, 1.37);
+    f.hit('wood', .25, 1.08, .091);
+  },
+  box(): void {
+    const f = sound();
+    f?.hiss(640, .31, .28, 0, 1250, .036);
+    f?.hiss(1750, .2, .16, .095, 560, .025);
+    f?.hit('wood', .19, .89 * vary(), .19);
+  },
+  flip(): void { sound()?.hiss(1620, .29, .17, 0, 450, .069); },
+  connect(step = 0): void {
+    const f = sound();
+    if (!f?.ready('connect', .021)) return;
+    // Preserve a rising octave while keeping long puzzle runs in range.
+    f.hit('tine', .215, pitch(step <= 12 ? step : 5 + (step - 5) % 12));
+  },
+  zap(): void {
+    const f = sound();
+    f?.hiss(5200, .071, .19, 0, 1220);
+    f?.tone(965, .076, .085, 0, 1870);
+    f?.hit('latch', .099, 1.38, .042);
+  },
+  sizzle(): void {
+    const f = sound();
+    if (!f?.ready('sizzle', .069)) return;
+    f.hiss(4560 * vary(.16), .205, .09, 0, 3700, .02, .068);
+    for (let i = 0; i < 3; i++) {
+      f.hiss(2650 * vary(.3), .016, .165, Math.random() * .095, 1380, .001);
+    }
+  },
+  popit(rate = 1): void {
+    const f = sound();
+    f?.hit('rubber', .35, 1.4 * rate * vary());
+    f?.tone(355 * rate, .079, .21, .004, 101 * rate);
+    f?.hit('plastic', .077, 1.34, .019);
+  },
+  peel(): void {
+    const f = sound();
+    if (!f?.ready('peel', .028)) return;
+    f.hiss(3250 * vary(.3), .083, .123, 0, 4700, .006, .009);
+    f.hit('latch', .06, 1.1 * vary(.25), .012 * vary(.85));
+  },
+  blow(): void {
+    const f = sound();
+    f?.hit('rubber', .17, 1.38);
+    f?.hiss(580, .39, .29, 0, 2040, .044);
+    f?.hiss(3230, .215, .084, .032, 950, .019);
+  },
+  squish(): void {
+    const f = sound();
+    if (!f?.ready('squish', .055)) return;
+    f.tone(186 * vary(.2), .164, .197, 0, 76, .011);
+    f.hiss(1060, .16, .18, .015, 510, .016);
+    f.tone(354 * vary(.21), .063, .075, .051, 690);
+  },
+  tick(): void {
+    const f = sound();
+    if (f?.ready('tick', .022)) f.hit('latch', .183, vary(.08));
+  },
+  snap(): void {
+    const f = sound();
+    f?.hit('latch', .28, .87 * vary());
+    f?.hit('plastic', .21, .83, .016);
+    f?.hit('latch', .09, 1.11, .044);
+  },
+  bell(): void {
+    const f = sound();
+    f?.hit('latch', .09, 1.15);
+    f?.hit('bell', .184, 1, .008);
+  },
+  door(): void {
+    const f = sound();
+    f?.hit('wood', .18, .84);
+    f?.hit('bell', .145, .95, .042);
+    f?.hit('bell', .114, .753, .193);
+    f?.hit('metal', .051, 1.2, .305);
+  },
+  rotate(): void {
+    const f = sound();
+    f?.hiss(980, .101, .118, 0, 2100);
+    f?.hit('plastic', .21, 1.56, .035);
+  },
+  heat(): void { sfx.device('dryer'); },
+  shutter(): void { sfx.device('camera'); },
+  device(id: string, demo = false): void {
+    sfx.stopDevice();
+    const f = sound();
+    if (!f) return;
+    demoBus = f.a.createGain();
+    demoBus.connect(f.out);
+    playDevice(new Foley(f.a, demoBus, f), id, demo);
+  },
+  stopDevice(): void {
+    if (!demoBus) return;
+    demoBus.gain.setTargetAtTime(0, demoBus.context.currentTime, .013);
+    demoBus = undefined;
+  },
 };
 
-// ---------- music: a 4-chord lo-fi loop at 76 bpm ----------
-
-const BPM = 76;
+// Soft electric piano, muted bass and brushed percussion. Eight bars of
+// close voicings with a second, sparser response on alternate passes.
 const CHORDS = [
-  [53, 57, 60, 64], // Fmaj7
-  [52, 55, 59, 62], // Em7
-  [50, 53, 57, 60], // Dm7
-  [48, 52, 55, 59], // Cmaj7
+  [41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62],
+  [41, 53, 57, 60, 64], [45, 55, 60, 64, 67], [38, 53, 57, 60, 64], [43, 53, 57, 60, 62],
 ];
-const MELODY = [76, -1, 74, 72, -1, 69, -1, 72, 71, -1, 67, -1, 69, -1, -1, -1];
+const MELODY = [
+  [76, 0, 74, 72, 0, 69, 0, 72], [71, 0, 0, 67, 0, 0, 0, 0],
+  [72, 0, 0, 69, 0, 67, 0, 0], [64, 0, 0, 0, 0, 0, 0, 0],
+];
+const EIGHTH = 30 / 76;
 
-const mtof = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
-
-function keys(freq: number, t: number, dur: number, vol: number): void {
-  const a = ac!;
-  const o = a.createOscillator();
-  const o2 = a.createOscillator();
-  const g = a.createGain();
-  o.type = 'sine';
-  o2.type = 'triangle';
-  o.frequency.value = freq;
-  o2.frequency.value = freq * 2.001;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
-  g.gain.exponentialRampToValueAtTime(vol * 0.4, t + 0.4);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  const g2 = a.createGain();
-  g2.gain.value = 0.25;
-  o.connect(g);
-  o2.connect(g2);
-  g2.connect(g);
-  g.connect(musicBus);
-  o.start(t);
-  o2.start(t);
-  o.stop(t + dur + 0.05);
-  o2.stop(t + dur + 0.05);
+function key(f: Foley, note: number, t: number, dur: number, level: number): void {
+  const hz = 440 * pitch(note - 69);
+  f.tone(hz, dur, level, t, hz * .998, .014, dur * .15);
+  f.tone(hz * 2.006, dur * .57, level * .32, t, hz * 2, .006, 0);
 }
 
 function scheduleMusic(): void {
-  if (!ac || suspended) return;
-  const spb = 60 / BPM / 2; // eighth notes
-  if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.05; // tab was throttled
-  while (nextBeat < ac.currentTime + 0.4) {
-    const t = nextBeat;
-    const bar = Math.floor(beatIndex / 8) % 4;
-    const step = beatIndex % 8;
-    if (settings.music) {
-      if (step === 0) for (const n of CHORDS[bar]) keys(mtof(n), t, spb * 7.5, 0.05);
-      if (step === 0 || step === 5) keys(mtof(CHORDS[bar][0] - 12), t, spb * 3, 0.09);
-      const mel = MELODY[(beatIndex % 16)];
-      if (mel > 0 && bar % 2 === 1) keys(mtof(mel), t + 0.02, spb * 2, 0.035);
-      // soft kick / rim / hat
-      if (step === 0 || step === 3) {
-        tone(110, 0.18, 'sine', 0.25, t - ac.currentTime, 45, musicBus);
-      }
-      if (step === 4) noise(0.08, 1800, 1.2, 0.08, t - ac.currentTime, 'bandpass', musicBus);
-      noise(0.03, 8000, 1, step % 2 ? 0.02 : 0.035, t - ac.currentTime + (step % 2 ? 0.04 : 0), 'highpass', musicBus);
-      if (Math.random() < 0.25) noise(0.01, 3000, 0.5, 0.012, t - ac.currentTime + Math.random() * spb, 'highpass', musicBus);
+  const f = band;
+  if (!f || suspended || !settings.music || f.a.state !== 'running') return;
+  if (nextBeat < f.a.currentTime) nextBeat = f.a.currentTime + .04;
+  while (nextBeat < f.a.currentTime + .4) {
+    const bar = Math.floor(beatIndex / 8) % 8, step = beatIndex % 8;
+    const chord = CHORDS[bar];
+    const t = nextBeat - f.a.currentTime + (step % 2 ? .039 : 0);
+    if (step === 0) {
+      for (let i = 1; i < chord.length; i++) key(f, chord[i], t + i * .011, 3.08, .061 * vary(.1));
     }
-    nextBeat += spb;
+    if (step === 0 || step === 5) key(f, chord[0], t, 1.28, step ? .081 : .12);
+    const mel = MELODY[bar % 4][step];
+    if (mel && (beatIndex % 128 < 64 ? bar % 2 === 1 : bar % 2 === 0)) key(f, mel, t + .014, 1.16, .055);
+    if (step === 0 || (bar % 2 === 0 && step === 3)) {
+      f.tone(113, .29, .21, t, 43, .005, .022);
+    }
+    if (step === 4) {
+      f.hit('wood', .12, 1.63, t + .015);
+      f.hiss(1780, .17, .067, t, 730, .015, 0);
+    }
+    if (step !== 7) f.hiss(5300, .095, step % 2 ? .021 : .037, t, 4000, .004, 0);
+    nextBeat += EIGHTH;
     beatIndex++;
   }
 }

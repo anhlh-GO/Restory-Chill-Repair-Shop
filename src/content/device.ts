@@ -47,6 +47,8 @@ export interface PartDef {
   cavity?: number;
   /** Radius of the rounded top edges. Up to half the part's width: a half tube / dome. */
   round?: number;
+  /** Horizontal barrel fittings with an elliptical cross-section. */
+  fitting?: 'nozzle' | 'intake' | 'collar';
   /** Rim width of a hollow base shell (default 8). */
   wall?: number;
   /** Raised details modelled on top of the face (buttons, keys…). */
@@ -68,6 +70,10 @@ export interface Bump {
   /** Only on this face of a two-faced part. */
   view?: 'F' | 'B';
   metal?: boolean;
+  /** Carry the painted legend and cleaning overlays onto a raised key or chip. */
+  printed?: boolean;
+  /** Clockwise angle on the device face, in radians. */
+  angle?: number;
 }
 
 export interface DeviceDef {
@@ -80,7 +86,12 @@ export interface DeviceDef {
   /** Overlay drawn on the assembled device when it powers on. */
   working(c: C, t: number, k: number): void;
   /** Extra particles while working (device-space positions to emit from). */
-  workFx?: { kind: 'steam' | 'note' | 'spark' | 'flash'; x: number; y: number; color: string; dir: number };
+  workFx?: {
+    kind: 'steam' | 'note' | 'spark' | 'flash';
+    x: number; y: number; color: string; dir: number;
+    /** Height of a side outlet in 3D. By default, effects sit on the front face. */
+    height?: number;
+  };
 }
 
 export const SCREW_R = 7;

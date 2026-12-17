@@ -124,52 +124,81 @@ function shade(c: C, x: number, y: number, w: number, h: number, r: number, col:
   c.beginPath(); rrc(c, x, y, w, h, r); c.fill();
 }
 
-/** A spray tool hovering up-right of the spot (nx, ny); `on` 0..1 while it sprays. */
-/** What comes out of each spray tool, for its cone. */
-const SPRAY: Partial<Record<ToolArt, [string, number]>> = {
-  foamer: ['255,236,246', 0.55], mister: ['214,246,242', 0.45], hose: ['190,226,255', 0.55], dryer: ['255,226,200', 0.22], blower: ['235,235,235', 0.2],
-};
+// Local +x follows the stream. Each filament has its own travel time and
+// phase, so fine spray stays coherent as the player sweeps the nozzle.
+function stream(c: C, tool: ToolArt, s: number, reach: number, t: number): void {
+  const air = tool === 'dryer' || tool === 'blower';
+  const rinse = tool === 'hose', foam = tool === 'foamer';
+  const spread = (air ? 0.64 : rinse ? 0.23 : foam ? 0.35 : 0.53) * reach;
+  const tone = tool === 'dryer' ? '255,222,188' : foam ? '255,240,250' : '205,239,255';
+  const end = reach * 1.24;
+  const haze = c.createRadialGradient(reach * 0.8, 0, 0, reach * 0.8, 0, spread * 1.4);
+  haze.addColorStop(0, `rgba(${tone},${air ? 0.13 : 0.35})`);
+  haze.addColorStop(1, `rgba(${tone},0)`);
+  c.fillStyle = haze;
+  c.fillRect(0, -spread * 1.4, end * 1.3, spread * 2.8);
+  c.lineCap = 'round';
+  const count = air ? 5 : rinse ? 7 : foam ? 10 : 18;
+  for (let i = 0; i < count; i++) {
+    const lateral = i / (count - 1) * 2 - 1;
+    const u = (i * 0.618 + t * ((air ? 3.2 : rinse ? 6 : 4) + i % 3 * 0.31)) % 1;
+    const drift = Math.sin(t * 9 + i * 1.3) * (air ? 0.12 : 0.045);
+    const offset = (lateral + drift) * spread;
+    if (rinse || air) {
+      const start = air ? u * 0.85 : 0;
+      const stop = air ? u * 0.85 + 0.3 : 0.8 + u * 0.18;
+      const w = lateral * (air ? 3.4 : 1.6) * s;
+      c.lineWidth = s * (air ? 0.85 : 1.3 - Math.abs(lateral) * 0.55);
+      c.strokeStyle = `rgba(${tone},${air ? 0.32 * Math.sin(u * Math.PI) : 0.48})`;
+      c.beginPath();
+      c.moveTo(start * end, w + offset * start ** 2);
+      c.quadraticCurveTo((start + stop) * end * 0.5, w + offset * start * stop, stop * end, w + offset * stop ** 2);
+      c.stroke();
+    } else {
+      const r = s * (foam ? 1.4 + u * 1.5 : 0.43 + u * 0.63);
+      c.fillStyle = `rgba(${tone},${0.83 * Math.sin(u * Math.PI)})`;
+      c.beginPath(); c.ellipse(end * u, offset * u, r * 1.36, r, Math.atan2(offset, end), 0, Math.PI * 2); c.fill();
+    }
+  }
+}
 
-/**
- * A spray tool held over the part, aimed at the spot: (nx, ny) is its nozzle, `aim` the
- * direction from the spot out to the tool (the nozzle points back along it), `reach` how
- * far the spray travels to the spot. The tool hovers: its shadow falls on the part below.
- * Painted art (tool_<name>.png, nozzle on its left edge a quarter down) replaces the drawing.
- */
 /** Where the nozzle sits on each painted spray tool (its left edge): fraction of the height down, and how much to turn the art so the nozzle points straight left. */
 const NOZZLE: Partial<Record<ToolArt, [number, number]>> = {
   foamer: [0.18, 0], mister: [0.17, 0], hose: [0.28, 0], dryer: [0.37, 0], blower: [0.9, 0.38],
 };
 
 export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number, aim = -0.55 + Math.PI, reach = 30 * s): void {
-  // the spray: a soft cone from the nozzle to the spot
-  const sp = SPRAY[tool];
-  if (on > 0 && sp) {
+  // The tool points back along aim. Pin the pivot to the nozzle, including
+  // during the pressure pulse, so that the liquid always starts at the tip.
+  if (on > 0) {
     c.save();
     c.translate(nx, ny);
     c.rotate(aim + Math.PI);
-    const g = c.createLinearGradient(0, 0, reach * 1.2, 0);
-    g.addColorStop(0, `rgba(${sp[0]},${sp[1]})`);
-    g.addColorStop(1, `rgba(${sp[0]},0)`);
-    c.fillStyle = g;
-    const w = reach * (tool === 'dryer' || tool === 'mister' ? 0.6 : 0.4) * (1 + Math.sin(time * 40) * 0.06);
-    c.beginPath(); c.moveTo(0, -2 * s); c.lineTo(reach * 1.2, -w); c.lineTo(reach * 1.2, w); c.lineTo(0, 2 * s); c.closePath(); c.fill();
+    c.globalAlpha *= on;
+    stream(c, tool, s, reach, time);
     c.restore();
   }
   // it hovers: a soft shadow on the part below and behind it
   const ox = Math.cos(aim), oy = Math.sin(aim);
   c.save();
-  c.fillStyle = 'rgba(10,20,40,0.22)';
-  c.filter = `blur(${(4 * s).toFixed(1)}px)`;
-  c.beginPath(); c.ellipse(nx + ox * 40 * s + 12 * s, ny + oy * 40 * s + 26 * s, 26 * s, 12 * s, aim, 0, Math.PI * 2); c.fill();
+  c.translate(nx + ox * 40 * s + 10 * s, ny + oy * 40 * s + 18 * s);
+  c.rotate(aim);
+  c.scale(1, 0.57);
+  const shadow = c.createRadialGradient(0, 0, 5 * s, 0, 0, 43 * s);
+  shadow.addColorStop(0, 'rgba(10,20,40,0.32)');
+  shadow.addColorStop(1, 'rgba(10,20,40,0)');
+  c.fillStyle = shadow;
+  c.fillRect(-43 * s, -43 * s, 86 * s, 86 * s);
   c.restore();
   c.save();
   c.translate(nx, ny);
-  const shake = on > 0 ? Math.sin(time * 60) * 0.6 * s : 0;
-  c.translate(shake * oy, -shake * ox);
   // local +x runs from the nozzle out along `aim`; keep the tool's top up whichever side it is on
   c.rotate(aim);
   if (Math.cos(aim) < 0) c.scale(1, -1);
+  const pulse = on * (0.5 - 0.5 * Math.cos(time * (tool === 'foamer' ? 22 : 15.7)));
+  if (tool === 'blower') c.scale(1 + pulse * 0.02, 1 - pulse * 0.09);
+  else if (tool === 'foamer' || tool === 'mister') c.rotate(-pulse * 0.03);
+  else c.rotate(on * 0.004 * Math.sin(time * 38));
   // painted art: nozzle at its left edge, a quarter of the way down
   const art = skin(`tool_${tool}`);
   if (art) {

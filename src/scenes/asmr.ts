@@ -6,6 +6,7 @@ import type { AsmrSpec } from '../content/story';
 import type { Game, Board } from './minigames';
 import { type C, rrc, rr, text, shade, rgba, mix, rng, dist, clamp, hand, pill, sparkleShape } from '../core/draw';
 import { view } from '../core/view';
+import { follow } from '../core/tween';
 import { sfx, haptic } from '../core/audio';
 import { emit } from '../core/fx';
 import { lang } from '../core/i18n';
@@ -33,7 +34,7 @@ function shuffle<T>(a: T[], r: () => number): T[] {
 }
 
 /** An offscreen layer painted once and repainted only when its key (usually the board size) changes. */
-function layer(): (key: string, w: number, h: number, paint: (c: C) => void) => HTMLCanvasElement {
+export function layer(): (key: string, w: number, h: number, paint: (c: C) => void) => HTMLCanvasElement {
   let cv: HTMLCanvasElement | null = null;
   let k = '';
   return (key, w, h, paint) => {
@@ -83,7 +84,7 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
   const parts = traces.filter(([a, z]) => Math.abs(P[a].v - P[z].v) < 0.08).map(([a, z], k) => ({ a, z, label: `${k % 2 ? 'C' : 'R'}${k + 1}` }));
 
   let held = false;
-  let tipX = 0, tipY = 0;
+  let tipX = NaN, tipY = NaN, angle = 0.12;
   let active = -1;
   let sizT = 0, smokeT = 0, buzz = 0;
 
@@ -110,28 +111,34 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
     update(dt, b) {
       dt = Math.min(dt, 0.05);
       for (const p of P) p.shine = Math.max(0, p.shine - dt * 1.2);
-      sizT -= dt; smokeT -= dt;
+      if (!held || filled() === n) {
+        held = false;
+        const homeX = b.x + b.w * 0.52, homeY = b.y + b.h * 0.93;
+        tipX = Number.isNaN(tipX) ? homeX : tipX + (homeX - tipX) * follow(17, dt);
+        tipY = Number.isNaN(tipY) ? homeY : tipY + (homeY - tipY) * follow(17, dt);
+      }
+      angle += ((held ? 1.1 : 0.12) - angle) * follow(21, dt);
+      sizT = Math.max(-dt, sizT - dt); smokeT = Math.max(-dt, smokeT - dt);
       active = held ? padAt(tipX, tipY, b) : -1;
       if (active < 0) return;
       const p = P[active];
       const q = pos(p, b);
       p.fill = Math.min(1, p.fill + dt / 0.75);
       if (sizT <= 0) {
-        sizT = 0.1;
+        sizT += 0.1;
         sfx.sizzle();
         if (++buzz % 2) haptic(5);
       }
       if (smokeT <= 0) {
-        smokeT = 0.07;
-        emit('steam', q.x + (Math.random() - 0.5) * 6, q.y - 6 * view.U, 1, { color: '#f4f1ea', speed: 34, spread: 0.8, size: 5 * view.U, life: 1.2, g: -30 });
+        smokeT += 0.07;
+        emit('steam', q.x + (Math.random() - 0.5) * 6 * view.U, q.y - 6 * view.U, 1, { color: '#f4f1ea', speed: 34 * view.U, spread: 0.8, size: 5 * view.U, life: 1.2, g: -30 * view.U });
       }
-      if (Math.random() < dt * 6) emit('spark', q.x, q.y, 1, { color: ['#ffe28a', '#fff'], speed: 90, size: 3, life: 0.3 });
       if (p.fill >= 1) {
         p.done = true;
         p.shine = 1;
         sfx.clink();
         haptic(16);
-        emit('spark', q.x, q.y - 4, 8, { color: ['#ffffff', '#e8f1ff', '#fff3c4'], speed: 110, size: 5 });
+        emit('spark', q.x, q.y - 4 * view.U, 4, { color: ['#ffffff', '#e8f1ff', '#fff3c4'], speed: 95 * view.U, size: 4 * view.U });
         emit('ring', q.x, q.y, 1, { color: '#ffffff', size: R(), speed: 0, life: 0.45 });
       }
     },
@@ -182,15 +189,18 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
         // solder: a molten bead that grows, then a glossy cone
         if (p.fill > 0) {
           const hot = i === active;
-          const wob = hot ? Math.sin(time * 40) * 0.04 : 0;
-          const br = Rp * (0.4 + 0.62 * easeOut(p.fill)) * (1 + wob);
+          const heat = hot ? 1 : p.shine ** 3;
+          const wob = heat * Math.sin(time * 23 + p.leg) * 0.025;
+          const br = Rp * (0.25 + 0.75 * Math.sqrt(p.fill)) * (1 + wob);
           c.fillStyle = 'rgba(0,0,0,0.28)';
           c.beginPath(); c.arc(x + 1, y + 2.5 * U, br, 0, TAU); c.fill();
           const sg = c.createRadialGradient(x - br * 0.35, y - br * 0.45, br * 0.05, x, y, br);
           sg.addColorStop(0, '#ffffff');
-          sg.addColorStop(0.25, p.done ? '#e6ebf0' : '#f1e6d8');
-          sg.addColorStop(0.8, p.done ? '#8d96a1' : '#a7a19a');
-          sg.addColorStop(1, '#5d646e');
+          sg.addColorStop(0.27, mix('#e6ebf0', '#f6e7d9', heat));
+          sg.addColorStop(0.58, mix('#8996a6', '#a7a19a', heat));
+          sg.addColorStop(0.8, '#555f6e');
+          sg.addColorStop(0.93, '#c0cdde');
+          sg.addColorStop(1, '#566478');
           c.fillStyle = sg;
           c.beginPath(); c.arc(x, y, br, 0, TAU); c.fill();
           if (p.done) {
@@ -203,10 +213,13 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
             c.beginPath(); c.arc(x - br * 0.06, y - br * 0.08, br * 0.1, 0, TAU); c.fill();
           }
           c.fillStyle = 'rgba(255,255,255,0.85)';
-          c.beginPath(); c.ellipse(x - br * 0.38, y - br * 0.42, br * 0.26, br * 0.13, -0.6, 0, TAU); c.fill();
-          if (hot) {
-            c.fillStyle = `rgba(255,170,60,${0.18 + 0.08 * Math.sin(time * 30)})`;
-            c.beginPath(); c.arc(x, y, br * 1.05, 0, TAU); c.fill();
+          c.beginPath(); c.ellipse(x - br * (0.38 + wob * 4), y - br * 0.42, br * 0.26, br * 0.13, -0.6, 0, TAU); c.fill();
+          if (heat > 0) {
+            const glow = c.createRadialGradient(x, y, br * 0.4, x, y, br * 1.9);
+            glow.addColorStop(0, `rgba(255,176,80,${0.26 * heat})`);
+            glow.addColorStop(1, 'rgba(255,176,80,0)');
+            c.fillStyle = glow;
+            c.fillRect(x - 2 * br, y - 2 * br, 4 * br, 4 * br);
           }
           if (p.shine > 0) {
             const k = p.shine;
@@ -226,8 +239,7 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
         c.lineWidth = 2.5 * U;
         c.beginPath(); c.arc(q.x, q.y, Rp * (1.7 + k * 0.35), 0, TAU); c.stroke();
       }
-      if (held) drawSolderIron(c, tipX, tipY, 1.1, active >= 0, b, time);
-      else drawSolderIron(c, b.x + b.w * 0.56, b.y + b.h * 0.93, 0.12, false, b, time);
+      if (!Number.isNaN(tipX)) drawSolderIron(c, tipX, tipY, angle, active >= 0, b, time);
     },
     hint(c, b, time) {
       const p = P.find((q) => !q.done);
@@ -241,7 +253,7 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
 }
 
 /** Pen-style iron: tip at (x, y), the handle running off along `ang`. */
-function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b: Board, time: number): void {
+export function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b: Board, time: number): void {
   const U = view.U;
   const dx = Math.cos(ang), dy = Math.sin(ang);
   const ex = x + dx * 150 * U, ey = y + dy * 150 * U;
@@ -254,6 +266,7 @@ function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b
   c.moveTo(ex, ey);
   c.bezierCurveTo(ex + dx * 50 * U, ey + dy * 50 * U, b.x + b.w + 10 * U, b.y + b.h - 20 * U, b.x + b.w + 40 * U, b.y + b.h + 40 * U);
   c.stroke();
+  c.strokeStyle = '#656970'; c.lineWidth = 1.1 * U; c.stroke();
   if (drawPenArt(c, 'tool_solder_iron', x, y, ang, 156 * U, 14 * U)) {
     c.restore();
   } else {
@@ -282,7 +295,7 @@ function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b
   c.restore();
   }
   // hot tip glow
-  const k = hot ? 0.75 + 0.25 * Math.sin(time * 25) : 0.45;
+  const k = hot ? 0.78 + 0.14 * Math.sin(time * 21) : 0.12;
   const gg = c.createRadialGradient(x, y, 0, x, y, 9 * U);
   gg.addColorStop(0, `rgba(255,210,130,${k})`); gg.addColorStop(1, 'rgba(255,160,60,0)');
   c.fillStyle = gg;
@@ -298,7 +311,11 @@ const WIRE_COLS = [
   { c: '#3fae4a', stripe: '#f5c638' }, // earth: green / yellow
 ];
 
-interface Wire { ex: number; ey: number; vx: number; vy: number; seated: boolean; turns: number; ang: number; angT: number; led: number }
+interface Wire {
+  ex: number; ey: number; vx: number; vy: number;
+  lagX: number; lagY: number; lift: number;
+  seated: boolean; turns: number; ang: number; angT: number; led: number;
+}
 
 function wireGame(wires: number, seed: number, tutorial: boolean): Game {
   const r = rng(seed * 977 + wires);
@@ -307,7 +324,10 @@ function wireGame(wires: number, seed: number, tutorial: boolean): Game {
   // slot[i] = which terminal wire i belongs to; never in the trivial top-to-bottom order
   const slot = shuffle(Array.from({ length: n }, (_, i) => i), r);
   if (n > 1 && slot.every((s, i) => s === i)) slot.push(slot.shift()!);
-  const W: Wire[] = Array.from({ length: n }, () => ({ ex: NaN, ey: 0, vx: 0, vy: 0, seated: false, turns: 0, ang: 0.4, angT: 0.4, led: 0 }));
+  const W: Wire[] = Array.from({ length: n }, () => ({
+    ex: NaN, ey: 0, vx: 0, vy: 0, lagX: 0, lagY: 0, lift: 0,
+    seated: false, turns: 0, ang: 0.4, angT: 0.4, led: 0,
+  }));
   const shake = new Array<number>(n).fill(0);
   let grab = -1, offX = 0, offY = 0;
   let over = -1;
@@ -315,7 +335,7 @@ function wireGame(wires: number, seed: number, tutorial: boolean): Game {
 
   const rowY = (i: number, b: Board) => b.y + b.h * (0.2 + (i + 0.5) * 0.62 / n);
   const anchor = (i: number, b: Board) => ({ x: b.x + 26 * view.U, y: rowY(i, b) });
-  const rest = (i: number, b: Board) => ({ x: b.x + b.w * 0.34, y: rowY(i, b) + b.h * 0.05 + Math.sin(clock * 1.4 + i * 1.7) * 2 * view.U });
+  const rest = (i: number, b: Board) => ({ x: b.x + b.w * 0.34, y: rowY(i, b) + b.h * 0.05 });
   const block = (b: Board) => {
     const x0 = b.x + b.w * 0.64, x1 = b.x + b.w * 0.92;
     const cell = Math.min(74 * view.U, b.h * 0.62 / n);
@@ -345,10 +365,19 @@ function wireGame(wires: number, seed: number, tutorial: boolean): Game {
       dt = Math.min(dt, 0.05);
       clock += dt;
       W.forEach((w, i) => {
-        if (Number.isNaN(w.ex)) { const p = rest(i, b); w.ex = p.x; w.ey = p.y; }
-        w.ang += (w.angT - w.ang) * Math.min(1, dt * 16);
-        if (w.turns >= TURNS) w.led = Math.min(1, w.led + dt * 4);
-        if (i === grab) return;
+        if (Number.isNaN(w.ex)) { const p = rest(i, b); w.lagX = w.ex = p.x; w.lagY = w.ey = p.y; }
+        w.ang += (w.angT - w.ang) * follow(19, dt);
+        if (w.turns >= TURNS) w.led += (1 - w.led) * follow(14, dt);
+        // Cable slack follows the copper tip with a short delay. Sampling
+        // here avoids estimating release speed from pointer event frequency.
+        w.lift += (Number(i === grab) - w.lift) * follow(16, dt);
+        w.lagX += (w.ex - w.lagX) * follow(15, dt);
+        w.lagY += (w.ey - w.lagY) * follow(15, dt);
+        if (i === grab) {
+          w.vx = clamp((w.ex - w.lagX) * 15, -b.w * 2, b.w * 2);
+          w.vy = clamp((w.ey - w.lagY) * 15, -b.h * 2, b.h * 2);
+          return;
+        }
         // springy return to the rest point (or into the terminal)
         const tg = w.seated ? { x: term(slot[i], b).entry, y: term(slot[i], b).y } : rest(i, b);
         const k = w.seated ? 600 : 160, damp = w.seated ? 40 : 11;
@@ -402,7 +431,6 @@ function wireGame(wires: number, seed: number, tutorial: boolean): Game {
       if (grab < 0) return;
       const w = W[grab];
       const nx = clamp(x + offX, b.x + 40 * view.U, b.x + b.w - 8 * view.U), ny = clamp(y + offY, b.y + 8 * view.U, b.y + b.h - 8 * view.U);
-      w.vx = (nx - w.ex) * 30; w.vy = (ny - w.ey) * 30;
       w.ex = nx; w.ey = ny;
       over = termAt(w.ex, w.ey, b);
     },
@@ -508,7 +536,7 @@ function wireGame(wires: number, seed: number, tutorial: boolean): Game {
         const w = W[i];
         if (Number.isNaN(w.ex)) continue;
         const a = anchor(i, b);
-        drawWire(c, a.x, a.y, w.ex, w.ey, WIRE_COLS[i].c, WIRE_COLS[i].stripe, i === grab);
+        drawWire(c, a.x, a.y, w, WIRE_COLS[i].c, WIRE_COLS[i].stripe);
       }
     },
     hint(c, b, time) {
@@ -545,9 +573,12 @@ function slotScrew(c: C, x: number, y: number, r: number, ang: number): void {
 }
 
 /** A hanging insulated wire from (ax, ay) to a stripped copper end at (ex, ey). */
-function drawWire(c: C, ax: number, ay: number, ex: number, ey: number, col: string, stripe: string | undefined, held: boolean): void {
+function drawWire(c: C, ax: number, ay: number, w: Wire, col: string, stripe: string | undefined): void {
   const U = view.U;
-  const sag = 22 * U + Math.abs(ex - ax) * 0.16 + (held ? 0 : 10 * U);
+  const { ex, ey, lift } = w;
+  const stretch = clamp(dist(ax, ay, ex, ey) / (275 * U), 0, 1);
+  const sag = (58 - stretch * 35 - lift * 12) * U;
+  const bend = clamp((w.lagY - ey) * 0.52, -24 * U, 24 * U);
   // the copper sticks out to the right, slightly tilted by the sag
   let ux = 44 * U, uy = -sag * 0.25;
   const ul = Math.hypot(ux, uy); ux /= ul; uy /= ul;
@@ -555,17 +586,24 @@ function drawWire(c: C, ax: number, ay: number, ex: number, ey: number, col: str
   const path = () => {
     c.beginPath();
     c.moveTo(ax, ay);
-    c.bezierCurveTo(ax + (qx - ax) * 0.35, ay + sag, qx - ux * 46 * U, qy - uy * 46 * U + sag * 0.5, qx, qy);
+    c.bezierCurveTo(ax + (qx - ax) * 0.35, ay + sag + bend, qx - ux * 46 * U, qy - uy * 46 * U + sag * 0.5 + bend, qx, qy);
   };
   c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 10 * U;
-  c.save(); c.translate(3 * U, 6 * U); path(); c.stroke(); c.restore();
+  c.strokeStyle = `rgba(0,0,0,${0.29 - lift * 0.12})`; c.lineWidth = (11 + lift * 2) * U;
+  c.save(); c.translate((2 + lift * 3) * U, (4 + lift * 7) * U); path(); c.stroke(); c.restore();
   // copper strands
   c.strokeStyle = '#a8612a'; c.lineWidth = 5 * U;
   c.beginPath(); c.moveTo(qx, qy); c.lineTo(ex, ey); c.stroke();
   c.strokeStyle = '#ffc178'; c.lineWidth = 1.6 * U;
   c.beginPath(); c.moveTo(qx, qy - 1 * U); c.lineTo(ex, ey - 1 * U); c.stroke();
+  c.strokeStyle = '#80421f'; c.lineWidth = 0.6 * U;
+  c.beginPath();
+  for (let i = 3; i < 12; i += 2.4) {
+    c.moveTo(qx + ux * i * U, qy + (uy * i - 2) * U);
+    c.lineTo(qx + ux * (i + 2) * U, qy + (uy * i + 1.5) * U);
+  }
+  c.stroke();
   // insulation
   c.strokeStyle = shade(col, -0.45); c.lineWidth = 11 * U; path(); c.stroke();
   c.strokeStyle = col; c.lineWidth = 8 * U; path(); c.stroke();
@@ -587,7 +625,7 @@ function drawWire(c: C, ax: number, ay: number, ex: number, ey: number, col: str
 function popitGame(cols: number, rows: number, color: string): Game {
   const nC = clamp(Math.round(cols), 2, 8), nR = clamp(Math.round(rows), 2, 8);
   const col = hex(color, '#7fc8ff');
-  const D = Array.from({ length: nC * nR }, () => ({ popped: false, t: 9 }));
+  const D = Array.from({ length: nC * nR }, () => ({ popped: false, t: 9, ripple: 9 }));
   const upL = layer(), downL = layer(), sheetL = layer();
   const queue: number[] = [];
   let soundT = 0;
@@ -605,6 +643,11 @@ function popitGame(cols: number, rows: number, color: string): Game {
     d.popped = true;
     d.t = 0;
     const cx = i % nC, cy = Math.floor(i / nC);
+    // A shallow wave travels through the shared silicone to adjacent keys.
+    if (cx > 0) D[i - 1].ripple = 0;
+    if (cx + 1 < nC) D[i + 1].ripple = 0;
+    if (cy > 0) D[i - nC].ripple = 0;
+    if (cy + 1 < nR) D[i + nC].ripple = 0;
     queue.push(0.78 + (1 - cy / Math.max(1, nR - 1)) * 0.45 + (cx / Math.max(1, nC - 1)) * 0.15);
     const p = center(i, L);
     emit('ring', p.x, p.y, 1, { color: 'rgba(255,255,255,0.7)', size: L.rad * 0.5, speed: 0, life: 0.3 });
@@ -662,13 +705,13 @@ function popitGame(cols: number, rows: number, color: string): Game {
     progress: () => D.filter((d) => d.popped).length / D.length,
     solved: () => D.every((d) => d.popped),
     update(dt) {
-      for (const d of D) d.t += dt;
+      for (const d of D) { d.t += dt; d.ripple += dt; }
       // pace the pops so a fast swipe ripples instead of machine-gunning
-      soundT -= dt;
+      soundT = Math.max(-dt, soundT - dt);
       if (queue.length && soundT <= 0) {
         sfx.popit(queue.shift()!);
         haptic(8);
-        soundT = 0.035;
+        soundT += 0.035;
       }
     },
     down(x, y, b) { pressed = true; lastX = x; lastY = y; popAt(x, y, layout(b)); },
@@ -703,11 +746,12 @@ function popitGame(cols: number, rows: number, color: string): Game {
       const S = L.rad * 2.6;
       D.forEach((d, i) => {
         const p = center(i, L);
-        // squash on the pop, then a tiny jelly bounce
-        const e = d.popped ? Math.exp(-d.t * 12) : 0;
-        const sx = 1 + 0.1 * e * Math.cos(d.t * 38), sy = 1 - 0.16 * e * Math.cos(d.t * 38);
-        const img = d.popped ? dn : up;
-        c.drawImage(img, p.x - S * sx / 2, p.y - S * sy / 2, S * sx, S * sy);
+        // Compress while convex, invert, then rebound around the lower rim.
+        const wave = d.ripple < 0.28 ? Math.sin(d.ripple * 36) * Math.exp(-d.ripple * 12) * 0.04 : 0;
+        const press = d.t < 0.4 ? Math.sin(d.t * 36) * Math.exp(-d.t * 12) : 0;
+        const sx = 1 + 0.12 * press - wave, sy = 1 - 0.23 * press + wave;
+        const img = d.popped && d.t >= 0.042 ? dn : up;
+        c.drawImage(img, p.x - S * sx / 2, p.y - S * sy / 2 + L.rad * press * 0.15, S * sx, S * sy);
       });
     },
     hint(c, b, time) {
@@ -733,6 +777,7 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
   const seed = shape.length * 97 + body.length;
   let s = 0; // fold distance from the tab corner, px along the diagonal
   let grabbed = false, sStart = 0, projStart = 0, sound = 0;
+  let fold = 0, lift = 0;
   let fly = -1;
   let span = 400 * view.U; // the glass diagonal, refreshed every frame
 
@@ -920,11 +965,16 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
     update(dt, b) {
       const g = geo(b);
       span = g.D;
-      if (s === 0) s = s0();
+      if (s === 0) fold = s = s0();
       if (fly >= 0) {
         fly += dt;
         s = Math.min(g.D, s + dt * g.D * 3);
       }
+      // The adhesive front trails the pull. Tension widens the fold's
+      // highlight and the shadow underneath it, then relaxes on release.
+      fold += (s - fold) * follow(38, dt);
+      const pull = grabbed ? 0.35 + clamp((s - fold) / (32 * view.U), 0, 0.65) : 0;
+      lift += (pull - lift) * follow(19, dt);
     },
     down(x, y, b) {
       if (fly >= 0) return;
@@ -945,8 +995,8 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
       if (ns <= s) return;
       sound += ns - s;
       s = ns;
-      while (sound > 5 * view.U) {
-        sound -= 5 * view.U;
+      if (sound > 5 * view.U) {
+        sound %= 5 * view.U;
         sfx.peel();
         if (Math.random() < 0.3) haptic(3);
       }
@@ -982,8 +1032,8 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
       c.fill(gp);
       c.restore();
 
-      const pulse = !grabbed && fly < 0 ? (0.5 + 0.5 * Math.sin(time * 5)) * 4 * U : 0;
-      const sv = s + pulse;
+      const pulse = !grabbed && fly < 0 && s <= s0() ? (0.5 + 0.5 * Math.sin(time * 4)) * 2.5 * U : 0;
+      const sv = fold + pulse;
       if (fly < 0) {
         // film still stuck down
         c.save();
@@ -992,7 +1042,8 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
         c.drawImage(film(g), x0, y0, g.w, g.h);
         // the flap's soft shadow along the fold
         const qx = g.p0x + g.nx * sv, qy = g.p0y + g.ny * sv;
-        const sg = c.createLinearGradient(qx, qy, qx + g.nx * 16 * U, qy + g.ny * 16 * U);
+        const depth = (14 + lift * 21) * U;
+        const sg = c.createLinearGradient(qx, qy, qx + g.nx * depth, qy + g.ny * depth);
         sg.addColorStop(0, 'rgba(0,0,0,0.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
         c.fillStyle = sg;
         c.fill(gp);
@@ -1002,12 +1053,12 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
       const fk = fly >= 0 ? Math.max(0, fly - 0.12) : 0;
       c.save();
       if (fk > 0) {
-        c.globalAlpha = Math.max(0, 1 - fk * 2);
-        c.translate((g.nx * 380 * fk + 60 * fk) * U, (g.ny * 200 * fk - 320 * fk) * U);
+        c.globalAlpha *= Math.max(0, 1 - fk * 2);
+        c.translate(((g.nx * 380 + 60) * fk) * U, ((g.ny * 200 - 420) * fk + 330 * fk * fk) * U);
         c.translate(g.cx, g.cy); c.rotate(fk * 1.4); c.translate(-g.cx, -g.cy);
       }
       const qx = g.p0x + g.nx * sv, qy = g.p0y + g.ny * sv;
-      const m = 1 + F;
+      const m = 1 + F - lift * 0.08;
       c.translate(qx, qy);
       c.transform(1 - m * g.nx * g.nx, -m * g.nx * g.ny, -m * g.nx * g.ny, 1 - m * g.ny * g.ny, 0, 0);
       c.translate(-qx, -qy);
@@ -1019,8 +1070,13 @@ function peelGame(shape: 'screen' | 'round' | 'wide', color: string, tutorial: b
       c.globalAlpha *= 0.45;
       c.drawImage(film(g), x0, y0, g.w, g.h);
       c.globalAlpha /= 0.45;
-      const cg = c.createLinearGradient(qx - g.nx * 30 * U, qy - g.ny * 30 * U, qx, qy);
-      cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(0.8, 'rgba(255,255,255,0.55)'); cg.addColorStop(1, 'rgba(160,170,185,0.45)');
+      const curve = (30 + lift * 32) * U;
+      const cg = c.createLinearGradient(qx - g.nx * curve, qy - g.ny * curve, qx, qy);
+      cg.addColorStop(0, 'rgba(255,255,255,0)');
+      cg.addColorStop(0.42, 'rgba(144,181,209,0.18)');
+      cg.addColorStop(0.77, 'rgba(255,255,255,0.86)');
+      cg.addColorStop(0.89, 'rgba(234,237,250,0.45)');
+      cg.addColorStop(1, 'rgba(93,119,143,0.54)');
       c.fillStyle = cg;
       c.fill(gp);
       c.restore();
@@ -1090,7 +1146,7 @@ function blowGame(dust: number, seed: number, look: BlowLook): Game {
     };
   });
   const DIR = { x: -0.52, y: -0.85 };
-  let held = false, fx = 0, fy = 0;
+  let held = false, fx = NaN, fy = NaN;
   let puffT = 0, squash = 0;
   let removed = 0;
 
@@ -1113,7 +1169,7 @@ function blowGame(dust: number, seed: number, look: BlowLook): Game {
     sfx.blow();
     haptic(10);
     squash = 1;
-    emit('steam', t.x, t.y, 5, { color: '#ffffff', dir: Math.atan2(DIR.y, DIR.x), spread: 0.45, speed: 260, size: 5 * U, life: 0.45 });
+    emit('steam', t.x, t.y, 4, { color: '#e3f1ff', dir: Math.atan2(DIR.y, DIR.x), spread: 0.45, speed: 280 * U, size: 4 * U, life: 0.36 });
     const reach = 190 * U;
     for (const d of D) {
       if (d.off) continue;
@@ -1129,7 +1185,7 @@ function blowGame(dust: number, seed: number, look: BlowLook): Game {
       const ox = (DIR.x * 0.6 + vx / l * 0.7), oy = (DIR.y * 0.6 + vy / l * 0.7);
       if (d.hp <= 0) {
         knock(d, (1.6 + k * 2.4) * (0.8 + Math.random() * 0.4), ox, oy);
-        emit('dust', sx, sy, 3, { color: [d.tone, '#d8d2c6'], speed: 70, size: 4 * U, dir: Math.atan2(oy, ox), spread: 1.2 });
+        emit('dust', sx, sy, 3, { color: [d.tone, '#d8d2c6'], speed: (75 + 125 * k) * U, size: 4 * U, dir: Math.atan2(oy, ox), spread: 1.2 });
       } else {
         d.x += ox * 0.02; d.y += oy * 0.02;
       }
@@ -1149,15 +1205,23 @@ function blowGame(dust: number, seed: number, look: BlowLook): Game {
     update(dt, b) {
       dt = Math.min(dt, 0.05);
       squash = Math.max(0, squash - dt * 5);
+      if (removed >= n) held = false;
       if (held) {
         puffT -= dt;
-        if (puffT <= 0) { puffT = 0.33; puff(b); }
+        if (puffT <= 0) { puffT += 0.33; puff(b); }
+      } else {
+        const p = restPos(b);
+        fx = Number.isNaN(fx) ? p.x : fx + (p.x - fx) * follow(18, dt);
+        fy = Number.isNaN(fy) ? p.y : fy + (p.y - fy) * follow(18, dt);
       }
+      const wind = follow(1.5, dt);
       for (const d of D) {
         d.wig = Math.max(0, d.wig - dt * 4);
         if (!d.off || d.a <= 0) continue;
-        d.x += d.vx * dt; d.y += d.vy * dt;
-        d.vx *= 1 - dt * 1.5; d.vy = d.vy * (1 - dt * 1.5) - dt * 0.2;
+        // Momentum carries fluff briefly, then gravity settles it back down.
+        d.x += d.vx * wind / 1.5;
+        d.y += (d.vy - 0.48) * wind / 1.5 + 0.48 * dt;
+        d.vx *= 1 - wind; d.vy += (0.48 - d.vy) * wind;
         d.rot += d.vr * dt;
         d.a -= dt * 1.3;
       }
@@ -1176,15 +1240,17 @@ function blowGame(dust: number, seed: number, look: BlowLook): Game {
         const wx = d.wig * Math.sin(time * 60) * 1.5 * U;
         drawDust(c, f.x + d.x * f.R + wx, f.y + d.y * f.R, d.r * f.R * (d.off ? 1 + (1 - d.a) * 0.5 : 1), d, Math.max(0, d.a));
       }
-      const p = held ? { x: fx, y: fy } : restPos(b);
-      drawBulb(c, p.x, p.y, squash, !held);
-      if (held && squash > 0.6) {
+      if (!Number.isNaN(fx)) drawBulb(c, fx, fy, squash, !held);
+      if (held && squash > 0) {
         const t = tipOf(fx, fy);
-        c.strokeStyle = `rgba(255,255,255,${(squash - 0.6) * 0.8})`;
-        c.lineWidth = 2 * U;
+        c.strokeStyle = `rgba(230,248,255,${0.4 * Math.sin(squash * Math.PI)})`;
+        c.lineWidth = 1.2 * U;
+        c.lineCap = 'round';
         for (let i = -1; i <= 1; i++) {
-          const a = Math.atan2(DIR.y, DIR.x) + i * 0.25, l0 = (14 + (1 - squash) * 60) * U;
-          c.beginPath(); c.moveTo(t.x + Math.cos(a) * l0, t.y + Math.sin(a) * l0); c.lineTo(t.x + Math.cos(a) * (l0 + 16 * U), t.y + Math.sin(a) * (l0 + 16 * U)); c.stroke();
+          const a = Math.atan2(DIR.y, DIR.x) + i * 0.23, l0 = (2 + (1 - squash) * 96) * U;
+          const vx = Math.cos(a), vy = Math.sin(a), l1 = l0 + (17 + 8 * squash) * U;
+          c.beginPath(); c.moveTo(t.x + vx * l0, t.y + vy * l0);
+          c.quadraticCurveTo(t.x + vx * (l0 + l1) * 0.5 + i * 3 * U, t.y + vy * (l0 + l1) * 0.5, t.x + vx * l1, t.y + vy * l1); c.stroke();
         }
       }
     },
@@ -1379,19 +1445,30 @@ function paintFan(c: C, x: number, y: number, R: number): void {
 
 function drawDust(c: C, x: number, y: number, r: number, d: Dust, a: number): void {
   c.save();
-  c.globalAlpha = a;
+  c.globalAlpha *= a;
   c.translate(x, y);
-  c.rotate(d.rot);
-  c.fillStyle = 'rgba(0,0,0,0.18)';
+  c.fillStyle = `rgba(0,0,0,${0.19 * a})`;
   c.beginPath(); c.ellipse(r * 0.15, r * 0.35, r * 1.1, r * 0.75, 0, 0, TAU); c.fill();
+  c.rotate(d.rot);
+  c.fillStyle = d.tone;
+  c.beginPath();
   for (let i = 0; i < d.blobs.length; i += 3) {
-    c.fillStyle = d.tone;
-    c.beginPath(); c.arc(d.blobs[i] * r, d.blobs[i + 1] * r, d.blobs[i + 2] * r, 0, TAU); c.fill();
+    const x0 = d.blobs[i] * r, y0 = d.blobs[i + 1] * r, rad = d.blobs[i + 2] * r;
+    c.moveTo(x0 + rad, y0);
+    c.arc(x0, y0, rad, 0, TAU);
   }
+  c.fill();
+  c.strokeStyle = 'rgba(255,246,223,0.45)';
+  c.lineWidth = 0.85 * view.U;
+  c.beginPath();
   for (let i = 0; i < d.blobs.length; i += 3) {
-    c.fillStyle = 'rgba(255,255,255,0.28)';
-    c.beginPath(); c.arc(d.blobs[i] * r - r * 0.12, d.blobs[i + 1] * r - r * 0.15, d.blobs[i + 2] * r * 0.55, 0, TAU); c.fill();
+    const ox = d.blobs[i] * r, oy = d.blobs[i + 1] * r, rad = d.blobs[i + 2] * r;
+    c.moveTo(ox - rad, oy);
+    c.quadraticCurveTo(ox, oy - 1.8 * rad, ox + rad, oy - rad * 0.2);
+    c.moveTo(ox, oy + 0.5 * rad);
+    c.quadraticCurveTo(ox + rad * 0.5, oy, ox + rad * 1.4, oy + rad * 0.3);
   }
+  c.stroke();
   // a stray hair or two
   c.strokeStyle = 'rgba(90,85,78,0.5)'; c.lineWidth = 0.8;
   c.beginPath(); c.moveTo(-r, r * 0.2); c.quadraticCurveTo(0, -r * 0.9, r * 1.2, -r * 0.1); c.stroke();
@@ -1404,17 +1481,18 @@ function drawBulb(c: C, x: number, y: number, squash: number, resting: boolean):
   const art = skin('tool_blower');
   if (art) {
     // painted: bulb on the right, nozzle at its bottom-left; turn it so the nozzle points up-left
-    const w = 150 * U, h = (w * art.naturalHeight) / art.naturalWidth;
-    const toTip = Math.atan2(0.9 * h - 0.42 * h, -0.68 * w); // bulb centre -> nozzle tip, in the art
+    const ratio = art.naturalHeight / art.naturalWidth;
+    const w = 96 * U / Math.hypot(0.68, 0.48 * ratio), h = w * ratio;
+    const toTip = Math.atan2(0.48 * h, -0.68 * w);
     c.save();
     c.translate(x, y);
-    c.rotate(Math.atan2(-0.85, -0.52) - toTip);
-    c.scale(1 + squash * 0.06, 1 - squash * 0.1);
     c.fillStyle = 'rgba(0,0,0,0.22)';
-    c.beginPath(); c.ellipse(6 * U, 14 * U, 30 * U, 22 * U, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(6 * U, (resting ? 9 : 16) * U, 30 * U, 22 * U, 0, 0, TAU); c.fill();
+    c.rotate(Math.atan2(-0.85, -0.52));
+    c.scale(1, 1 - squash * 0.15);
+    c.rotate(-toTip);
     c.drawImage(art, -0.68 * w, -0.42 * h, w, h);
     c.restore();
-    void resting;
     return;
   }
   c.save();
@@ -1449,7 +1527,6 @@ function drawBulb(c: C, x: number, y: number, squash: number, resting: boolean):
   c.fillStyle = 'rgba(0,0,0,0.25)';
   c.beginPath(); c.ellipse(0, 27 * U, 12 * U, 4 * U, 0, 0, TAU); c.fill();
   c.restore();
-  void resting;
   c.restore();
 }
 

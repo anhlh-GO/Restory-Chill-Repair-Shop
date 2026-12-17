@@ -2,7 +2,7 @@
 // renders them in two passes (behind / in front of the 2D overlays).
 
 import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass, disposeObject } from './stage';
-import { animate, ease } from '../core/tween';
+import { animate, ease, follow } from '../core/tween';
 import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, BoxModel, makeBrush, makeSponge, makeCloth, type Stack } from './models';
 import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, makeCleanPad, woodTexture, artTex } from './props';
 import { skin } from '../content/skins';
@@ -48,6 +48,8 @@ export class Bench3D {
   sponge!: THREE.Group;
   cloth!: THREE.Group;
   y3 = new WeakMap<RT, number>();
+  private motionTime = 0;
+  private dt = 0;
   tilt = new WeakMap<RT, { x: number; y: number; rx: number; rz: number }>();
   devTop = 0;
   desk = new THREE.Group();
@@ -80,8 +82,10 @@ export class Bench3D {
     this.brush = makeBrush();
     this.sponge = makeSponge();
     this.cloth = makeCloth();
-    for (let i = 0; i < 16; i++) this.dishScrews.push(makeScrewMesh());
-    for (let i = 0; i < 4; i++) this.flyScrews.push(makeScrewMesh());
+    const screw = makeScrewMesh();
+    const count = b.parts.filter(p => p.def.kind === 'screw').length;
+    for (let i = 0; i < count; i++) this.dishScrews.push(screw.clone());
+    for (let i = 0; i < 4; i++) this.flyScrews.push(screw.clone());
   }
 
   /** The switched-on celebration, riding on the gadget. */
@@ -99,7 +103,7 @@ export class Bench3D {
 
   smoothY(p: RT, target: number): number {
     const cur = this.y3.get(p);
-    const y = cur === undefined ? target : cur + (target - cur) * 0.3;
+    const y = cur === undefined ? target : cur + (target - cur) * follow(30, this.dt);
     this.y3.set(p, y);
     return y;
   }
@@ -207,9 +211,10 @@ export class Bench3D {
   /** The middle of a part's outer face, in device-inner coordinates. */
   localTop(p: RT, out: THREE.Vector3): THREE.Vector3 {
     const st = this.stack(p);
+    const top = st.top + (p === this.b.screw ? this.b.screwFeed : 0);
     const backOfBase = this.b.L.device.hasBack && p.def.z === 0 && this.b.viewSide === 'B';
-    if (this.mirrored(p) || backOfBase) return out.set(-p.def.x, -st.top, p.def.y);
-    return out.set(p.def.x, st.top, p.def.y);
+    if (this.mirrored(p) || backOfBase) return out.set(-p.def.x, -top, p.def.y);
+    return out.set(p.def.x, top, p.def.y);
   }
 
   /** Screen point over the middle of a part's outer face, as the gadget is posed now. */
@@ -262,15 +267,21 @@ export class Bench3D {
     const st = this.stack(p);
     if (m.group.parent !== this.devInner) this.devInner.add(m.group);
     m.group.visible = true;
-    m.group.scale.setScalar(1 + p.pop * 0.06);
-    const wig = Math.sin(b.time * 50) * p.wig * 0.06;
+    m.group.scale.setScalar(1 + p.pop * 0.012);
+    const height = st.elev + (p === b.screw ? b.screwFeed : 0);
+    const wig = p === b.screw ? b.driver.twist : Math.sin(b.time * 50) * p.wig * 0.05;
     if (this.mirrored(p)) {
       // turned over under the base: its own top faces the back
-      m.group.position.set(-p.def.x, -st.elev, p.def.y);
+      m.group.position.set(-p.def.x, -height, p.def.y);
       m.group.rotation.set(0, -wig, Math.PI);
     } else {
-      m.group.position.set(p.def.x, st.elev, p.def.y);
+      m.group.position.set(p.def.x, height, p.def.y);
       m.group.rotation.set(0, wig, 0);
+    }
+    if (b.L.device.id === 'fan' && p.def.id === 'rotor' && b.power > 0) {
+      // Integrate the motor speed as it spins up under the fixed cage.
+      const t = b.powerTime;
+      m.group.rotation.y -= 14 * (t - (1 - Math.exp(-4 * t)) / 4);
     }
     this.paint(p, m, true);
     // the cord would poke through the box walls
@@ -285,19 +296,34 @@ export class Bench3D {
     const fx = Math.max(-1, Math.min(1, p.flipX));
     // a two-faced base turned over rests on its front body: lift it by that body's height
     const over = m.dual && !fromDevice ? st.thick * p.sc * (1 - fx) / 2 : 0;
-    const y = this.smoothY(p, (fromDevice ? st.elev * p.sc : 0) + lift * 46 + over);
-    m.group.scale.setScalar(p.sc * (1 + p.pop * 0.1));
-    this.place(m.group, p.x, p.y, y, st.thick * p.sc);
+    const y = this.smoothY(p, lift * 48 * view.U + over);
+    m.group.scale.setScalar(p.sc * (1 + p.pop * 0.025));
     // carried parts swing with the drag: the leading side dips
     const t = this.tilt.get(p) ?? { x: p.x, y: p.y, rx: 0, rz: 0 };
-    const vx = p.x - t.x, vy = p.y - t.y;
+    const units = Math.max(0.001, this.dt * view.U);
+    const vx = (p.x - t.x) / units, vy = (p.y - t.y) / units;
     t.x = p.x; t.y = p.y;
-    t.rz += (Math.max(-0.45, Math.min(0.45, -vx * 0.025)) - t.rz) * 0.2;
-    t.rx += (Math.max(-0.45, Math.min(0.45, vy * 0.025)) - t.rx) * 0.2;
+    const k = follow(17, this.dt);
+    t.rz += (-0.28 * Math.tanh(vx / 900) - t.rz) * k;
+    t.rx += (0.28 * Math.tanh(vy / 900) - t.rx) * k;
     this.tilt.set(p, t);
     const sway = Math.min(1, lift);
     m.group.rotation.set(t.rx * sway, -p.rot + Math.sin(this.b.time * 50) * p.wig * 0.06, Math.acos(fx) + t.rz * sway);
-    this.paint(p, m, fromDevice && this.b.drag.rt !== p);
+    // Blend toward the real socket in 3D. Keep the face centre under the
+    // pointer while the normal turns, including on the back of a gadget.
+    if (p.seated > 0) {
+      qa.copy(this.orient);
+      if (this.mirrored(p)) qa.multiply(qb.setFromAxisAngle(Z, Math.PI));
+      m.group.quaternion.slerp(qa, p.seated);
+    }
+    const faceY = y + st.thick * p.sc;
+    const height = p.seated ? faceY + (this.topWorldY(p) - faceY) * p.seated : faceY;
+    const sign = m.dual && this.b.viewSide === 'B' ? 1 - 2 * p.seated : 1;
+    toWorld(p.x, p.y, height, m.group.position);
+    v.set(0, sign * st.thick * p.sc, 0);
+    if (p.seated) v.applyQuaternion(m.group.quaternion);
+    m.group.position.sub(v);
+    this.paint(p, m, p.seated > 0.5 || (fromDevice && this.b.drag.rt !== p));
     return m;
   }
 
@@ -310,11 +336,14 @@ export class Bench3D {
     // what was put down later lies on top where the pile overlaps
     const rank = b.parts.filter((q) => q.state === 'out' && q !== p && q.tz < p.tz).length;
     const y = this.smoothY(p, rank * 1.6 * view.U);
-    // landing: a quick squash and spring back
-    const sq = Math.sin(p.pop * Math.PI) * 0.12;
+    this.tilt.delete(p);
+    // Rubber compresses. Rigid objects settle with a slight rocking motion.
+    const phase = (1 - p.pop) * Math.PI * 3.2;
+    const bounce = Math.sin(phase) * p.pop * p.pop;
+    const sq = p.def.mat === 'rubber' ? bounce * 0.055 : 0;
     m.group.scale.set(sc * (1 + sq), sc * (1 - sq * 1.4), sc * (1 + sq));
     this.place(m.group, s.x, s.y, y, st.thick * sc);
-    m.group.rotation.set(0, -s.rot + Math.sin(b.time * 50) * p.wig * 0.06, 0);
+    m.group.rotation.set(bounce * 0.045, -s.rot + Math.sin(b.time * 50) * p.wig * 0.06, bounce * 0.025);
     this.paint(p, m, false);
     return m;
   }
@@ -333,14 +362,12 @@ export class Bench3D {
       // every face is real geometry: paint each part as its own side, both faces of the base
       if (m.dual) {
         const dsB = { ...ds, view: 'B' as const };
-        const animB = b.power > 0 ? Math.floor(b.time * 12) : 0;
-        const base = `B|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}|${animB}`;
+        const base = `B|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}`;
         m.paint(dsB, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 1), base);
       }
       ds.view = p.def.side === 'B' ? 'B' : 'F';
     }
-    const animBucket = b.power > 0 ? Math.floor(b.time * 12) : 0;
-    const base = `${ds.view}|${inDevice}|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}|${animBucket}`;
+    const base = `${ds.view}|${inDevice}|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}`;
     m.paint(ds, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 0), base);
   }
 
@@ -393,6 +420,8 @@ export class Bench3D {
   renderBack(c: CanvasRenderingContext2D): void {
     if (!this.ok) return;
     const b = this.b;
+    this.dt = Math.max(0, b.time - this.motionTime);
+    this.motionTime = b.time;
     const { W, H, U, dpr } = view;
     resizeStage(W, H, dpr);
     this.layoutDesk();
@@ -433,7 +462,7 @@ export class Bench3D {
         if (p.state !== 'in' || p.anim) continue;
         this.partInDevice(p);
       }
-      this.fx.update(b.phase === 'done', b.power, b.time, this.fTop);
+      this.fx.update(b.phase === 'done', b.power, b.workTime, this.fTop);
       objs.push(this.devRoot);
     }
     // tray
@@ -463,7 +492,7 @@ export class Bench3D {
     b.flying.forEach((f, i) => {
       const s = this.flyScrews[i % this.flyScrews.length];
       s.scale.setScalar(b.k * f.sc);
-      s.rotation.set(b.time * 6, b.time * 4, 0);
+      s.rotation.set(f.tilt, -f.turn, 0);
       this.place(s, f.x, f.y, 24 * U, 3 * U);
       objs.push(s);
     });
@@ -479,7 +508,7 @@ export class Bench3D {
         const s = U * 1.15;
         const top = tp.rest ? 0 : (this.y3.get(p) ?? 0) + this.stack(p).thick * p.sc + 2;
         tool.scale.setScalar(s);
-        tool.rotation.set(0, tp.rest ? 0 : 0.15 + Math.sin(tp.scrub * 30) * 0.08 * Math.min(1, tp.scrub), 0);
+        tool.rotation.set(0, tp.rest ? 0 : 0.15 + Math.sin(b.scrubPhase) * 0.055 * tp.scrub, 0);
         this.place(tool, tp.x, tp.y, top, 22 * s);
         objs.push(tool);
       }
@@ -507,6 +536,7 @@ export class Bench3D {
   padKey = '';
   /** Height of the carried screwdriver's tip, eased frame to frame. */
   heldTip = 0;
+  private driverAxis = new THREE.Vector3(0, 1, 0);
 
   placeDriver(): THREE.Group {
     const b = this.b;
@@ -516,28 +546,30 @@ export class Bench3D {
     g.scale.setScalar(s);
     // where is the tip resting? on the screw it works on, else on the mat / above the gadget
     let tipY = 3 * s;
-    if (d.stand > 0.02 || d.busy) {
-      let best: RT | null = null, bd = 1e9;
-      for (const p of b.parts) {
-        if (p.def.kind !== 'screw') continue;
-        const h = b.home(p);
-        const dd = Math.hypot(h.x - d.x, h.y - d.y);
-        if (dd < bd) { bd = dd; best = p; }
-      }
-      if (best) tipY = this.topWorldY(best);
+    if (b.screw) {
+      // Follow the actual bit axis, even when the player tipped the housing.
+      const axis = this.driverAxis.copy(UP).applyQuaternion(this.orient);
+      if (this.mirrored(b.screw)) axis.negate();
+      if (axis.dot(TO_CAMERA) < 0) axis.copy(UP);
+      this.heldTip = this.topWorldY(b.screw) + (1 - d.stand) * 8 * s;
+      tipY = this.heldTip;
+    } else if (d.busy) {
+      tipY = this.heldTip + (1 - d.stand) * 8 * s;
     } else if (d.held) {
       // carried over the gadget it hovers just above its highest point, so it never
       // dips into the body; over the mat it comes down. Eased, so it glides between.
       const over = rayAt(d.x, d.y).intersectObject(this.devRoot, true).length > 0;
       const want = over ? box3.setFromObject(this.devRoot).max.y + 6 * s : 3 * s;
-      this.heldTip += (want - this.heldTip) * 0.3;
+      this.heldTip += (want - this.heldTip) * follow(22, this.dt);
+      tipY = this.heldTip;
+    } else {
+      this.heldTip += (tipY - this.heldTip) * follow(20, this.dt);
       tipY = this.heldTip;
     }
-    if (!d.held && d.stand <= 0.02 && !d.busy) this.heldTip = tipY;
-    const dir = new THREE.Vector3(Math.cos(d.ang), 0.08, Math.sin(d.ang)).normalize();
-    dir.lerp(UP, d.stand).normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(X, dir);
-    const tw = new THREE.Quaternion().setFromAxisAngle(dir, d.twist);
+    const dir = v.set(Math.cos(d.ang), 0.08, Math.sin(d.ang)).normalize();
+    dir.lerp(this.driverAxis, d.stand).normalize();
+    const q = qa.setFromUnitVectors(X, dir);
+    const tw = qb.setFromAxisAngle(dir, d.twist);
     g.quaternion.copy(tw.multiply(q));
     toWorld(d.x, d.y, tipY, v);
     g.position.set(v.x, tipY, v.z);
@@ -549,6 +581,7 @@ export class Bench3D {
     for (const m of this.models.values()) { disposeObject(m.group); m.dispose(); }
     if (this.pad) disposeObject(this.pad);
     this.fx.dispose();
+    this.devRoot.removeFromParent();
     for (const o of [this.desk, this.driver, this.dish, this.box.group, this.brush, this.sponge, this.cloth, ...this.dishScrews, ...this.flyScrews]) disposeObject(o);
     this.models.clear();
   }

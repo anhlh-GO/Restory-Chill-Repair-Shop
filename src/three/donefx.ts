@@ -10,9 +10,19 @@ import type { DeviceDef } from '../content/device';
 /** How far (device units) the working overlay may paint past the gadget's edge. */
 const MARGIN = 170;
 
-type Kind = 'spark' | 'star' | 'steam' | 'note' | 'flash';
+type Kind = 'spark' | 'star' | 'steam' | 'note';
 
-interface Bit { s: THREE.Sprite; vel: THREE.Vector3; age: number; life: number; size: number; kind: Kind; g: number; spin: number }
+interface Bit {
+  s: THREE.Sprite;
+  origin: THREE.Vector3;
+  vel: THREE.Vector3;
+  age: number;
+  life: number;
+  size: number;
+  kind: Kind;
+  g: number;
+  spin: number;
+}
 
 function tex(size: number, paint: (c: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
@@ -54,6 +64,7 @@ export class DoneFx {
   private halo: THREE.Sprite;
   private orbit: THREE.Sprite[] = [];
   private bits: Bit[] = [];
+  private spare: THREE.Sprite[] = [];
   private tx: Record<Kind, THREE.Texture>;
   private last = -1;
   private spawn = 0;
@@ -69,6 +80,8 @@ export class DoneFx {
     this.ctx = this.canvas.getContext('2d')!;
     this.sheetTex = new THREE.CanvasTexture(this.canvas);
     this.sheetTex.colorSpace = THREE.SRGBColorSpace;
+    this.sheetTex.generateMipmaps = false;
+    this.sheetTex.minFilter = THREE.LinearFilter;
     this.sheet = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ map: this.sheetTex, transparent: true, depthWrite: false, toneMapped: false }),
@@ -81,14 +94,19 @@ export class DoneFx {
     this.tx = {
       spark: tex(32, (c, s) => glow(c, s, 'rgba(255,255,255,1)')),
       star: tex(64, (c, s) => starShape(c, s)),
-      steam: tex(64, (c, s) => glow(c, s, 'rgba(255,255,255,0.85)')),
+      steam: tex(64, (c, s) => {
+        // Soft, overlapping curls instead of a solid round puff.
+        c.translate(s * 0.12, s * 0.3);
+        glow(c, s * 0.62, 'rgba(255,255,255,0.48)');
+        c.translate(s * 0.16, -s * 0.24);
+        glow(c, s * 0.67, 'rgba(255,255,255,0.32)');
+      }),
       note: tex(64, (c, s) => {
         c.fillStyle = '#ffffff';
         c.font = `bold ${s * 0.8}px sans-serif`;
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('♪', s / 2, s / 2);
       }),
-      flash: tex(64, (c, s) => glow(c, s, 'rgba(255,255,240,1)')),
     };
     const haloTex = tex(128, (c, s) => {
       const g = c.createRadialGradient(s / 2, s / 2, s * 0.12, s / 2, s / 2, s / 2);
@@ -99,7 +117,7 @@ export class DoneFx {
     // behind the gadget: the body hides its middle, the glow spills round the edges
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.root.add(this.halo);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 5; i++) {
       const s = new THREE.Sprite(this.mat('star', '#ffffff'));
       this.orbit.push(s);
       this.root.add(s);
@@ -115,11 +133,15 @@ export class DoneFx {
   }
 
   private add(kind: Kind, color: string, pos: THREE.Vector3, vel: THREE.Vector3, life: number, size: number, g = 0): void {
-    const s = new THREE.Sprite(this.mat(kind, color));
+    const s = this.spare.pop() ?? new THREE.Sprite(this.mat(kind, color));
+    s.material.color.set(color);
+    s.material.map = this.tx[kind];
+    s.material.blending = kind === 'note' ? THREE.NormalBlending : THREE.AdditiveBlending;
+    s.material.rotation = 0;
     s.position.copy(pos);
     s.scale.setScalar(size);
     this.root.add(s);
-    this.bits.push({ s, vel, age: 0, life, size, kind, g, spin: (Math.random() - 0.5) * 4 });
+    this.bits.push({ s, origin: pos, vel, age: 0, life, size, kind, g, spin: (Math.random() - 0.5) * 4 });
   }
 
   /**
@@ -138,67 +160,77 @@ export class DoneFx {
     const d = this.dev;
     const R = Math.max(d.w, d.h);
 
-    // the gadget's own working overlay, repainted at most 30 times a second
-    if (time - this.painted >= 1 / 30) this.paint(time, power);
-    this.sheet.position.set(0, top + 0.8, 0);
+    // Quantise the update time to avoid the 20/30 Hz alternation on a
+    // 60 Hz panel caused by rounding at the exact 1/30 s boundary.
+    if (Math.floor(time * 30) !== Math.floor(this.painted * 30)) this.paint(time, power);
+    const fx = d.workFx;
+    const height = fx?.height ?? top + 0.8;
+    this.sheet.position.set(0, height, 0);
 
-    // a soft glow just above the face, small enough to stay clear of the mat
-    this.halo.position.set(0, top + R * 0.12, 0);
-    this.halo.scale.setScalar(R * (1.15 + 0.05 * Math.sin(time * 2)));
-    (this.halo.material as THREE.SpriteMaterial).opacity = 0.3 * power;
-
-    // sparkles circling the gadget
+    // Keep the centre clear so the repaired object is still easy to inspect.
+    this.halo.position.set(0, 0, 0);
+    this.halo.scale.setScalar(R * (1.28 + 0.025 * Math.sin(time * 2)));
+    this.halo.material.opacity = 0.2 * power;
     this.orbit.forEach((s, i) => {
-      const a = time * 0.6 + (i / this.orbit.length) * Math.PI * 2;
-      const r = R * (0.62 + 0.05 * Math.sin(time * 2 + i));
-      s.position.set(Math.cos(a) * r, top * 0.5 + Math.sin(time * 1.5 + i) * 8, Math.sin(a) * r * 0.8);
-      s.scale.setScalar((10 + 6 * Math.sin(time * 4 + i)) * power);
-      (s.material as THREE.SpriteMaterial).opacity = 0.9 * power;
+      const a = time * 0.28 + (i / this.orbit.length) * Math.PI * 2;
+      const pulse = (0.5 + 0.5 * Math.sin(time * 3.5 + i * 2.4)) ** 2;
+      s.position.set(Math.cos(a) * (d.w * 0.52 + 14), top * 0.65, Math.sin(a) * (d.h * 0.53 + 18));
+      s.scale.setScalar(5 + 9 * pulse);
+      s.material.rotation = a * 0.4;
+      s.material.opacity = 0.8 * pulse * power;
     });
 
-    // the moment it comes alive: one burst of sparks out of the face
     if (!this.burst) {
       this.burst = true;
-      const cols = ['#ffffff', '#ffe28a', '#c8f7ff', '#ffd23f'];
-      for (let i = 0; i < 40; i++) {
-        const a = Math.random() * Math.PI * 2, up = 0.4 + Math.random() * 0.9, sp = 140 + Math.random() * 180;
-        const vel = new THREE.Vector3(Math.cos(a) * sp, up * sp, Math.sin(a) * sp);
-        this.add(i % 3 ? 'spark' : 'star', cols[i % cols.length], new THREE.Vector3(0, top, 0), vel, 0.9 + Math.random() * 0.6, i % 3 ? 9 : 16, -320);
+      // Tiny reflections along the edge, leaving room for the working detail.
+      const colors = ['#fffaf3', '#ffeab6', '#d7f6ff'];
+      for (let i = 0; i < 16; i++) {
+        const a = (i + Math.random() * 0.6) * Math.PI / 8;
+        const dx = Math.cos(a), dz = Math.sin(a);
+        const origin = new THREE.Vector3(dx * d.w * 0.35, top, dz * d.h * 0.35);
+        const speed = 100 + Math.random() * 70;
+        const vel = new THREE.Vector3(dx * speed, 75 + Math.random() * 95, dz * speed);
+        this.add(i % 3 ? 'spark' : 'star', colors[i % 3], origin, vel, 0.75 + Math.random() * 0.4, i % 3 ? 8 : 14, -215);
       }
     }
 
-    // its signature: steam from a kettle, notes from a radio...
-    const fx = d.workFx;
-    if (fx) {
-      this.spawn += dt * (fx.kind === 'flash' ? 1.2 : 6);
+    // The camera and flashlight already paint a bloom at their optical axis.
+    // Side outlets emit in their own plane, not from the top of the housing.
+    if (fx && fx.kind !== 'flash') {
+      const air = fx.height !== undefined;
+      const steam = fx.kind === 'steam';
+      const note = fx.kind === 'note';
+      this.spawn += dt * (steam ? 10 : note ? 3.2 : 4) * power;
       while (this.spawn >= 1) {
-        this.spawn -= 1;
-        const sp = fx.kind === 'note' ? 26 : fx.kind === 'steam' ? 34 : 50;
-        const dir = fx.dir + (Math.random() - 0.5) * 0.8;
-        const vel = new THREE.Vector3(Math.cos(dir) * sp, 40 + Math.random() * 40, Math.sin(dir) * sp);
-        const kind: Kind = fx.kind;
-        const size = kind === 'flash' ? 140 : kind === 'note' ? 26 : kind === 'steam' ? 22 : 10;
-        this.add(kind, fx.color, new THREE.Vector3(fx.x, top + 4, fx.y), vel, kind === 'flash' ? 0.35 : 1.3, size, kind === 'spark' ? -60 : 0);
+        this.spawn--;
+        const speed = air ? 126 : note ? 44 : 58;
+        const dir = fx.dir + (Math.random() - 0.5) * (air ? 0.28 : 0.85);
+        const vel = new THREE.Vector3(Math.cos(dir) * speed, air ? 8 : 30 + Math.random() * 30, Math.sin(dir) * speed);
+        this.add(fx.kind, fx.color, new THREE.Vector3(fx.x, height, fx.y), vel, air ? 0.82 : 1.25,
+          note ? 23 : steam ? 24 : 9, steam ? 26 : note ? 0 : -56);
       }
     }
 
-    // move, fade, grow
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i];
       b.age += dt;
       const k = b.age / b.life;
       if (k >= 1) {
         b.s.removeFromParent();
-        (b.s.material as THREE.SpriteMaterial).dispose();
+        this.spare.push(b.s);
         this.bits.splice(i, 1);
         continue;
       }
-      b.vel.y += b.g * dt;
-      b.s.position.addScaledVector(b.vel, dt);
-      const m = b.s.material as THREE.SpriteMaterial;
-      m.opacity = (b.kind === 'flash' ? 1 - k : Math.min(1, (1 - k) * 1.6)) * power;
-      m.rotation += b.spin * dt;
-      const grow = b.kind === 'steam' ? 1 + k * 1.8 : b.kind === 'note' ? 1 + Math.sin(k * Math.PI) * 0.2 : 1;
+      const steam = b.kind === 'steam', note = b.kind === 'note';
+      const envelope = Math.sin(k * Math.PI);
+      const travel = -Math.expm1(-0.6 * b.age) / 0.6;
+      b.s.position.copy(b.origin).addScaledVector(b.vel, travel);
+      b.s.position.y += b.g * b.age * b.age / 2;
+      if (steam || note) b.s.position.x += envelope * Math.sin(k * 5 + b.spin) * (note ? 10 : 4);
+      const m = b.s.material;
+      m.opacity = envelope * power * (steam ? 0.56 : 1);
+      m.rotation = note ? Math.sin(k * 5 + b.spin) * 0.3 : b.spin * b.age;
+      const grow = steam ? 0.72 + k * 2 : note ? 1 + envelope * 0.18 : 1 - k * 0.5;
       b.s.scale.setScalar(b.size * grow);
     }
   }
@@ -217,7 +249,10 @@ export class DoneFx {
 
   clear(): void {
     for (const b of this.bits) { b.s.removeFromParent(); (b.s.material as THREE.SpriteMaterial).dispose(); }
+    for (const s of this.spare) s.material.dispose();
+    this.spare.length = 0;
     this.bits = [];
+    this.painted = -1;
     this.burst = false;
     this.spawn = 0;
   }

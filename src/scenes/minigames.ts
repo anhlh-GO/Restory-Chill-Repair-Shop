@@ -1,14 +1,14 @@
 // Repair mini-games on a green PCB: one-stroke trace (soldering), colour flow,
 // rotate-the-tiles. Full-screen overlay, like the reference.
 
-import { type C, rrc, rr, text, button, shade, rng, dist, pill, hand, clamp } from '../core/draw';
+import { type C, rrc, rr, text, button, shade, mix, rng, dist, pill, hand, clamp } from '../core/draw';
+import { ease, follow } from '../core/tween';
 import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
 import { emit } from '../core/fx';
 import { t } from '../core/i18n';
 import type { PuzzleSpec } from '../content/story';
-import { makeAsmrGame } from './asmr';
-import { drawPenArt } from '../content/skins';
+import { makeAsmrGame, drawSolderIron, layer } from './asmr';
 
 export interface MiniHost {
   money: () => number;
@@ -51,15 +51,15 @@ const TRACE_LAYOUTS: { n: number[][]; e: number[][] }[] = [
 
 function traceGame(layout: number, tutorial: boolean): Game {
   const L = TRACE_LAYOUTS[layout % TRACE_LAYOUTS.length];
-  const used = new Set<number>();
+  const used = new Map<number, { from: number; age: number }>();
   let cur = -1;
-  let fx = 0, fy = 0;
+  let fx = NaN, fy = NaN;
   let down = false;
   let steps = 0;
   const deg = L.n.map((_, i) => L.e.filter((e) => e[0] === i || e[1] === i).length);
   const odd = deg.map((d, i) => (d % 2 ? i : -1)).filter((i) => i >= 0);
   const starts = odd.length ? odd : L.n.map((_, i) => i);
-  let iron = { x: 0, y: 0, on: false };
+  let angle = 0.08;
 
   const pos = (i: number, b: Board) => ({ x: b.x + b.w * (0.1 + L.n[i][0] * 0.8), y: b.y + b.h * (0.06 + L.n[i][1] * 0.88) });
   const near = (x: number, y: number, b: Board) => {
@@ -72,11 +72,21 @@ function traceGame(layout: number, tutorial: boolean): Game {
     get sub() { return t('traceSub'); },
     progress: () => used.size / L.e.length,
     solved: () => used.size === L.e.length,
+    update(dt, b) {
+      for (const edge of used.values()) edge.age += dt;
+      const grip = follow(20, dt);
+      if (used.size === L.e.length) down = false;
+      if (!down) {
+        const x = b.x + b.w * 0.43, y = b.y + b.h - 24 * view.U;
+        fx = Number.isNaN(fx) ? x : fx + (x - fx) * grip;
+        fy = Number.isNaN(fy) ? y : fy + (y - fy) * grip;
+      }
+      angle += ((down ? 0.86 + (fx - b.x) / b.w * 0.3 : 0.08) - angle) * grip;
+    },
     down(x, y, b) {
       if (used.size === L.e.length) return;
       const i = near(x, y, b);
       fx = x; fy = y; down = true;
-      iron = { x, y, on: true };
       if (i < 0) return;
       if (!starts.includes(i)) { sfx.error(); haptic(30); return; }
       reset();
@@ -86,23 +96,22 @@ function traceGame(layout: number, tutorial: boolean): Game {
     },
     move(x, y, b) {
       fx = x; fy = y;
-      iron.x = x; iron.y = y;
       if (!down || cur < 0) return;
       const i = near(x, y, b);
       if (i < 0 || i === cur) return;
       const ei = L.e.findIndex((e, k) => !used.has(k) && ((e[0] === cur && e[1] === i) || (e[1] === cur && e[0] === i)));
       if (ei < 0) return;
-      used.add(ei);
+      used.set(ei, { from: cur, age: 0 });
       cur = i;
       steps++;
       sfx.connect(steps * 2);
       haptic(10);
       const p = pos(i, b);
-      emit('spark', p.x, p.y, 10, { color: ['#ffe28a', '#ffffff', '#ffb347'], speed: 140, size: 5 });
+      emit('spark', p.x, p.y, 4, { color: ['#ffe28a', '#ffffff', '#ffb347'], speed: 100 * view.U, size: 4 * view.U, life: 0.45 });
+      emit('steam', p.x, p.y, 3, { color: '#edf5ff', speed: 38 * view.U, size: 4 * view.U, spread: 1.1, life: 0.9 });
     },
     up() {
       down = false;
-      iron.on = false;
       if (cur >= 0 && used.size < L.e.length) { sfx.error(); reset(); }
     },
     draw(c, b, time) {
@@ -110,18 +119,26 @@ function traceGame(layout: number, tutorial: boolean): Game {
       L.e.forEach((e, k) => {
         const a = pos(e[0], b), z = pos(e[1], b);
         c.lineCap = 'round';
-        if (used.has(k)) {
-          c.strokeStyle = 'rgba(160,220,255,0.35)';
-          c.lineWidth = 14 * view.U;
-          c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(z.x, z.y); c.stroke();
-          c.strokeStyle = '#f4f8ff';
+        const edge = used.get(k);
+        if (edge) {
+          // Silver solder cools in the direction of the player's stroke.
+          const reverse = edge.from !== e[0];
+          const hot = clamp(1 - edge.age * 2, 0, 1);
+          const metal = c.createLinearGradient(a.x, a.y, z.x, z.y);
+          metal.addColorStop(0, mix('#becbd9', '#ffb863', hot * (reverse ? 1 : 0.3)));
+          metal.addColorStop(1, mix('#f2f7ff', '#ffb863', hot * (reverse ? 0.3 : 1)));
+          c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(z.x, z.y);
+          c.strokeStyle = '#174033'; c.lineWidth = 9 * view.U; c.stroke();
+          c.strokeStyle = metal; c.lineWidth = 6.8 * view.U; c.stroke();
+          c.strokeStyle = '#ffffffaa'; c.lineWidth = 1.6 * view.U; c.stroke();
+        } else {
+          c.strokeStyle = '#2e382a';
           c.lineWidth = 6 * view.U;
           c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(z.x, z.y); c.stroke();
-        } else {
-          c.strokeStyle = '#c8873a';
-          c.lineWidth = 4 * view.U;
+          c.strokeStyle = '#ebb36f';
+          c.lineWidth = 3.8 * view.U;
           c.setLineDash([3 * view.U, 7 * view.U]);
-          c.lineDashOffset = -time * 12;
+          c.lineDashOffset = -time * 12 * view.U;
           c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(z.x, z.y); c.stroke();
           c.setLineDash([]);
         }
@@ -138,11 +155,16 @@ function traceGame(layout: number, tutorial: boolean): Game {
         const p = pos(i, b);
         const r = 11 * view.U;
         const lit = i === cur || L.e.some((e, k) => used.has(k) && (e[0] === i || e[1] === i));
-        c.fillStyle = lit ? '#dfe9f5' : '#b8682b';
+        c.fillStyle = '#112e24';
+        c.beginPath(); c.arc(p.x, p.y + 1.5 * view.U, r * 1.1, 0, Math.PI * 2); c.fill();
+        const pad = c.createRadialGradient(p.x - r * 0.4, p.y - r * 0.55, 0, p.x, p.y, r);
+        pad.addColorStop(0, lit ? '#fff' : '#fff4cd');
+        pad.addColorStop(0.62, lit ? '#d5e3f6' : '#e5ab5d');
+        pad.addColorStop(0.88, lit ? '#79879c' : '#a96427');
+        pad.addColorStop(1, lit ? '#eff6ff' : '#f7cc78');
+        c.fillStyle = pad;
         c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
-        c.fillStyle = lit ? '#ffffff' : '#e7a564';
-        c.beginPath(); c.arc(p.x, p.y, r * 0.65, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#5a2d10';
+        c.fillStyle = lit ? '#546372' : '#5a2d10';
         c.beginPath(); c.arc(p.x, p.y, r * 0.28, 0, Math.PI * 2); c.fill();
         if (cur < 0 && starts.includes(i) && (tutorial || starts.length < L.n.length)) {
           const pulse = 0.5 + 0.5 * Math.sin(time * 5);
@@ -156,8 +178,7 @@ function traceGame(layout: number, tutorial: boolean): Game {
         text(c, t('startHere'), p.x, p.y - 34 * view.U, 14 * view.U, '#ffe9a8', { font: 'bold' });
       }
       // soldering iron
-      const ix = iron.on ? iron.x : b.x + b.w * 0.3, iy = iron.on ? iron.y : b.y + b.h - 18 * view.U;
-      drawIron(c, ix, iy, iron.on ? -0.5 : -1.45, b);
+      if (!Number.isNaN(fx)) drawSolderIron(c, fx, fy, angle, down && cur >= 0, b, time);
     },
     hint(c, b, time) {
       if (cur >= 0) return;
@@ -165,43 +186,6 @@ function traceGame(layout: number, tutorial: boolean): Game {
       hand(c, p.x + 4, p.y + 6 + Math.sin(time * 6) * 4, view.U * 1.1, 0);
     },
   };
-}
-
-function drawIron(c: C, x: number, y: number, ang: number, b: Board): void {
-  const U = view.U;
-  // cable
-  c.strokeStyle = '#1e1f24';
-  c.lineWidth = 4 * U;
-  c.beginPath();
-  const th = ang + Math.PI / 2;
-  const ex = x - 146 * U * Math.sin(th), ey = y + 146 * U * Math.cos(th);
-  c.moveTo(ex, ey);
-  c.bezierCurveTo(ex + 40 * U, ey + 80 * U, b.x + b.w + 10, b.y + b.h - 40, b.x + b.w + 30, b.y + b.h + 30);
-  c.stroke();
-  if (drawPenArt(c, 'tool_solder_iron', x, y, ang + Math.PI, 150 * U, 12 * U)) {
-    c.fillStyle = 'rgba(255,200,120,0.5)';
-    c.beginPath(); c.arc(x, y, 6 * U, 0, Math.PI * 2); c.fill();
-    return;
-  }
-  c.save();
-  c.translate(x, y);
-  c.rotate(ang + Math.PI / 2);
-  // tip
-  c.fillStyle = '#c9ccd2';
-  c.beginPath(); c.moveTo(0, 0); c.lineTo(-3 * U, 26 * U); c.lineTo(3 * U, 26 * U); c.closePath(); c.fill();
-  c.fillStyle = '#8e939c';
-  c.fillRect(-4 * U, 26 * U, 8 * U, 30 * U);
-  // handle
-  const g = c.createLinearGradient(-9 * U, 0, 9 * U, 0);
-  g.addColorStop(0, '#a83f12'); g.addColorStop(0.4, '#ff7a33'); g.addColorStop(1, '#8a300a');
-  c.fillStyle = g;
-  c.beginPath(); rr(c, -9 * U, 56 * U, 18 * U, 90 * U, 8 * U); c.fill();
-  c.fillStyle = 'rgba(0,0,0,0.25)';
-  for (let i = 0; i < 5; i++) c.fillRect(-9 * U, (66 + i * 8) * U, 18 * U, 2.5 * U);
-  c.restore();
-  // hot tip glow
-  c.fillStyle = 'rgba(255,200,120,0.5)';
-  c.beginPath(); c.arc(x, y, 6 * U, 0, Math.PI * 2); c.fill();
 }
 
 // ---------------- flow ----------------
@@ -229,7 +213,7 @@ function flowGame(gi: number): Game {
   const paths: Record<string, [number, number][]> = {};
   colors.forEach((k) => (paths[k] = []));
   let active: string | null = null;
-  let flashT = 0;
+  const flash = new Map<string, number>();
 
   const isEnd = (x: number, y: number) => colors.find((k) => ends[k].some(([a, b]) => a === x && b === y)) ?? null;
   const complete = (k: string) => {
@@ -255,6 +239,12 @@ function flowGame(gi: number): Game {
     get sub() { return t('flowSub'); },
     progress: () => colors.filter(complete).length / colors.length,
     solved: () => colors.every(complete),
+    update(dt) {
+      for (const [k, t] of flash) {
+        if (t <= dt) flash.delete(k);
+        else flash.set(k, t - dt);
+      }
+    },
     down(px, py, b) {
       const cell = cellAt(px, py, b);
       if (!cell) return;
@@ -298,13 +288,12 @@ function flowGame(gi: number): Game {
         haptic(18);
         const g = grid(b);
         emit('spark', g.x + (x + 0.5) * g.s, g.y + (y + 0.5) * g.s, 12, { color: [FLOW_COL[active], '#fff'], speed: 150, size: 6 });
-        flashT = 0.3;
+        flash.set(active, 0.38);
       } else sfx.connect(p.length);
     },
     up() { active = null; },
     draw(c, b, time) {
       const g = grid(b);
-      flashT = Math.max(0, flashT - 1 / 60);
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         c.fillStyle = 'rgba(0,30,15,0.35)';
         c.beginPath(); rrc(c, g.x + (x + 0.5) * g.s, g.y + (y + 0.5) * g.s, g.s - 6, g.s - 6, 6); c.fill();
@@ -328,19 +317,35 @@ function flowGame(gi: number): Game {
           c.fillStyle = `${col}33`;
           p.forEach(([x, y]) => { c.beginPath(); rrc(c, g.x + (x + 0.5) * g.s, g.y + (y + 0.5) * g.s, g.s - 6, g.s - 6, 6); c.fill(); });
         }
-        c.strokeStyle = col; c.globalAlpha = 0.35; c.lineWidth = g.s * 0.42; trace(); c.stroke();
-        c.globalAlpha = 1; c.lineWidth = g.s * 0.24; trace(); c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = g.s * 0.06;
-        c.setLineDash([g.s * 0.12, g.s * 0.16]); c.lineDashOffset = -time * 30; trace(); c.stroke(); c.setLineDash([]);
+        c.save();
+        c.translate(0, g.s * 0.035);
+        c.strokeStyle = 'rgba(0,16,24,0.48)'; c.lineWidth = g.s * 0.3; trace(); c.stroke();
+        c.restore();
+        c.strokeStyle = shade(col, -0.35); c.lineWidth = g.s * 0.26; trace(); c.stroke();
+        c.strokeStyle = col; c.lineWidth = g.s * 0.21; c.stroke();
+        c.save();
+        c.translate(-g.s * 0.022, -g.s * 0.042);
+        c.strokeStyle = 'rgba(255,255,255,0.33)'; c.lineWidth = g.s * 0.047; trace(); c.stroke();
+        c.restore();
+        if (done) {
+          c.save();
+          c.strokeStyle = '#fff'; c.lineWidth = g.s * 0.07;
+          c.globalAlpha *= 0.38 + (flash.get(k) ?? 0) * 1.4;
+          c.setLineDash([g.s * 0.24, g.s * 1.05]); c.lineDashOffset = -time * g.s * 1.65;
+          trace(); c.stroke();
+          c.restore();
+        }
       }
       for (const k of colors) for (const [x, y] of ends[k]) {
         const cx = g.x + (x + 0.5) * g.s, cy = g.y + (y + 0.5) * g.s, r = g.s * 0.3;
         c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(cx - 1, cy + 3, r, 0, Math.PI * 2); c.fill();
         c.fillStyle = shade(FLOW_COL[k], -0.3); c.beginPath(); c.arc(cx, cy + 2, r, 0, Math.PI * 2); c.fill();
         const gg = c.createRadialGradient(cx - r * 0.3, cy - r * 0.4, 1, cx, cy, r);
-        gg.addColorStop(0, shade(FLOW_COL[k], 0.45)); gg.addColorStop(1, FLOW_COL[k]);
+        gg.addColorStop(0, shade(FLOW_COL[k], 0.55)); gg.addColorStop(0.62, FLOW_COL[k]); gg.addColorStop(1, shade(FLOW_COL[k], -0.32));
         c.fillStyle = gg; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#f3e0a0'; c.lineWidth = 2; c.stroke();
+        c.strokeStyle = '#f3e0a0'; c.lineWidth = 2 * view.U; c.stroke();
+        c.fillStyle = '#ffffff9c';
+        c.beginPath(); c.ellipse(cx - r * 0.34, cy - r * 0.46, r * 0.28, r * 0.13, -0.65, 0, Math.PI * 2); c.fill();
       }
     },
     hint(c, b, time) {
@@ -392,6 +397,7 @@ function rotateGame(size: number, seed: number): Game {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!base[y][x]) base[y][x] = shapes[Math.floor(r() * 3)];
   const rot: number[][] = base.map((row) => row.map(() => Math.floor(r() * 4)));
   const anim: number[][] = rot.map((row) => row.map((v) => v));
+  const velocity = rot.map((row) => row.map(() => 0));
   // make sure it does not start solved
   rot[path[0][1]][path[0][0]] = (rot[path[0][1]][path[0][0]] + 1) % 4 || 1;
   anim[path[0][1]][path[0][0]] = rot[path[0][1]][path[0][0]];
@@ -420,6 +426,7 @@ function rotateGame(size: number, seed: number): Game {
     }
   };
   flood();
+  const energy = rot.map((row, y) => row.map((_, x) => Number(powered.has(`${x},${y}`))));
   const lit = () => powered.has(`${n - 1},${tr}`) && !!(mask(n - 1, tr) & 2);
   const grid = (b: Board) => {
     const s = Math.min((b.w - 70 * view.U) / n, (b.h - 30 * view.U) / n);
@@ -434,6 +441,19 @@ function rotateGame(size: number, seed: number): Game {
       return lit() ? 1 : Math.min(0.95, k / path.length);
     },
     solved: lit,
+    update(dt) {
+      // Critically damped detent. Repeated taps change the target without
+      // resetting angular velocity. Power follows the metal into alignment.
+      const w = 30, decay = Math.exp(-w * dt);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const delta = anim[y][x] - rot[y][x];
+        const impulse = (velocity[y][x] + w * delta) * dt;
+        anim[y][x] = rot[y][x] + (delta + impulse) * decay;
+        velocity[y][x] = (velocity[y][x] - w * impulse) * decay;
+        const contact = powered.has(`${x},${y}`) && Math.abs(delta) < 0.25;
+        energy[y][x] += (Number(contact) - energy[y][x]) * follow(22, dt);
+      }
+    },
     down(px, py, b) {
       if (lit()) return;
       const g = grid(b);
@@ -456,29 +476,36 @@ function rotateGame(size: number, seed: number): Game {
     draw(c, b, time) {
       const g = grid(b);
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-        anim[y][x] += (rot[y][x] - anim[y][x]) * 0.3;
         const cx = g.x + (x + 0.5) * g.s, cy = g.y + (y + 0.5) * g.s;
-        const on = powered.has(`${x},${y}`);
-        c.fillStyle = 'rgba(0,30,15,0.4)';
-        c.beginPath(); rrc(c, cx, cy, g.s - 5, g.s - 5, 7); c.fill();
+        const charge = energy[y][x];
+        const edge = g.s - 5 * view.U;
+        c.fillStyle = '#0e352d';
+        c.beginPath(); rrc(c, cx, cy + 2 * view.U, edge, edge, 7 * view.U); c.fill();
+        c.fillStyle = '#1b513f';
+        c.beginPath(); rrc(c, cx, cy, edge, edge, 7 * view.U); c.fill();
+        c.strokeStyle = '#b1f3cd44'; c.lineWidth = view.U; c.stroke();
         c.save();
         c.translate(cx, cy);
         c.rotate(anim[y][x] * Math.PI / 2);
         const m = base[y][x];
         c.lineCap = 'round';
+        c.beginPath();
         for (let d = 0; d < 4; d++) {
           if (!(m & (1 << d))) continue;
           const ex = DIRS[d][0] * g.s / 2, ey = DIRS[d][1] * g.s / 2;
-          if (on) {
-            c.strokeStyle = 'rgba(255,230,120,0.4)'; c.lineWidth = g.s * 0.3;
-            c.beginPath(); c.moveTo(0, 0); c.lineTo(ex, ey); c.stroke();
-          }
-          c.strokeStyle = on ? '#ffe680' : '#c8873a';
-          c.lineWidth = g.s * 0.14;
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(ex, ey); c.stroke();
+          c.moveTo(0, 0); c.lineTo(ex, ey);
         }
-        c.fillStyle = on ? '#fff3b0' : '#e7a564';
+        if (charge > 0.01) {
+          c.strokeStyle = `rgba(255,217,96,${charge * (0.24 + 0.06 * Math.sin(time * 4))})`;
+          c.lineWidth = g.s * 0.32; c.stroke();
+        }
+        c.strokeStyle = mix('#7f4c26', '#f2ad40', charge); c.lineWidth = g.s * 0.17; c.stroke();
+        c.strokeStyle = mix('#d69350', '#ffe680', charge); c.lineWidth = g.s * 0.125; c.stroke();
+        c.strokeStyle = mix('#e7af72', '#fff8bb', charge); c.lineWidth = g.s * 0.046; c.stroke();
+        c.fillStyle = mix('#e7a564', '#fff3b0', charge);
         c.beginPath(); c.arc(0, 0, g.s * 0.12, 0, Math.PI * 2); c.fill();
+        c.fillStyle = mix('#593e23', '#fffad3', charge);
+        c.beginPath(); c.arc(0, 0, g.s * 0.047, 0, Math.PI * 2); c.fill();
         c.restore();
       }
       // battery (source) on the left
@@ -501,7 +528,6 @@ function rotateGame(size: number, seed: number): Game {
       c.strokeStyle = on ? '#ffd84a' : '#9aa1a8'; c.lineWidth = 2; c.stroke();
       c.fillStyle = '#9aa1a8';
       c.fillRect(lx - 7 * view.U, ly + 9 * view.U, 14 * view.U, 9 * view.U);
-      void time;
     },
     hint(c, b, time) {
       const g = grid(b);
@@ -515,6 +541,73 @@ function rotateGame(size: number, seed: number): Game {
 
 // ---------------- host ----------------
 
+/** The grain, plated holes and silk screen stay fixed under the puzzle. */
+function paintSurface(c: C, w: number, h: number, mat: boolean): void {
+  const U = view.U, m = 12 * U;
+  c.save();
+  c.translate(m, m);
+  const frame = c.createLinearGradient(0, 0, w, h);
+  frame.addColorStop(0, '#bac2c7');
+  frame.addColorStop(0.19, '#727d8b');
+  frame.addColorStop(0.43, '#dee0dc');
+  frame.addColorStop(0.75, '#7c8896');
+  frame.addColorStop(1, '#505969');
+  c.fillStyle = '#070d156e';
+  c.beginPath(); rr(c, -4 * U, -U, w + 12 * U, h + 12 * U, 18 * U); c.fill();
+  c.fillStyle = frame;
+  c.beginPath(); rr(c, -6 * U, -6 * U, w + 12 * U, h + 12 * U, 18 * U); c.fill();
+  c.beginPath(); rr(c, 0, 0, w, h, 14 * U); c.clip();
+  const base = c.createRadialGradient(w * 0.24, h * 0.15, 0, w * 0.32, h * 0.25, h);
+  base.addColorStop(0, mat ? '#424c5b' : '#398363');
+  base.addColorStop(0.6, mat ? '#303945' : '#226745');
+  base.addColorStop(1, mat ? '#242a34' : '#15473b');
+  c.fillStyle = base;
+  c.fillRect(0, 0, w, h);
+  const r = rng(312);
+  for (let i = 0; i < 3500; i++) {
+    c.fillStyle = i % 2 ? '#fff1db10' : '#06140d11';
+    c.fillRect(r() * w, r() * h, (0.6 + r()) * U, U * 0.7);
+  }
+  if (mat) {
+    c.strokeStyle = '#d7ecff12';
+    c.lineWidth = 0.8 * U;
+    c.beginPath();
+    for (let x = 16 * U; x < w; x += 24 * U) { c.moveTo(x, 0); c.lineTo(x, h); }
+    for (let y = 16 * U; y < h; y += 24 * U) { c.moveTo(0, y); c.lineTo(w, y); }
+    c.stroke();
+  } else {
+    // Bundles of buried, 45-degree copper runs terminate at plated vias.
+    c.lineCap = c.lineJoin = 'round';
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) { c.translate(w, h); c.rotate(Math.PI); }
+      for (let i = 0; i < 7; i++) {
+        const y = (i + 0.5) * h / 7;
+        const reach = (24 + r() * 25) * U;
+        for (let n = 0; n < 3; n++) {
+          const a = y + n * 6 * U, x = reach - n * 3 * U;
+          c.strokeStyle = '#a5deaa33'; c.lineWidth = 2 * U;
+          c.beginPath(); c.moveTo(0, a); c.lineTo(x - 11 * U, a); c.lineTo(x, a + 11 * U);
+          c.lineTo(x + 9 * U, a + 11 * U); c.stroke();
+          c.strokeStyle = '#c5dfb261'; c.lineWidth = 1.1 * U;
+          c.beginPath(); c.arc(x + 11 * U, a + 11 * U, 1.8 * U, 0, Math.PI * 2); c.stroke();
+        }
+      }
+      c.restore();
+    }
+    for (const x of [m, w - m]) for (const y of [m, h - m]) {
+      const brass = c.createLinearGradient(x, y - 6 * U, x, y + 6 * U);
+      brass.addColorStop(0, '#fff0b0'); brass.addColorStop(1, '#af782b');
+      c.fillStyle = brass; c.beginPath(); c.arc(x, y, 5.5 * U, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#132622'; c.beginPath(); c.arc(x, y, 3 * U, 0, Math.PI * 2); c.fill();
+    }
+    text(c, 'REV 1.3', w - 37 * U, h - 14 * U, 9 * U, 'rgba(220,255,220,0.45)', { font: 'bold' });
+  }
+  c.strokeStyle = '#0e191e58'; c.lineWidth = 3.2 * U;
+  c.beginPath(); rr(c, 0, 0, w, h, 14 * U); c.stroke();
+  c.restore();
+}
+
 export class Minigame {
   game: Game;
   host: MiniHost;
@@ -526,6 +619,8 @@ export class Minigame {
   winT = -1;
   closing = false;
   btnDown = false;
+  private progress = 0;
+  private surface = layer();
 
   constructor(spec: PuzzleSpec, host: MiniHost) {
     this.host = host;
@@ -554,12 +649,13 @@ export class Minigame {
     this.hintT = Math.max(0, this.hintT - dt);
     this.open = Math.min(1, this.open + dt * 4);
     this.game.update?.(dt, this.board());
+    this.progress += (this.game.progress() - this.progress) * follow(17, dt);
     if (this.winT < 0 && this.game.solved()) {
       this.winT = 0;
       sfx.success();
       haptic(40);
       const b = this.board();
-      for (let i = 0; i < 4; i++) emit('spark', b.x + b.w * (0.2 + i * 0.2), b.y + b.h * 0.5, 8, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 220, size: 7 });
+      for (let i = 0; i < 4; i++) emit('spark', b.x + b.w * (0.2 + i * 0.2), b.y + b.h * 0.5, 4, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 155 * view.U, size: 6 * view.U });
     }
     if (this.winT >= 0) {
       this.winT += dt;
@@ -569,10 +665,15 @@ export class Minigame {
 
   draw(c: C): void {
     const { W, H, U } = view;
-    const a = this.open;
+    const leave = ease.smooth(clamp((this.winT - 0.68) / 0.22, 0, 1));
+    const a = ease.outCubic(this.open) * (1 - leave);
+    if (a <= 0) return;
     c.save();
     c.globalAlpha = a;
-    c.fillStyle = '#121518';
+    const room = c.createRadialGradient(W * 0.38, H * 0.33, 0, W * 0.46, H * 0.4, H * 0.67);
+    room.addColorStop(0, '#343c47');
+    room.addColorStop(1, '#10151c');
+    c.fillStyle = room;
     c.fillRect(0, 0, W, H);
     const top = view.top + 36 * U;
     text(c, this.game.title ?? this.host.title, 18 * U, top, 20 * U, '#f4f1ea', { font: 'bold', align: 'left' });
@@ -582,54 +683,24 @@ export class Minigame {
     c.fillStyle = '#2a2e33';
     c.beginPath(); rrc(c, W / 2, top + 52 * U, pw, 7 * U, 4 * U); c.fill();
     c.fillStyle = '#e5a34a';
-    const pk = clamp(this.game.progress(), 0, 1);
+    const pk = clamp(this.progress, 0, 1);
     if (pk > 0) { c.beginPath(); rr(c, W / 2 - pw / 2, top + 52 * U - 3.5 * U, pw * pk, 7 * U, 4 * U); c.fill(); }
 
     const b = this.board();
     c.save();
-    c.translate(0, (1 - a) * 40 * U);
-    // board frame
-    c.fillStyle = '#9aa3ad';
-    c.beginPath(); rrc(c, b.x + b.w / 2, b.y + b.h / 2, b.w + 12 * U, b.h + 12 * U, 18 * U); c.fill();
-    if (this.game.skin === 'mat') {
-      // hands-on jobs sit on a dark rubber work mat with a faint grid
-      const g = c.createLinearGradient(0, b.y, 0, b.y + b.h);
-      g.addColorStop(0, '#3a4250'); g.addColorStop(1, '#2a303b');
-      c.fillStyle = g;
-      c.beginPath(); rrc(c, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, 14 * U); c.fill();
-      c.save();
-      c.beginPath(); rrc(c, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, 14 * U); c.clip();
-      c.strokeStyle = 'rgba(255,255,255,0.05)';
-      c.lineWidth = 1;
-      for (let x = b.x + 16 * U; x < b.x + b.w; x += 24 * U) { c.beginPath(); c.moveTo(x, b.y); c.lineTo(x, b.y + b.h); c.stroke(); }
-      for (let y = b.y + 16 * U; y < b.y + b.h; y += 24 * U) { c.beginPath(); c.moveTo(b.x, y); c.lineTo(b.x + b.w, y); c.stroke(); }
-      c.restore();
-    } else {
-      const g = c.createLinearGradient(0, b.y, 0, b.y + b.h);
-      g.addColorStop(0, '#2c7b4c'); g.addColorStop(1, '#1d5c37');
-      c.fillStyle = g;
-      c.beginPath(); rrc(c, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, 14 * U); c.fill();
-      // silk-screen decoration
-      c.strokeStyle = 'rgba(200,255,200,0.12)';
-      c.lineWidth = 1.5;
-      for (let i = 0; i < 8; i++) {
-        c.beginPath();
-        c.moveTo(b.x + 10, b.y + 20 + i * b.h / 8);
-        c.lineTo(b.x + 30 + (i % 3) * 10, b.y + 20 + i * b.h / 8);
-        c.lineTo(b.x + 30 + (i % 3) * 10, b.y + 40 + i * b.h / 8);
-        c.stroke();
-      }
-      for (const [x, y] of [[b.x + 12, b.y + 12], [b.x + b.w - 12, b.y + 12], [b.x + 12, b.y + b.h - 12], [b.x + b.w - 12, b.y + b.h - 12]]) {
-        c.fillStyle = '#d9b15a'; c.beginPath(); c.arc(x, y, 5 * U, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#1d3a28'; c.beginPath(); c.arc(x, y, 2.4 * U, 0, Math.PI * 2); c.fill();
-      }
-      text(c, 'REV 1.3', b.x + b.w - 34 * U, b.y + b.h - 14 * U, 9 * U, 'rgba(220,255,220,0.3)', { font: 'bold' });
-    }
+    c.translate(0, ((1 - ease.settle(this.open)) * 36 + leave * 18) * U);
+    const m = 12 * U, w = b.w + 2 * m, h = b.h + 2 * m;
+    const plate = this.surface(`${w}x${h}@${U}`, w, h, (ctx) => paintSurface(ctx, b.w, b.h, this.game.skin === 'mat'));
+    c.drawImage(plate, b.x - m, b.y - m, w, h);
     this.game.draw(c, b, this.time);
     if (this.winT >= 0) {
-      c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.35 - this.winT * 0.5)})`;
+      const x = b.x - b.w * 0.5 + b.w * 2 * ease.smooth(Math.min(1, this.winT / 0.73));
+      const shine = c.createLinearGradient(x - b.w * 0.28, b.y, x + b.w * 0.24, b.y + b.h * 0.09);
+      shine.addColorStop(0, '#d3ffff00'); shine.addColorStop(0.5, '#e3fffb45'); shine.addColorStop(1, '#d3ffff00');
+      c.fillStyle = shine;
       c.beginPath(); rrc(c, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, 14 * U); c.fill();
-      pill(c, W / 2, b.y + b.h / 2, t('repaired'), 18 * U, Math.min(1, this.winT * 4));
+      const arrive = ease.outCubic(Math.min(1, this.winT * 4));
+      pill(c, W / 2, b.y + b.h / 2 + (1 - arrive) * 10 * U, t('repaired'), 18 * U, a * arrive);
     } else if ((this.host.tutorial && this.idle > 1.2) || this.hintT > 0) {
       c.save();
       c.globalAlpha *= this.host.tutorial ? 1 : Math.min(1, this.hintT * 2);

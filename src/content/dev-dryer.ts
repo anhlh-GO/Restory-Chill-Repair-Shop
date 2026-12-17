@@ -276,8 +276,8 @@ const upper: PartDef = {
   shape: UPPER, needs: ['s1', 's2', 's3', 's4', 'nozzle', 'rear'], tool: 'brush', elev: 18, thick: 36, round: 34, body: shade(RED, -0.18),
   bumps: [
     { kind: 'cyl', x: COOL[0], y: COOL[1], w: 10, height: 3.5, color: '#9fdcf7' },
-    { kind: 'box', x: SPEED[0], y: SPEED[1], w: 7, h: 8, height: 3.5, color: GOLD, metal: true },
-    { kind: 'box', x: HEAT[0], y: HEAT[1], w: 7, h: 8, height: 3.5, color: GOLD, metal: true },
+    { kind: 'box', x: SPEED[0], y: SPEED[1], w: 7, h: 8, angle: HA, height: 3.5, color: GOLD, metal: true },
+    { kind: 'box', x: HEAT[0], y: HEAT[1], w: 7, h: 8, angle: HA, height: 3.5, color: GOLD, metal: true },
   ],
   draw(c, s) {
     slab(c, UPPER, RED, BY - 33, 120, { depth: 10, shadow: 0 });
@@ -353,7 +353,7 @@ const upper: PartDef = {
 const NOZZLE = shapeFrom(roundedPts([[-26, -34, 6], [20, -17, 6], [28, -14, 3], [28, 14, 3], [20, 17, 6], [-26, 34, 6]]));
 const nozzle: PartDef = {
   id: 'nozzle', name: { en: 'Concentrator Nozzle', vi: 'Đầu thổi' }, side: 'A', z: 6, x: 104, y: BY, w: 54, h: 68, icon: '🔺',
-  shape: NOZZLE, elev: -14, thick: 60, round: 30, body: shade(CHAR, -0.2),
+  shape: NOZZLE, fitting: 'nozzle', elev: -14, thick: 60, round: 30, body: shade(CHAR, -0.2),
   draw(c) {
     slab(c, NOZZLE, CHAR, -34, 34, { depth: 8, shadow: 0 });
     c.save();
@@ -379,7 +379,7 @@ const nozzle: PartDef = {
 const REAR = rrPath(0, 0, 14, 86, 7);
 const rear: PartDef = {
   id: 'rear', name: { en: 'Rear Cap', vi: 'Nắp sau' }, side: 'A', z: 6, x: -100, y: BY, w: 14, h: 90, icon: '⭕',
-  shape: REAR, needs: ['filter'], elev: -11, thick: 54, round: 7, mat: 'metal', body: '#9aa0a8',
+  shape: REAR, fitting: 'collar', needs: ['filter'], elev: -11, thick: 54, round: 7, mat: 'metal', body: '#9aa0a8',
   draw(c) {
     const g = c.createLinearGradient(0, -45, 0, 45);
     g.addColorStop(0, '#6a6e76'); g.addColorStop(0.28, '#ffffff'); g.addColorStop(0.5, CHROME); g.addColorStop(1, '#5a5e66');
@@ -395,7 +395,7 @@ const rear: PartDef = {
 const FILTER = ellPath(0, 0, 16, 34);
 const filter: PartDef = {
   id: 'filter', name: { en: 'Intake Filter', vi: 'Lưới lọc gió' }, side: 'A', z: 7, x: -112, y: BY, w: 32, h: 68, icon: '⚪',
-  shape: FILTER, tool: 'brush', elev: -7, thick: 46, round: 16, mat: 'metal', body: '#4a4e57',
+  shape: FILTER, fitting: 'intake', tool: 'brush', elev: -7, thick: 46, round: 16, mat: 'metal', body: '#4a4e57',
   draw(c) {
     c.fillStyle = '#26282e'; c.fill(FILTER);
     c.save();
@@ -416,8 +416,8 @@ const filter: PartDef = {
   },
 };
 
-// The air overlay is painted on the gadget's top plane; the slot sits lower down, so aim a bit below the axis.
-const TIP = { x: 134, y: BY + 34 };
+// Air and glow share the actual mouth of the nozzle in both renderers.
+const TIP = { x: 132, y: BY };
 
 export const dryer: DeviceDef = {
   id: 'dryer',
@@ -432,22 +432,25 @@ export const dryer: DeviceDef = {
     // warm glow at the slot + rippling air lines
     c.save();
     c.globalAlpha = k;
-    const g = c.createRadialGradient(TIP.x, TIP.y, 4, TIP.x, TIP.y, 60);
-    g.addColorStop(0, 'rgba(255,170,60,0.75)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+    const g = c.createRadialGradient(TIP.x + 12, TIP.y, 2, TIP.x + 12, TIP.y, 48);
+    g.addColorStop(0, 'rgba(255,182,86,0.48)'); g.addColorStop(1, 'rgba(255,120,40,0)');
     c.fillStyle = g;
     c.beginPath(); c.arc(TIP.x, TIP.y, 60, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.8)';
-    c.lineWidth = 2.5; c.lineCap = 'round';
-    for (let i = 0; i < 4; i++) {
-      const ph = (t * 1.6 + i * 0.25) % 1;
-      const y = TIP.y - 20 + i * 13;
-      c.globalAlpha = k * (1 - ph);
+    c.strokeStyle = 'rgba(255,245,223,0.85)';
+    c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const ph = (t * (1.36 + 0.08 * i) + i * 0.2) % 1;
+      const x = TIP.x + ph * 70;
+      const y = TIP.y + (i - 2) * (4 + 6 * ph);
+      const ripple = Math.sin(8 * t + i) * (1 + ph * 4);
+      c.lineWidth = 1 + ph;
+      c.globalAlpha = k * Math.sin(Math.PI * ph);
       c.beginPath();
-      c.moveTo(TIP.x + ph * 60, y);
-      c.quadraticCurveTo(TIP.x + 15 + ph * 60, y - 5, TIP.x + 30 + ph * 60, y);
+      c.moveTo(x, y);
+      c.bezierCurveTo(x + 14, y + ripple, x + 18, y - ripple, x + 32, y - 3);
       c.stroke();
     }
     c.restore();
   },
-  workFx: { kind: 'steam', x: TIP.x, y: TIP.y, color: '#ffd9a0', dir: 0 },
+  workFx: { kind: 'steam', x: TIP.x, y: TIP.y, height: 16, color: '#ffd9a0', dir: 0 },
 };

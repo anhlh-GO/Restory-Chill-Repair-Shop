@@ -2,8 +2,7 @@
 // gadget fully assembled (both faces, rounded underside, screen lit) and
 // renders it on a turntable — for shelf thumbnails and the 360° viewer.
 
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { THREE } from './stage';
+import { THREE, lightStudio, disposeObject } from './stage';
 import { PartModel, computeStacks } from './models';
 import type { DeviceDef, DrawState } from '../content/device';
 
@@ -26,16 +25,10 @@ function init(): boolean {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.6;
-  scene.add(new THREE.HemisphereLight(0xfff6ea, 0x5a6690, 0.9));
-  const key = new THREE.DirectionalLight(0xfff0dc, 1.6);
-  key.position.set(-2, 3, 2.5);
+  lightStudio(scene, renderer);
+  const key = new THREE.DirectionalLight(0xfff1e1, 2);
+  key.position.set(3.5, 5, -2);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.6);
-  fill.position.set(2.5, 1, 1.5);
-  scene.add(fill);
   camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   // a little above the front, so the top face and the near side both show
   camera.position.set(0, 2.05, 3.35);
@@ -46,7 +39,11 @@ function init(): boolean {
 /** The repaired gadget assembled, centred on the origin and scaled to fit a unit sphere. */
 function build(dev: DeviceDef): THREE.Group {
   const hit = models.get(dev.id);
-  if (hit) return hit;
+  if (hit) {
+    models.delete(dev.id);
+    models.set(dev.id, hit);
+    return hit;
+  }
   const stacks = computeStacks(dev);
   const inner = new THREE.Group();
   const two = dev.hasBack;
@@ -71,6 +68,12 @@ function build(dev: DeviceDef): THREE.Group {
   const g = new THREE.Group();
   g.add(inner);
   g.scale.setScalar(1 / r);
+  // Shelf pictures already have a 2D cache. Retain only recent 3D viewers.
+  if (models.size >= 3) {
+    const [id, oldest] = models.entries().next().value!;
+    models.delete(id);
+    disposeObject(oldest);
+  }
   models.set(dev.id, g);
   return g;
 }

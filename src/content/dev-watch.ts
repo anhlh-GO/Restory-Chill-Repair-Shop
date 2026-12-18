@@ -323,7 +323,7 @@ const SCREWS: [number, number][] = [[-29, CY - 29], [29, CY - 29], [-29, CY + 29
 const BACK = ellPath(0, 0, 46, 46);
 const backDef: PartDef = {
   id: 'back', name: { en: 'Sensor Back', vi: 'Nắp cảm biến' }, side: 'B', z: 8, x: 0, y: CY, w: 92, h: 92, icon: '💚',
-  shape: BACK, needs: ['w1', 'w2', 'w3', 'w4'], elev: 8, thick: 9, round: 12, body: '#202227',
+  shape: BACK, needs: ['w1', 'w2', 'w3', 'w4'], elev: TH, thick: 5, round: 3, body: '#202227',
   draw(c, s) {
     // matte black polymer, a domed sensor island of dark glass in the middle
     const g = c.createRadialGradient(-14, -16, 4, 0, 0, 46);
@@ -357,7 +357,7 @@ const backDef: PartDef = {
 
 const battery: PartDef = {
   id: 'battery', name: { en: 'Battery', vi: 'Pin' }, side: 'B', z: 5, x: 0, y: CY, w: 54, h: 40, icon: '🔋',
-  shape: rrPath(0, 0, 54, 40, 10), needs: ['back'], elev: 6, thick: 4, round: 3, mat: 'metal', body: '#9aa1aa',
+  shape: rrPath(0, 0, 54, 40, 10), needs: ['back'], elev: TH - 4, thick: 4, round: 3, mat: 'metal', body: '#9aa1aa',
   draw(c, s) {
     // silver Li-Po pouch, label, the protection flex with its leads
     const g = c.createLinearGradient(-27, -20, 27, 20);
@@ -378,7 +378,7 @@ const battery: PartDef = {
 const BOARD = shapeFrom(ellPts(0, 0, 40, 40, 56));
 const board: PartDef = {
   id: 'board', name: { en: 'Main Board', vi: 'Bo mạch chính' }, side: 'B', z: 4, x: 0, y: CY, w: 80, h: 80, icon: '🟩',
-  shape: BOARD, needs: ['battery', 'crown'], elev: 3, thick: 3, mat: 'pcb', body: '#1d5c37',
+  shape: BOARD, needs: ['battery', 'crown'], elev: TH - 7, thick: 3, mat: 'pcb', body: '#1d5c37',
   bumps: [
     { kind: 'cyl', x: 22, y: -16, w: 10, height: 3, color: '#b9bec6', metal: true },
     { kind: 'box', x: -18, y: 14, w: 14, h: 14, height: 3, color: '#d8c49a' },
@@ -425,7 +425,7 @@ export const watch: DeviceDef = {
     strap('strapT', false), strap('strapB', true),
     glassDef, screenDef, crown,
     backDef, battery, board,
-    ...SCREWS.map(([x, y], i) => ({ ...screw(`w${i + 1}`, x, y, 'B', 9), elev: 15 })),
+    ...SCREWS.map(([x, y], i) => ({ ...screw(`w${i + 1}`, x, y, 'B', 9), elev: TH + 4 })),
   ],
   working(c, t, k) {
     c.save();

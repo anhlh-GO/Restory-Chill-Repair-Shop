@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 210">
+<defs>
+  <linearGradient id="enamel">
+    <stop stop-color="#092238"/><stop offset=".19" stop-color="#255377"/><stop offset=".35" stop-color="#79c6d1"/><stop offset=".47" stop-color="#428fa4"/><stop offset=".85" stop-color="#19435d"/><stop offset="1" stop-color="#10243a"/>
+  </linearGradient>
+  <linearGradient id="brass" x2=".25" y2="1">
+    <stop stop-color="#b56123"/><stop offset=".35" stop-color="#fff0a9"/><stop offset=".72" stop-color="#d78d39"/><stop offset="1" stop-color="#86441c"/>
+  </linearGradient>
+  <radialGradient id="light"><stop stop-color="#fffbc7"/><stop offset="1" stop-color="#ffc254" stop-opacity="0"/></radialGradient>
+  <g id="joint">
+    <circle r="10" fill="url(#brass)"/><circle r="5" fill="#36445a"/><path d="M-2 2L2-2" stroke="#bbe2e7"/>
+  </g>
+</defs>
+<ellipse cx="103" cy="192" rx="52" ry="10" fill="#482211" opacity=".35"/>
+<ellipse cx="56" cy="173" rx="81" ry="36" fill="url(#light)"/>
+<g stroke="#432719" stroke-width="2.8" stroke-linejoin="round">
+  <path fill="url(#enamel)" d="M57 182 Q60 162 101 162T146 182V187C144 203 58 201 57 187Z"/>
+  <path fill="none" stroke="url(#brass)" stroke-width="4" d="M59 183C70 195 137 195 144 183"/>
+  <path d="M99 173L140 95 78 45" stroke="#30232a" fill="none" stroke-width="17"/>
+  <path d="M99 173L140 95 78 45" stroke="#487691" fill="none" stroke-width="11"/>
+  <path d="M96 170L136 96 76 48" stroke="#d5faf4" fill="none" stroke-width="3"/>
+  <use href="#joint" x="99" y="170"/><use href="#joint" x="140" y="95"/><use href="#joint" x="78" y="45"/>
+  <g transform="translate(54 86) rotate(31)">
+    <rect x="-13" y="-59" width="26" height="30" rx="8" fill="url(#brass)"/>
+    <path d="M-50 9Q-47-31-14-37H14Q47-31 50 9Z" fill="url(#enamel)"/>
+    <ellipse cy="9" rx="51" ry="14" fill="url(#brass)"/>
+    <ellipse cy="10" rx="46" ry="10" fill="#ffdc72" stroke="#be682d"/>
+    <path d="M-19 7Q0 40 19 7Z" fill="#fff" stroke="#ffffcf"/>
+    <ellipse cy="15" rx="62" ry="42" fill="url(#light)" stroke="none"/>
+  </g>
+</g>
+</svg>

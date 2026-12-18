@@ -1,20 +1,22 @@
+import { handTool, type Wand } from './handTools';
 // Keeps the 3D models of one workbench in sync with the game state and
 // renders them in two passes (behind / in front of the 2D overlays).
 
-import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass, disposeObject } from './stage';
+import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass,renderOnly, disposeObject } from './stage';
 import { animate, ease, follow } from '../core/tween';
-import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, BoxModel, makeBrush, makeSponge, makeCloth, type Stack } from './models';
-import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, makeCleanPad, woodTexture, artTex } from './props';
+import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, makeBrush, makeSponge, makeCloth, type Stack } from './models';
+import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, woodTexture, artTex } from './props';
 import { skin } from '../content/skins';
 import { view } from '../core/view';
 import { rng } from '../core/draw';
 import type { Bench, RT } from '../scenes/bench';
+import { cellAt } from '../scenes/grime';
 import { SCREW_R } from '../content/device';
 import { tierOf } from '../content/meta';
 import { DoneFx } from './donefx';
 
 /** Workbench upgrades: cutting mat, lamp, desk wood (index = tier). */
-const MAT_COLORS = ['#2f5189', '#2f7a5e', '#2f7a5e', '#2a6a5a'];
+const MAT_COLORS = ['#389775', '#2f7a5e', '#2f7a5e', '#2a6a5a'];
 const LAMP_COLORS = [0x2c3a5c, 0x2c3a5c, 0xb8893a, 0xb8893a];
 const WOOD_COLORS = ['#6e4630', '#6e4630', '#6e4630', '#4a2c1e'];
 
@@ -26,7 +28,6 @@ const Z = new THREE.Vector3(0, 0, 1);
 const SCREEN_UP = new THREE.Vector3(0, Math.sin(TILT), -Math.cos(TILT));
 const TO_CAMERA = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT));
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
-const m4 = new THREE.Matrix4();
 const box3 = new THREE.Box3();
 
 /** How deep the rounded underside of a one-faced gadget is. */
@@ -43,7 +44,6 @@ export class Bench3D {
   dish!: THREE.Group;
   dishScrews: THREE.Group[] = [];
   flyScrews: THREE.Group[] = [];
-  box!: BoxModel;
   brush!: THREE.Group;
   sponge!: THREE.Group;
   cloth!: THREE.Group;
@@ -78,7 +78,6 @@ export class Bench3D {
     this.layoutStacks();
     this.driver = makeScrewdriver();
     this.dish = makeDish();
-    this.box = new BoxModel();
     this.brush = makeBrush();
     this.sponge = makeSponge();
     this.cloth = makeCloth();
@@ -113,6 +112,7 @@ export class Bench3D {
   /** Free orientation of the gadget (trackball), identity = front up, as it came out of the box. */
   orient = new THREE.Quaternion();
   /** Height of the front stack above the base bottom, and of the back stack below it. */
+  private deviceBounds=new THREE.Box3();
   fTop = 0;
   bTop = 0;
 
@@ -135,6 +135,19 @@ export class Bench3D {
     this.fTop = f;
     this.bTop = bk;
     this.devTop = f;
+    // Use the assembled envelope even with the last part still in the tray.
+    // This keeps sockets still as pieces are picked up or returned.
+    const bounds=this.deviceBounds.makeEmpty();
+    for(const p of this.b.parts){
+      const m=this.models.get(p)!;
+      const box=m.trayBox.clone();
+      if(m.cordIn)box.expandByObject(m.cordIn);
+      const sign=this.mirrored(p)?-1:1;
+      const st=this.stack(p);
+      for(const corner of [box.min,box.max]){
+        bounds.expandByPoint(v.set(sign*(p.def.x+corner.x),sign*(st.elev+corner.y),p.def.y+corner.z));
+      }
+    }
   }
 
   /** Turn by a finger drag (screen pixels): sideways spins about the screen's vertical, up/down rolls it over. */
@@ -168,43 +181,27 @@ export class Bench3D {
 
   /**
    * Pose the assembled gadget and decide which face the player is looking at.
-   * The pivot is the middle of the whole body, kept high enough that no
-   * corner sinks into the mat.
+   * The pivot stays at the middle of the body while the desk renders behind it.
    */
   syncDevice(): void {
     if (!this.ok) return;
     const b = this.b;
     const { W, H, dpr } = view;
     resizeStage(W, H, dpr);
-    const appear = Math.max(0.001, b.phase === 'box' ? b.devAppear : 1);
     const d = b.L.device;
-    let s = b.k * appear;
-    if (b.phase === 'box' || b.phase === 'pack') {
-      // inside: footprint within the walls, top below the peanuts; out over the rim: full size
-      const B = this.box;
-      const fit = Math.min(1, ((B.W - 16) * 1.05) / d.w, ((B.D - 16) * 1.05) / d.h, (B.Hh * 1.05 * 0.8) / (this.fTop + this.bTop));
-      const u = Math.min(1, b.devLift * 1.6);
-      s *= fit + (1 - fit) * u * u * (3 - 2 * u);
-    }
+    const s = b.k;
     // which face points at the camera?
     if (d.hasBack) {
       v.set(0, 1, 0).applyQuaternion(this.orient);
       const side = v.dot(TO_CAMERA) >= 0 ? 'F' : 'B';
       if (side !== b.viewSide) b.viewSide = side;
     }
-    const half = (this.fTop + this.bTop) / 2;
-    this.devInner.position.set(0, -(this.fTop - this.bTop) / 2, 0);
-    qa.setFromAxisAngle(X, Math.sin(b.devLift * Math.PI) * 0.06);
-    this.devRoot.quaternion.copy(qa).multiply(this.orient);
+    this.deviceBounds.getCenter(this.devInner.position).negate();
+    this.devRoot.quaternion.copy(this.orient);
     this.devRoot.scale.setScalar(s);
-    // lowest corner of the turned body → keep it on the mat
-    m4.makeRotationFromQuaternion(this.devRoot.quaternion);
-    const e = m4.elements;
-    const ext = Math.abs(e[1]) * d.w / 2 + Math.abs(e[5]) * half + Math.abs(e[9]) * d.h / 2;
-    const lift = b.devLift * (this.box.Hh * b.k * 1.05 + 14 * view.U);
-    const cc = b.center;
-    toWorld(cc.x, cc.y, (ext + half) * s, v);
-    this.devRoot.position.set(v.x, ext * s + lift, v.z);
+    const cc=b.center;
+    // Keep the pivot at a fixed camera distance regardless of rotation or zoom.
+    toWorld(cc.x,cc.y,(this.fTop+this.bTop)*.5*b.baseScale,this.devRoot.position);
     this.devRoot.updateMatrixWorld(true);
   }
 
@@ -258,7 +255,36 @@ export class Bench3D {
       const h = this.homeScreen(p);
       if (Math.hypot(h.x - x, h.y - y) < R && (!screw || p.def.z > screw.def.z)) screw = p;
     }
-    return screw ?? part;
+    if (screw) return screw;
+    // A fingertip centred in a belt or hub opening should lift the rim around
+    // the hole rather than the board underneath. Only exposed inserts qualify.
+    for(const p of cands){
+      if(!['belt','bracket','gear'].includes(p.def.detail??'') || !this.b.canRemove(p)) continue;
+      const h=this.homeScreen(p);
+      if(Math.hypot(h.x-x,h.y-y)<Math.max(12*view.U,Math.min(p.def.w,p.def.h)*this.b.k*.38))return p;
+    }
+    return part;
+  }
+
+  /** Hollow bezels and headbands have no material at the centre of the box.
+   * Only return a hint point if a real hit at that point picks this part. */
+  grip(p:RT,cands:RT[]){
+    const centre=this.homeScreen(p);
+    if(this.pick(centre.x,centre.y,cands)===p)return centre;
+    if(p.def.kind==='screw')return null;
+    const mesh=this.models.get(p)?.frontMesh;
+    if(!mesh)return null;
+    const geo=mesh.geometry,index=geo.index;
+    if(!index)return null;
+    const n=Math.floor((geo.groups[0]?.count??index.count)/3);
+    const point=new THREE.Vector3(),corner=new THREE.Vector3();
+    for(let i=0;i<n;i+=Math.max(1,Math.floor(n/36))){
+      point.set(0,0,0);
+      for(let j=0;j<3;j++)point.add(corner.fromBufferAttribute(geo.attributes.position,index.getX(3*i+j)));
+      const hit=toScreen(point.multiplyScalar(1/3).applyMatrix4(mesh.matrixWorld));
+      if(this.pick(hit.x,hit.y,cands)===p)return hit;
+    }
+    return null;
   }
 
   partInDevice(p: RT): PartModel {
@@ -283,10 +309,35 @@ export class Bench3D {
       const t = b.powerTime;
       m.group.rotation.y -= 14 * (t - (1 - Math.exp(-4 * t)) / 4);
     }
+    if (p.def.rpm && b.power > 0) {
+      const t = b.powerTime;
+      m.group.rotation.y -= p.def.rpm*Math.PI/30*(t-(1-Math.exp(-4*t))/4);
+    }
     this.paint(p, m, true);
-    // the cord would poke through the box walls
-    if (m.cordIn && (b.phase === 'box' || b.phase === 'pack')) m.cordIn.visible = false;
     return m;
+  }
+
+  private cleanTime = 0;
+  private roll = 0;
+  private pitch = 0;
+
+  private poseCleaning(p: RT, m: PartModel, fx: number) {
+    const b = this.b;
+    const dt = Math.min(.05, this.dt);
+    const tp = b.toolPos;
+    const dx = (tp.x - p.x) / Math.max(1, p.def.w * p.sc * .5);
+    const dy = (tp.y - p.y) / Math.max(1, p.def.h * p.sc * .5);
+    const working = b.autoTurning && b.drag.kind === 'tool' && b.chosen === b.step()?.tool
+      && Math.abs(dx) < 1.6 && Math.abs(dy) < 1.6 && Math.abs(fx) > .66;
+    if (working) this.cleanTime += dt;
+    // Rock towards the working edge, then settle without snapping on release.
+    const k = follow(3.3, dt);
+    const rock = working && p.dirt?.length!==2;
+    const roll = rock ? .29 * Math.sin(this.cleanTime * 1.55) + .15 * Math.tanh(dx) : 0;
+    const pitch = rock ? .16 * Math.sin(this.cleanTime * 1.12 + .8) - .10 * Math.tanh(dy) : 0;
+    this.roll += (roll - this.roll) * k;
+    this.pitch += (pitch - this.pitch) * k;
+    m.group.rotation.set(.17 * Math.min(1, p.lift / .4) + this.pitch + b.cleanPitch, -p.rot, b.cleanAngle + this.roll);
   }
 
   partFree(p: RT, lift: number): PartModel {
@@ -296,7 +347,7 @@ export class Bench3D {
     const fx = Math.max(-1, Math.min(1, p.flipX));
     // a two-faced base turned over rests on its front body: lift it by that body's height
     const over = m.dual && !fromDevice ? st.thick * p.sc * (1 - fx) / 2 : 0;
-    const y = this.smoothY(p, lift * 48 * view.U + over);
+    const y = this.smoothY(p, lift * 48 * view.U + (this.b.focus === p ? 0 : over));
     m.group.scale.setScalar(p.sc * (1 + p.pop * 0.025));
     // carried parts swing with the drag: the leading side dips
     const t = this.tilt.get(p) ?? { x: p.x, y: p.y, rx: 0, rz: 0 };
@@ -309,6 +360,7 @@ export class Bench3D {
     this.tilt.set(p, t);
     const sway = Math.min(1, lift);
     m.group.rotation.set(t.rx * sway, -p.rot + Math.sin(this.b.time * 50) * p.wig * 0.06, Math.acos(fx) + t.rz * sway);
+    if (this.b.focus === p) this.poseCleaning(p, m, fx);
     // Blend toward the real socket in 3D. Keep the face centre under the
     // pointer while the normal turns, including on the back of a gadget.
     if (p.seated > 0) {
@@ -323,27 +375,48 @@ export class Bench3D {
     v.set(0, sign * st.thick * p.sc, 0);
     if (p.seated) v.applyQuaternion(m.group.quaternion);
     m.group.position.sub(v);
+    if (this.b.focus === p) {
+      // The repair canvas starts below the HUD. Anchor the actual pivot, including
+      // deep parts like the dome, and keep it fixed as the model turns.
+      const pivot = m.dual ? 0 : st.thick / 2;
+      const {x0,x1,y0,y1} = m.bb;
+      const midX = (x0+x1)/2, midZ = (y0+y1)/2;
+      toWorld(p.x, p.y, y, m.group.position);
+      m.group.position.sub(v.set(midX,pivot,midZ).multiplyScalar(m.group.scale.x).applyQuaternion(m.group.quaternion));
+    }
     this.paint(p, m, p.seated > 0.5 || (fromDevice && this.b.drag.rt !== p));
     return m;
   }
 
+  private trayPivot=new THREE.Vector3();
   partTray(p: RT): PartModel {
     const b = this.b;
     const m = this.models.get(p)!;
-    const st = this.stack(p);
     const s = b.trayPos(p);
-    const sc = b.traySc(p);
-    // what was put down later lies on top where the pile overlaps
-    const rank = b.parts.filter((q) => q.state === 'out' && q !== p && q.tz < p.tz).length;
-    const y = this.smoothY(p, rank * 1.6 * view.U);
+    const sc = s.sc;
+    const y = this.smoothY(p, 0);
     this.tilt.delete(p);
     // Rubber compresses. Rigid objects settle with a slight rocking motion.
     const phase = (1 - p.pop) * Math.PI * 3.2;
     const bounce = Math.sin(phase) * p.pop * p.pop;
     const sq = p.def.mat === 'rubber' ? bounce * 0.055 : 0;
     m.group.scale.set(sc * (1 + sq), sc * (1 - sq * 1.4), sc * (1 + sq));
-    this.place(m.group, s.x, s.y, y, st.thick * sc);
     m.group.rotation.set(bounce * 0.045, -s.rot + Math.sin(b.time * 50) * p.wig * 0.06, bounce * 0.025);
+    // Fit the transformed bounds, including bumps and the rear of a deep part.
+    // Anchoring the top face alone would leave its underside below the toolbar.
+    const {min,max}=m.trayBox;
+    const pivot=this.trayPivot.addVectors(min,max).multiplyScalar(.5);
+    const centre=m.group.position;
+    toWorld(s.x,s.y,y+(pivot.y-min.y)*sc,centre);
+    let fit=1;
+    for(let i=0;i<8;i++){
+      v.set(i&1?min.x:max.x,i&2?min.y:max.y,i&4?min.z:max.z)
+        .sub(pivot).multiply(m.group.scale).applyQuaternion(m.group.quaternion).add(centre);
+      const at=toScreen(v);
+      fit=Math.max(fit,2*Math.abs(at.x-s.x)/s.w,2*Math.abs(at.y-s.y)/s.h);
+    }
+    m.group.scale.divideScalar(fit);
+    centre.sub(pivot.multiply(m.group.scale).applyQuaternion(m.group.quaternion));
     this.paint(p, m, false);
     return m;
   }
@@ -352,7 +425,7 @@ export class Bench3D {
     const b = this.b;
     const ds = b.ds(p, inDevice);
     // a base turned over for cleaning shows its real back face
-    m.showBack = !inDevice && m.dual && p.flipX < 0.99;
+    m.showBack = !inDevice && m.dual && (b.focus === p || p.flipX < 0.99);
     // the base key leaves out the dirt version: the clean face stays cached while it is scrubbed
     if (m.showBack) {
       const base = `B|out|${ds.broken}|${p.fixed}|${p.side}`;
@@ -369,6 +442,8 @@ export class Bench3D {
     }
     const base = `${ds.view}|${inDevice}|${ds.broken}|${p.fixed}|${p.side}|${p.seen}|${p.state}`;
     m.paint(ds, `${base}|${p.dirtVer}`, (c) => b.overlays(c, p, 0), base);
+    if(b.focus===p)this.paintRim(m,b.step()?.act);
+    if(!m.dual) m.paintUnderside(p.dirt?.length===2?p.dirtVer:-1,c=>b.overlays(c,p,1));
   }
 
   // ---------------- the desk ----------------
@@ -394,12 +469,21 @@ export class Bench3D {
     wood.receiveShadow = true;
     g.add(wood);
     // the mat: its far edge under screen row `my`, running past the bottom of the screen
-    const my = top + 58 * U;
+    const my = this.b.host.journal ? H*.148 : top+58*U;
     const far = toWorld(18 * U, my, 0, new THREE.Vector3());
-    const near = toWorld(W / 2, H + 40 * U, 0, new THREE.Vector3());
+    const near = toWorld(W / 2, H*.845, 0, new THREE.Vector3());
     const mw = Math.abs(far.x) * 2, md = near.z - far.z;
     const mat = makeMat(mw, md, 32 * U, MAT_COLORS[tier]);
     mat.position.set(0, mat.position.y, far.z + md / 2);
+    // The desk is scenery. A fixed pivot must let the back of a turning
+    // part pass through the desk plane without cutting the model in half.
+    wood.renderOrder=-2;
+    wood.material.depthWrite=false;
+    mat.renderOrder=-1;
+    // BoxGeometry uses separate materials for the top and the rim.
+    for (const surface of Array.isArray(mat.material) ? mat.material : [mat.material]) {
+      surface.depthWrite = false;
+    }
     g.add(mat);
     const put = (o: THREE.Object3D, sx: number, sy: number, sc: number, ry = 0) => {
       toWorld(sx, sy, 0, v);
@@ -408,6 +492,7 @@ export class Bench3D {
       o.rotation.y = ry;
       g.add(o);
     };
+    if (this.b.host.journal) return;
     put(makePenCup(), 30 * U, my + 100 * U, U * 1.25, 0.6);
     put(makeFrame(), W / 2 - 40 * U, top + 40 * U, U * 1.1, -0.15);
     put(makeLamp(LAMP_COLORS[tier]), W - 26 * U, my + 78 * U, U * 1.3, -0.55);
@@ -429,7 +514,7 @@ export class Bench3D {
 
     // dish + its screws
     const dp = b.dishPos();
-    this.dish.scale.setScalar(U);
+    this.dish.scale.setScalar(U*1.25);
     this.place(this.dish, dp.x, dp.y, 0, 8 * U);
     objs.push(this.dish);
     const r = rng(77);
@@ -442,19 +527,8 @@ export class Bench3D {
       objs.push(s);
     }
 
-    // the box
-    if (b.phase === 'box' || b.phase === 'pack') {
-      const cc = b.center;
-      const sc = b.k * 1.05 * (b.phase === 'box' ? b.boxScale : 1);
-      this.box.group.scale.setScalar(sc);
-      this.box.setOpen(b.boxOpen);
-      this.place(this.box.group, cc.x, cc.y + b.boxY, 0, this.box.Hh * sc);
-      objs.push(this.box.group);
-    }
-
     // the gadget
-    const showDev = (b.phase !== 'box' || b.devAppear > 0) && !(b.phase === 'pack' && b.devAppear === 0);
-    if (showDev) {
+    {
       this.syncDevice();
       for (const ch of this.devInner.children) ch.visible = false;
       for (const p of b.parts) {
@@ -473,9 +547,9 @@ export class Bench3D {
     if (!b.focus && ['apart', 'rebuild', 'repair', 'clean'].includes(b.phase)) objs.push(this.placeDriver());
     // The shadow map is a whole extra render of the scene: redo it every frame only while
     // something moves; at rest a refresh now and then catches the small idle animations.
-    const moving = b.drag.kind !== 'none' || Math.abs(b.spinVx) + Math.abs(b.spinVy) > 0.02 || b.driver.busy || !b.driver.rest
+    const moving = b.zooming || b.drag.kind !== 'none' || Math.abs(b.spinVx) + Math.abs(b.spinVy) > 0.02 || b.driver.busy || !b.driver.rest
       || b.flying.length > 0 || b.parts.some((p) => p.anim || p.wig > 0 || p.pop > 0)
-      || b.phase === 'box' || b.phase === 'pack' || b.phase === 'done' || b.devLift > 0 || b.shake > 0;
+      || b.phase === 'done' || b.shake > 0;
     this.shadowTick = (this.shadowTick + 1) % 10;
     renderPass(c, objs, W, H, { ground: false, shadows: moving || this.shadowTick === 0 });
   }
@@ -498,42 +572,307 @@ export class Bench3D {
     });
     if (b.focus) {
       const p = b.focus;
-      if (p.dirt) objs.push(this.placePad(p));
       const m = this.partFree(p, p.lift);
       objs.push(m.group);
-      // rubbing tools are 3D; the spray tools are drawn in 2D over the part (Bench.focusUI)
-      if (p.dirt && (b.tool === 'brush' || b.tool === 'sponge' || b.tool === 'cloth') && !skin(`tool_${b.tool}`)) {
-        const tool = b.tool === 'brush' ? this.brush : b.tool === 'sponge' ? this.sponge : this.cloth;
-        const tp = b.toolPos;
-        const s = U * 1.15;
-        const top = tp.rest ? 0 : (this.y3.get(p) ?? 0) + this.stack(p).thick * p.sc + 2;
-        tool.scale.setScalar(s);
-        tool.rotation.set(0, tp.rest ? 0 : 0.15 + Math.sin(b.scrubPhase) * 0.055 * tp.scrub, 0);
-        this.place(tool, tp.x, tp.y, top, 22 * s);
-        objs.push(tool);
-      }
+      m.group.updateMatrixWorld(true);
+      if (p.dirt) this.cleanTools(p, m, objs);
     }
     renderPass(c, objs, W, H, { shadows: false });
   }
 
-  /** The cleaning pad under the part being scrubbed, sized to it once it has arrived. */
-  placePad(p: RT): THREE.Group {
-    const b = this.b;
-    const { U } = view;
-    const sc = b.focusSc(p);
-    const key = `${p.def.id}:${sc}`;
-    if (!this.pad || this.padKey !== key) {
-      if (this.pad) disposeObject(this.pad);
-      this.pad = makeCleanPad(p.def.w * sc + 44 * U, p.def.h * sc + 44 * U, U);
-      this.padKey = key;
+  private suds?: THREE.InstancedMesh;
+  private foamedRim: Bench['rim'] = [];
+  // Link each column of the real sidewall to the nearest spray sample once.
+  // Colour the whole bevel profile, including cut-outs and the mirrored shell.
+  private coatings=new WeakMap<THREE.Mesh,{
+    original:Float32Array; nearest:number[]; material:THREE.MeshStandardMaterial;
+    last:string;
+  }>();
+  private paintRim(m:PartModel,act?:string){
+    const b=this.b;
+    if(act==='foam')this.foamedRim=b.rim;
+    const patches=act==='scrub'?this.foamedRim:b.rim;
+    const active=patches.length>0;
+    const stamp=active?act+'|'+b.focus!.dirtVer:'clear';
+    for(const mesh of [m.frontMesh,m.back?.mesh]){
+      if(!mesh||!Array.isArray(mesh.material))continue;
+      const geo=mesh.geometry;
+      const {wallStart:first,wallStride:stride}=geo.userData;
+      if(!stride)continue;
+      let layer=this.coatings.get(mesh);
+      const {position,color}=geo.attributes;
+      if(!layer){
+        if(!active)continue;
+        const nearest:number[]=[];
+        for(let i=first;i<position.count;i+=stride){
+          const x=position.getX(i)*(mesh===m.back?.mesh?-1:1),z=position.getZ(i);
+          let pick=0,best=Infinity;
+          for(let j=0;j<patches.length;j++){
+            const pt=patches[j],dist=(x-pt.x)**2+(z-pt.y)**2;
+            if(dist<best){best=dist;pick=j;}
+          }
+          nearest.push(pick);
+        }
+        const material=m.side.clone();
+        // Model-local film grain: the pattern stays attached as the model spins.
+        material.onBeforeCompile=(shader)=>{
+          shader.vertexShader='varying vec2 sudsUV; varying float wetness;\n'+shader.vertexShader
+            .replace('#include <begin_vertex>','#include <begin_vertex>\nsudsUV=uv;wetness=film;');
+          shader.vertexShader='attribute float film;\n'+shader.vertexShader;
+          shader.fragmentShader='varying vec2 sudsUV; varying float wetness;\n'+shader.fragmentShader
+            .replace('#include <color_fragment>',`#include <color_fragment>
+            if(wetness>0.001){
+              vec2 q=sudsUV*51.0;
+              float froth=0.;
+              for(int i=0;i<3;i++){
+                vec2 id=floor(q);
+                float seed=fract(sin(dot(id,vec2(41.2,73.7)))*1456.3);
+                vec2 d=fract(q)-.5+.18*vec2(sin(seed*30.),cos(seed*70.));
+                float radius=.09+.24*seed;
+                float l=length(d);
+                froth+=.09*(smoothstep(radius-.08,radius,l)-smoothstep(radius,radius+.08,l))
+                  -.11*(1.-smoothstep(0.,radius,l))+.045*sin(dot(id,vec2(1.,2.4)));
+                q=q*1.97+6.2;
+              }
+              diffuseColor.rgb+=wetness*vec3(froth*.9,froth,froth*1.1);
+            }`);
+        };
+        geo.setAttribute('film',new THREE.BufferAttribute(new Float32Array(position.count),1));
+        mesh.material[1]=material;
+        layer={material,nearest,original:new Float32Array(color.array),last:''};
+        this.coatings.set(mesh,layer);
+      }
+      if(layer.last===stamp)continue;
+      layer.last=stamp;
+      const base=m.side.color;
+      layer.material.color.copy(base);
+      if(!active){
+        color.array.set(layer.original);geo.attributes.film.array.fill(0);
+      }else{
+        layer.material.color.setHex(0xffffff);
+        for(let n=0;n<layer.nearest.length;n++){
+          const pt=patches[layer.nearest[n]];
+          // Rinse only the remaining film. Do not refill a scrubbed patch when changing tools.
+          const foam = act === 'rinse' ? this.foamedRim[layer.nearest[n]] : pt;
+          const residue = (foam?.amount ?? 0) * (1 - (foam?.scrub ?? 0) * .78);
+          const tint = act === 'rinse' ? (1 - pt.amount) * residue : residue;
+          for(let j=0;j<stride;j++){
+            const i=first+n*stride+j, raw=layer.original;
+            geo.attributes.film.setX(i,act==='mist'?0:tint);
+            const k=1-tint;
+            color.setXYZ(i,raw[i*3]*base.r*k+tint*(act==='mist'?.29:.91),
+              raw[i*3+1]*base.g*k+tint*(act==='mist'?.70:.96),raw[i*3+2]*base.b*k+tint);
+          }
+        }
+      }
+      geo.attributes.film.needsUpdate=true; color.needsUpdate=true;
     }
-    const f = b.focusPos();
-    toWorld(f.x, f.y, 0, v);
-    this.pad.position.set(v.x, 0, v.z);
-    return this.pad;
   }
-  pad: THREE.Group | null = null;
-  padKey = '';
+  private bead = new THREE.Object3D();
+  private beadColor = new THREE.Color();
+  private contact = new THREE.Vector3();
+  private nozzle = new THREE.Vector3();
+  private toolImages=new Map<string,HTMLCanvasElement>();
+  private lifted?:THREE.Group;
+
+  // Rasterise the actual tools once, using the bench camera and studio lights.
+  toolImage(tool:import('../scenes/clean').ToolArt){
+    const cached=this.toolImages.get(tool);
+    if(cached)return cached;
+    const {W,H}=view;
+    const model=tool==='brush'?this.brush:tool==='cloth'?this.cloth:tool==='sponge'?this.sponge:
+      this.wand(tool,0,0,0,0,1,false);
+    const size=Math.min(W,H)*.43;
+    model.rotation.set(-.23,tool==='brush'?.77:tool==='cloth'||tool==='sponge'?-.19:.25,.14);
+    model.scale.setScalar(1);model.position.set(0,0,0);
+    const bounds=new THREE.Box3().setFromObject(model,true);
+    model.scale.setScalar(size*.79/bounds.getSize(v).length());
+    model.position.copy(bounds.getCenter(v)).multiplyScalar(-model.scale.x);
+    const source=renderOnly([model],{ground:false,shadows:false});
+    if(!source)return;
+    const out=document.createElement('canvas');out.width=out.height=184;
+    const width=source.width*size/W,height=source.height*size/H;
+    out.getContext('2d')!.drawImage(source,(source.width-width)/2,(source.height-height)/2,width,height,0,0,184,184);
+    this.toolImages.set(tool,out);return out;
+  }
+  drawLifted(c:CanvasRenderingContext2D){
+    if(this.lifted)renderPass(c,[this.lifted],view.W,view.H,{ground:false,shadows:false});
+    this.lifted=undefined;
+  }
+  private wands=new Map<Wand,THREE.Group>();
+  private wand(tool:Wand,x:number,y:number,angle:number,h:number,scale:number,active:boolean){
+    let g=this.wands.get(tool);
+    if(!g){g=handTool(tool);this.wands.set(tool,g);}
+    toWorld(x,y,h,g.position);
+    g.rotation.set(TILT,-angle,0,'XYZ');
+    g.rotateX(.21*Math.cos(angle));
+    g.scale.setScalar(scale);
+    const trigger=g.getObjectByName('trigger');
+    if(trigger)trigger.position.x=(tool==='mister'||tool==='foamer'?17:40)+(active?3:0);
+    if(tool==='blower'&&active)g.scale.y*=.86+.1*Math.sin(this.b.time*19);
+    return g;
+  }
+  drawIron(c:CanvasRenderingContext2D,x:number,y:number,angle:number,hot:boolean){
+    const {W,H,U}=view;
+    const iron=this.wand('iron',x,y,angle,18*U,U*.98,hot);
+    renderPass(c,[iron],W,H,{ground:false,shadows:false});
+  }
+
+  private cleanTools(p: RT, m: PartModel, objs: THREE.Object3D[]) {
+    const b = this.b, tp = b.toolPos, U = view.U;
+    const face = p.dirt![p.side];
+    const tool = b.chosen;
+    const wet = b.spraying && ['mist', 'foam', 'rinse'].includes(b.step()?.act ?? '');
+    const rub = tool === 'brush' || tool === 'sponge' || tool === 'cloth';
+    if (!tp.rest && tool) {
+      const x = tp.x, y = tp.y + (rub ? 14 * U : 0);
+      const hit = this.cleanPoint(p, x, y);
+      if (hit.height !== undefined) {
+        this.contact.set(hit.x, hit.height, hit.y).applyMatrix4(m.group.matrixWorld);
+      } else {
+        // The pointer may miss a thin edge as the work turns. Keep the
+        // nozzle on screen instead of projecting onto an edge-on plane.
+        toWorld(x, y, m.group.position.y + m.thick*p.sc, this.contact);
+      }
+      if (rub) {
+        const model = tool === 'brush' ? this.brush : tool === 'sponge' ? this.sponge : this.cloth;
+        model.scale.set(U*(1+tp.scrub*.06),U*(1-tp.scrub*.2),U*(1+tp.scrub*.03));
+        model.position.copy(this.contact);
+        model.quaternion.copy(m.group.quaternion);
+        if (hit.normal) model.quaternion.multiply(qb.setFromUnitVectors(UP,hit.normal));
+        else if(hit.height===undefined)model.rotation.set(-.19,.2,0);
+        else if (p.side) model.rotateZ(Math.PI);
+        model.rotateY(.15 + Math.sin(b.scrubPhase) * .055 * tp.scrub);
+        if(tp.y>view.H*.59)this.lifted=model;
+        else objs.push(model);
+      } else {
+        const reach=30-56*THREE.MathUtils.smoothstep(tp.y,view.H*.56,view.H*.81);
+        const model=this.wand(tool,x+Math.cos(b.toolAim)*reach*U,y+Math.sin(b.toolAim)*reach*U,b.toolAim,
+          this.contact.y+44*U,U*1.12,!!b.spraying);
+        this.nozzle.copy(model.position);
+        if(tp.y>view.H*.59)this.lifted=model;
+        else objs.push(model);
+      }
+    }
+    // One draw call for the jet and the bubbles attached to the rotating face.
+    const beads = this.suds ??= new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 8, 6),
+      new THREE.MeshStandardMaterial({color:0xe2faff, roughness:.18, transparent:true, opacity:.76, depthWrite:false}),
+      440);
+    beads.frustumCulled = false;
+    beads.count = 0;
+    const stamp = (r: number, tint = 0xe2faff) => {
+      if(beads.count>=beads.instanceMatrix.count)return;
+      beads.setColorAt(beads.count, this.beadColor.setHex(tint));
+      this.bead.scale.setScalar(r);
+      this.bead.updateMatrix();
+      beads.setMatrixAt(beads.count++, this.bead.matrix);
+    };
+    if (wet && !tp.rest) {
+      for (let i=0; i<24; i++) {
+        const t = (b.time * 5 + i / 24) % 1;
+        this.bead.position.lerpVectors(this.nozzle, this.contact, t);
+        const mist = tool === 'mister', foam = tool === 'foamer';
+        const spread = (mist ? 17 : foam ? 11 : 6)*t*U;
+        this.bead.position.x += Math.sin(i*13+b.time)*spread;
+        this.bead.position.z += Math.cos(i*7+b.time)*spread;
+        this.bead.position.y += 12*U*t*(1-t);
+        stamp((foam ? 1.6 : mist ? .5 : .95)*(1+i%4*.28)*U, foam ? 0xfff6fe : 0x9bdfff);
+      }
+    }
+    // Swirling air moves loose dust. Wet trails contract while the sponge passes.
+    if(b.spraying&&(tool==='blower'||tool==='dryer')){
+      for(let i=0;i<12;i++){
+        const a=i*2.4+b.time*2.3, t=(i/12+b.time*1.65)%1;
+        this.bead.position.copy(this.contact);
+        this.bead.position.x+=Math.cos(a)*t*37*U;
+        this.bead.position.z+=Math.sin(a)*t*29*U;
+        this.bead.position.y+=Math.sin(Math.PI*t)*13*U;
+        stamp((1-t)*1.37*U,tool==='dryer'?0xaaccee:0xe2bd8b);
+      }
+    }
+    if (face.grid.foam.some(n => n > .1)) {
+      for (let i=0; i<196; i++) {
+        const x = face.x0 + (i%14 + .5 + Math.sin(i*31)*.35)/14*face.w;
+        const y = face.y0 + (Math.floor(i/14)+.5 + Math.cos(i*17)*.35)/14*face.h;
+        const foam = cellAt(face,x,y)?.foam ?? 0;
+        if (foam < .1) continue;
+        const h = m.surface?.heightAt(x,y);
+        if (!h) continue;
+        this.bead.position.set(x,m.cleanHeight(x,y,!!p.side),y).applyMatrix4(m.group.matrixWorld);
+        stamp((.7+i%5*.37)*Math.sqrt(foam)*U);
+      }
+    }
+    // The edge film is shaded over the full side wall. No line of sphere
+    // sprites down its centre, which previously looked like a zip seam.
+    if (beads.count) {
+      if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
+      beads.instanceMatrix.needsUpdate = true;
+      objs.push(beads);
+    }
+  }
+
+  scrubEdge(p:RT,x:number,y:number,moved:number){
+    for(const pt of this.foamedRim){
+      const q=this.rimPoint(p,pt),d=Math.hypot(q.x-x,q.y-y)/(34*view.U);
+      if(q.facing>-.05&&d<1)pt.scrub=Math.min(1,(pt.scrub??0)+(1-d)*moved/(22*view.U));
+    }
+    p.dirtVer++;
+  }
+  rimPoint(p: RT, pt: { x: number; y: number; nx:number; nz:number }) {
+    const m=this.models.get(p)!;
+    const group=m.group;
+    const facing=v.set(pt.nx,0,pt.nz).applyQuaternion(group.quaternion).dot(TO_CAMERA);
+    const screen = toScreen(v.set(pt.x,m.rimHeight,pt.y).applyMatrix4(group.matrixWorld));
+    return { ...screen, facing };
+  }
+
+  // Transform the camera ray into the same coordinates as the grime mask.
+  // Both masks use the original outline, including the mirrored back cap.
+  private cleanRay = new THREE.Ray();
+  private inversePose = new THREE.Matrix4();
+  cleanPoint(p: RT, x: number, y: number) {
+    const m = this.models.get(p)!;
+    const back = p.side === 1 && m.back;
+    const mesh = back ? back.mesh : m.frontMesh;
+    const ray = rayAt(x, y);
+    let hit = mesh && ray.intersectObject(mesh, false)[0];
+    if (m.back && p.dirt?.length === 2) {
+      const other = back ? m.frontMesh : m.back.mesh;
+      const second = other && ray.intersectObject(other,false)[0];
+      if (second && (!hit || second.distance < hit.distance)) hit = second;
+    }
+    const inv = this.inversePose.copy(m.group.matrixWorld).invert();
+    if (hit) {
+      const normal = hit.face?.normal.clone();
+      if (normal && hit.object === m.back?.mesh) { normal.x *= -1; normal.y *= -1; }
+      v.copy(hit.point).applyMatrix4(inv);
+      return { x: v.x, y: v.z, height: v.y, normal };
+    }
+    // A cloth can overlap an edge even if its centre is off the mesh.
+    const local = this.cleanRay.copy(ray.ray).applyMatrix4(inv);
+    if (Math.abs(local.direction.y) < .01) return { x: 1e5, y: 1e5 };
+    local.at(((back ? -m.thick : p.side ? 0 : m.thick) - local.origin.y) / local.direction.y, v);
+    return { x: v.x, y: v.z };
+  }
+
+  cleanCorner(p:RT){
+    const m=this.models.get(p)!;
+    const {min,max}=m.trayBox;
+    let x=p.x,y=p.y;
+    for(let i=0;i<8;i++){
+      const pt=toScreen(v.set(i&1?min.x:max.x,i&2?min.y:max.y,i&4?min.z:max.z).applyMatrix4(m.group.matrixWorld));
+      x=Math.max(x,pt.x);y=Math.min(y,pt.y);
+    }
+    return {x:Math.min(x,view.W*.86),y:Math.max(y,view.H*.14)};
+  }
+
+  cleanScreen(p: RT, x: number, y: number) {
+    const m = this.models.get(p)!;
+    const h = m.cleanHeight(x,y,!!p.side);
+    return toScreen(v.set(x, h, y).applyMatrix4(m.group.matrixWorld));
+  }
+
   /** Height of the carried screwdriver's tip, eased frame to frame. */
   heldTip = 0;
   private driverAxis = new THREE.Vector3(0, 1, 0);
@@ -579,10 +918,12 @@ export class Bench3D {
   dispose(): void {
     if (!this.ok) return;
     for (const m of this.models.values()) { disposeObject(m.group); m.dispose(); }
-    if (this.pad) disposeObject(this.pad);
+    if (this.suds) disposeObject(this.suds);
+    for(const g of this.wands.values())disposeObject(g);this.wands.clear();
     this.fx.dispose();
+    this.toolImages.clear();
     this.devRoot.removeFromParent();
-    for (const o of [this.desk, this.driver, this.dish, this.box.group, this.brush, this.sponge, this.cloth, ...this.dishScrews, ...this.flyScrews]) disposeObject(o);
+    for (const o of [this.desk, this.driver, this.dish, this.brush, this.sponge, this.cloth, ...this.dishScrews, ...this.flyScrews]) disposeObject(o);
     this.models.clear();
   }
 }

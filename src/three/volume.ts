@@ -197,27 +197,50 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
     uv.push(U(x), V(y));
   }
   for (const [a, b, c] of faces) idx.push(nV + a, nV + b, nV + c);
-  // the lip around every ring
+  // Follow the actual outline, including openings. A shallow mould seam
+  // catches the light on shells; thinner boards show the laminate edge.
+  const colors: number[] = new Array(pos.length).fill(1);
+  const shell = (def.mat ?? 'plastic') === 'plastic' && lip > 4;
+  const pcb = def.mat === 'pcb';
+  const inset = shell ? .34 : Math.min(.18, lip * .08);
+  const profile = shell
+    ? [[0, 0, .63], [.19, 0, .94], [.23, inset, .38], [.28, inset, .42], [.32, 0, 1], [1, 0, 1]]
+    : [[0, 0, .65], [.13, 0, 1], [.87, 0, 1], [1, 0, .9]];
+  const wallStart=pos.length/3;
+  let ringStart = 0;
   for (const r of rings) {
     const n = r.length;
     const base = pos.length / 3;
     let along = 0;
     for (let i = 0; i <= n; i++) {
       const [x, y] = r[i % n];
+      const [nx, nz] = outward[ringStart + i % n];
       if (i) along += Math.hypot(x - r[i - 1][0], y - r[i - 1][1]);
-      pos.push(x, 0, y, x, lip, y);
-      uv.push(along / w, 0, along / w, lip / w);
+      for (const [t, bevel, shade] of profile) {
+        pos.push(x - nx * bevel, t * lip, y - nz * bevel);
+        uv.push(along / w, t * lip / w);
+        if (pcb && t > 0 && t < 1) colors.push(1, .77, .42);
+        else colors.push(shade, shade, shade);
+      }
     }
     for (let i = 0; i < n; i++) {
-      const a = base + i * 2;
-      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      for (let j = 0; j < profile.length - 1; j++) {
+        const a = base + i * profile.length + j, b = a + profile.length;
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
     }
+    ringStart += n;
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(idx);
+  geo.userData.undersideCount = faces.length * 3;
+  geo.userData.lipHeight = lip;
+  geo.userData.wallStart=wallStart;
+  geo.userData.wallStride=profile.length;
   geo.addGroup(0, capCount, 0);
   geo.addGroup(capCount, idx.length - capCount, 1);
   geo.computeVertexNormals();

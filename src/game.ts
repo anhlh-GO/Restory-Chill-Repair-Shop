@@ -1,11 +1,4 @@
-// Chill Fix Corner — a cozy repair-shop game. One level = one customer:
-// they tell their story at the counter, you take the gadget apart on the
-// bench, repair + clean it, rebuild it, and hand it back for payment.
-// Around that: the storefront renovated with the earnings, a collection with
-// albums and keepsakes, and a second chapter after the street party.
-//
-// The `FalconGame` contract at the bottom is how the studio layer drives it.
-
+// Restory — repair at the bench, then collect payment on completion.
 import '@fontsource/patrick-hand/400.css';
 import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-ext-800.css';
@@ -13,20 +6,22 @@ import '@fontsource/baloo-2/vietnamese-800.css';
 
 import { createFalconEvents, type FalconGame } from './falcon-game';
 import { canvas, ctx, view, resize, beginFrame } from './core/view';
-import { updateTweens, clearTweens, tween, ease } from './core/tween';
+import { updateTweens, clearTweens } from './core/tween';
 import { updateFx, drawFx, drawToasts, clearFx, toast } from './core/fx';
 import { unlockAudio, pauseAudio, audioSettings } from './core/audio';
 import { LEVELS, CHAPTER1, type Level } from './content/story';
 import type { DeviceDef } from './content/device';
-import { Counter, type CounterLook } from './scenes/counter';
+import { rng } from './core/draw';
+import { needsSupplies } from './content/supplies';
+import { Journal } from './scenes/journal';
 import { Bench } from './scenes/bench';
 import { Settings } from './scenes/settings';
 import { Collection, markRepaired, loadCollection } from './scenes/collection';
 import { Results, type ResultKind } from './scenes/results';
 import { Renovation } from './scenes/renovation';
 import { affordable, currentDay, byId } from './content/renovation';
-import { diagLevelFor } from './scenes/diagnosis';
-import { served, takeNewMemories, tierOf, giftsOwned, resetMeta, migrateToReno } from './content/meta';
+
+import { takeNewMemories, resetMeta, migrateToReno } from './content/meta';
 import { t, tr } from './core/i18n';
 import { noteFrame } from './three/stage';
 
@@ -82,12 +77,10 @@ const pulse = { v: 0 };
 
 // ---------- scene state ----------
 
-type Scene = 'counter' | 'bench' | 'leave' | 'idle';
+type Scene = 'bench' | 'idle';
 let level = 0;
 let scene: Scene = 'idle';
-let counter: Counter | null = null;
 let bench: Bench | null = null;
-let pan = { k: 0, active: false, dir: 1 };
 let playing = false;
 let paused = false;
 let won = false;
@@ -106,6 +99,7 @@ function clearData(): void {
     localStorage.removeItem(CASH_KEY);
     localStorage.removeItem('chillfix_collection');
   } catch { /* storage blocked */ }
+  journal.reset();
   resetMeta();
   cash = 5;
   newMemories = [];
@@ -115,7 +109,7 @@ function clearData(): void {
   setTimeout(() => toast(t('clearDone'), view.W / 2, view.H * 0.3, 16 * view.U, 2.2), 600);
 }
 
-const collection = new Collection(LEVELS.slice(0, CHAPTER1));
+const collection = new Collection(LEVELS);
 
 const reno = new Renovation({
   money: () => cash,
@@ -126,7 +120,7 @@ const reno = new Renovation({
   give: (n) => { cash += n; saveCash(); pulse.v = 1; },
   cashPulse: () => pulse.v,
   done: () => loadCollection(),
-  onChanged: () => counter?.refreshLook(),
+  onChanged: () => {},
 });
 
 // saves from before Renovation: the cash paid for the old Shop tiers comes back once
@@ -172,64 +166,50 @@ function showResults(): void {
 /** Keepsakes the last customer unlocked, announced once on the result card. */
 let newMemories: ReturnType<typeof takeNewMemories> = [];
 
-function counterHost(mode: 'arrive' | 'leave') {
-  return {
-    money: () => cash,
-    addMoney: (n: number) => { cash += n; levelEarned += n; saveCash(); pulse.v = 1; },
-    cashPulse: () => pulse.v,
-    openSettings: () => settings.show(),
-    openCollection: () => collection.show(),
-    openShop: () => reno.show(),
-    look: () => counterLook(),
-    showDay: mode === 'arrive' && (level === 0 || LEVELS[level - 1].day !== LEVELS[level].day),
-    onDone: () => (mode === 'arrive' ? goBench() : finishLevel()),
-  };
+function layout(repair:boolean){
+  if(canvas.classList.contains('repair')===repair)return;
+  canvas.classList.toggle('repair',repair);
+  resize();
 }
 
-/** What the counter wears: upgrade tiers, gifts, and whether the shop sign shows. */
-function counterLook(): CounterLook {
-  const done = loadCollection();
-  return {
-    shopOpen: true,
-    news: !!affordable(currentDay(done), cash),
-    counter: tierOf('counter'),
-    decor: tierOf('decor'),
-    gifts: giftsOwned(done),
-  };
+const journal=new Journal({
+  cash:()=>cash,
+  credit:n=>{cash+=n;saveCash();pulse.v=1;},
+  start:startLevel,
+  home:()=>{
+    clearTweens();clearFx();bench?.dispose();bench=null;
+    playing=false;scene='idle';layout(false);
+  },
+  lost:()=>{playing=false;events.emit('lose',{canRevive:false});},
+  legacy:kind=>{
+    if(kind==='album')collection.show();
+    if(kind==='settings')settings.show();
+    if(kind==='reno')reno.show();
+    if(kind==='results')showResults();
+  },
+});
+let initial=true;
+export function connectStore(sdk: Window['FalconSDK']) {
+  journal.connect(sdk);
 }
 
 function goBench(): void {
   const L = levelAt(level);
+  layout(!studioRunsFlow());
   bench = new Bench(L, {
     money: () => cash,
     spend: (n) => { cash = Math.max(0, cash - n); saveCash(); pulse.v = 1; },
-    earn: (n) => { cash += n; levelEarned += n; saveCash(); pulse.v = 1; },
     // the first two gadgets teach; after that the bulb shows the way on request
+    journal: !studioRunsFlow(),
     tutorial: level < 2,
-    diagnose: diagLevelFor(level),
+    needsSupplies: needsSupplies(level),
+    onDisassembled: () => { if (bench) journal.requestSupplies(bench); },
     cashPulse: () => pulse.v,
     openSettings: () => settings.show(),
-    onPacked: () => goLeave(),
-  });
-  // pan the camera down from the counter to the bench
-  pan = { k: 0, active: true, dir: 1 };
-  tween(pan, { k: 1 }, 0.7, ease.inOutCubic, () => {
-    pan.active = false;
-    scene = 'bench';
-    counter = null;
+    onComplete: finishLevel,
   });
   scene = 'bench';
-}
-
-function goLeave(): void {
-  counter = new Counter(levelAt(level), 'leave', counterHost('leave'));
-  pan = { k: 1, active: true, dir: -1 };
-  scene = 'leave';
-  tween(pan, { k: 0 }, 0.7, ease.inOutCubic, () => {
-    pan.active = false;
-    bench?.dispose();
-    bench = null;
-  });
+  if (!studioRunsFlow()) journal.repair(bench);
 }
 
 function finishLevel(): void {
@@ -237,14 +217,25 @@ function finishLevel(): void {
   won = true;
   playing = false;
   scene = 'idle';
-  markRepaired(level, levelEarned);
+  const job = LEVELS[level];
+  const tip = Math.round(1 + rng(job.pay * 7 + job.day)() * 4);
+  levelEarned = job.pay + tip - journal.supplyCost;
+  cash += levelEarned;
+  saveCash();
+  pulse.v = 1;
+  bench?.dispose();
+  bench = null;
+  const stars=journal.stars;
+  journal.clear(level);
+  layout(false);
+  markRepaired(level, levelEarned, stars);
   newMemories = takeNewMemories(loadCollection());
   // an upgrade is within reach: said on the result card, or as a toast when the studio runs the flow
   const up = nudge();
   shopNews = up ? t('renoCanUpgrade', tr(up.name), up.price) : null;
   events.emit('win');
   // without a studio layer nobody else moves the game on: show our own card
-  if (!studioRunsFlow()) showResults();
+  if (!studioRunsFlow()) journal.win(levelEarned,stars);
   else memoryNews = newMemories.map((m) => `${m.icon} ${t('newMemory', tr(m.name))}`);
 }
 
@@ -254,6 +245,7 @@ let memoryNews: string[] = [];
 
 function startLevel(index: number): void {
   level = Math.max(0, Math.min(LEVEL_COUNT - 1, Math.floor(index)));
+  journal.clear(level);
   clearTweens();
   clearFx();
   settings.shown = false;
@@ -268,13 +260,10 @@ function startLevel(index: number): void {
   levelEarned = 0;
   bench?.dispose();
   bench = null;
-  pan = { k: 0, active: false, dir: 1 };
-  counter = new Counter(levelAt(level), 'arrive', counterHost('arrive'));
-  scene = 'counter';
+  goBench();
   playing = true;
   paused = false;
   won = false;
-  // The counter is the first beat of play — the level's clock starts here.
   // two-gadget days are the hard ones (never shown to the player, only reported)
   const hardDay = LEVELS.filter((x) => x.day === LEVELS[level].day).length > 1 || level === LEVEL_COUNT - 1;
   events.emit('levelStart', { index: level, difficulty: hardDay ? 'hard' : level < 3 ? 'easy' : 'normal', levelId: `${LEVELS[level].device.id}-${level + 1}` });
@@ -289,9 +278,12 @@ function frame(now: number): void {
   const dt = Math.max(0, Math.min(0.05, raw));
   last = Math.max(last, now);
   noteFrame(raw);
-  if (!paused) {
+  journal.syncLegacy(settings.shown||results.shown||collection.shown||reno.shown);
+  if(!paused)journal.tick(Math.max(0,Math.min(raw,1)));
+  if(bench && (paused||journal.blocking)&& !settings.shown && !results.shown && !collection.shown && !reno.shown && (activePointer!==-1||fingers.size||pendingTouch||bench?.chosen)) interruptInput();
+  if (!paused&&!journal.blocking) {
     updateTweens(dt);
-    counter?.update(dt);
+
     bench?.update(dt);
     updateFx(dt);
     pulse.v = Math.max(0, pulse.v - dt * 3);
@@ -300,7 +292,7 @@ function frame(now: number): void {
   results.update(dt);
   collection.update(dt);
   reno.update(dt);
-  render();
+  if(!journal.blocking||journal.root.hidden)render();
   requestAnimationFrame(frame);
 }
 
@@ -309,13 +301,7 @@ function render(): void {
   const { W, H } = view;
   ctx.fillStyle = '#1b2236';
   ctx.fillRect(0, 0, W, H);
-  if (pan.active || (counter && bench)) {
-    const k = pan.k;
-    counter?.draw(ctx, -H * k);
-    bench?.draw(ctx, H * (1 - k));
-  } else if (scene === 'bench' && bench) bench.draw(ctx);
-  else if (counter) counter.draw(ctx);
-  else if (bench) bench.draw(ctx);
+  if (bench) bench.draw(ctx);
   else drawIdle();
   drawFx(ctx);
   drawToasts(ctx);
@@ -326,7 +312,7 @@ function render(): void {
 }
 
 function drawIdle(): void {
-  // between levels (studio popup on top): keep the last counter look calm
+  // Neutral backdrop between levels when the studio owns the result screen.
   const { W, H } = view;
   ctx.fillStyle = '#243256';
   ctx.fillRect(0, 0, W, H);
@@ -340,9 +326,49 @@ function pos(e: PointerEvent): [number, number] {
 }
 
 let activePointer = -1;
+const fingers = new Map<number, [number, number]>();
+let pinchDistance = 0;
+let pendingTouch: (() => void) | undefined;
+function interruptInput(){
+  const captured=new Set([...fingers.keys(),activePointer]);
+  activePointer=-1;pendingTouch=undefined;fingers.clear();pinchDistance=0;
+  for(const id of captured)if(id>=0&&canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+  bench?.interruptInput();
+}
+window.addEventListener('blur',interruptInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptInput();});
+canvas.addEventListener('lostpointercapture',e=>{
+  if(activePointer===e.pointerId||fingers.has(e.pointerId))interruptInput();
+});
+function zoomable() {
+  return playing && scene === 'bench' && !paused && !journal.blocking &&
+    !settings.shown && !collection.shown && !results.shown && !reno.shown && bench?.canZoom;
+}
+function gap() {
+  const [a, b] = Array.from(fingers.values());
+  return Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1]));
+}
+canvas.addEventListener('wheel', e => {
+  if (!zoomable() || activePointer !== -1 || fingers.size) return;
+  e.preventDefault();
+  const delta = e.deltaY * (e.deltaMode ? 16 : 1);
+  bench!.setZoom(bench!.zoomTarget * Math.exp(-delta * .0015));
+}, { passive: false });
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
+  if (fingers.size) {
+    if (fingers.size === 1 && activePointer !== -1 && e.pointerType === 'touch' && zoomable()) {
+      fingers.set(e.pointerId, pos(e));
+      canvas.setPointerCapture?.(e.pointerId);
+      pendingTouch = undefined;
+      activePointer = -1;
+      bench!.cancelForZoom();
+      pinchDistance = gap();
+    }
+    return;
+  }
   if (activePointer !== -1) return;
+  if(journal.blocking && !journal.root.hidden && !settings.shown && !results.shown && !collection.shown && !reno.shown)return;
   activePointer = e.pointerId;
   canvas.setPointerCapture?.(e.pointerId);
   const [x, y] = pos(e);
@@ -350,25 +376,60 @@ canvas.addEventListener('pointerdown', (e) => {
   if (collection.down(x, y)) return;
   if (settings.down(x, y)) return;
   if (results.down(x, y)) return;
-  if (!playing || paused || pan.active) return;
-  if (scene === 'bench') bench?.down(x, y);
-  else counter?.down(x, y);
+  if (!playing || paused || journal.blocking) return;
+  if (e.pointerType === 'touch' && zoomable()) {
+    fingers.set(e.pointerId, [x, y]);
+    // Let a second finger start a pinch before committing a tap on a screw.
+    const current = bench;
+    const start = () => {
+      if (pendingTouch !== start) return;
+      pendingTouch = undefined;
+      if (current === bench && zoomable()) current?.down(x, y);
+    };
+    pendingTouch = start;
+    setTimeout(start, 75);
+  } else if (scene === 'bench') bench?.down(x, y);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== activePointer) return;
   const [x, y] = pos(e);
+  const prev = fingers.get(e.pointerId);
+  if (prev) {
+    if (fingers.size === 2) {
+      fingers.set(e.pointerId, [x, y]);
+      const distance = gap();
+      if (zoomable()) bench!.setZoom(bench!.zoomTarget * distance / pinchDistance);
+      pinchDistance = distance;
+      return;
+    }
+    if (pendingTouch && Math.hypot(prev[0] - x, prev[1] - y) < 4) return;
+    pendingTouch?.();
+    fingers.set(e.pointerId, [x, y]);
+  }
+  if (e.pointerId !== activePointer) return;
   if (collection.move(x, y)) return;
-  if (paused || pan.active) return;
+  if (paused || journal.blocking) return;
   if (scene === 'bench') bench?.move(x, y);
 });
 const end = (e: PointerEvent) => {
-  if (e.pointerId !== activePointer) return;
+  if (e.pointerId !== activePointer) {
+    fingers.delete(e.pointerId);
+    return;
+  }
+  if (e.type === 'pointercancel') {
+    pendingTouch = undefined;
+    fingers.delete(e.pointerId);
+    activePointer = -1;
+    interruptInput();
+    return;
+  }
+  pendingTouch?.();
+  fingers.delete(e.pointerId);
   activePointer = -1;
   const [x, y] = pos(e);
   if (reno.up(x, y)) return;
   if (collection.up(x, y)) return;
   if (results.up(x, y)) return;
-  if (paused) return;
+  if (paused || journal.blocking) return;
   if (scene === 'bench') bench?.up(x, y);
 };
 canvas.addEventListener('pointerup', end);
@@ -379,12 +440,10 @@ if (import.meta.env.DEV) {
   void import('./dev/autoplay');
   (window as unknown as { __chill: object }).__chill = {
     get bench() { return bench; },
-    get counter() { return counter; },
     get scene() { return scene; },
     get results() { return results; },
     get collection() { return collection; },
     get reno() { return reno; },
-    get pan() { return pan.active; },
     setCash: (n: number) => { cash = n; },
     /** Step the game by hand (a hidden tab gets no animation frames): `n` frames of `ms` each. */
     step: (n = 1, ms = 1000 / 60) => {
@@ -405,12 +464,17 @@ void document.fonts?.load('800 20px "Baloo 2"');
 /** What the studio layer attaches to. See falcon-game.ts for every member. */
 export const game: FalconGame = {
   getLevelCount: () => LEVEL_COUNT,
-  startLevel,
+  startLevel(index){
+    const query=new URLSearchParams(location.search);
+    const menu=initial&&!studioRunsFlow()&&!['level','device','puzzle'].some(k=>query.has(k));
+    initial=false;
+    if(menu)journal.boot(index);
+    else startLevel(index);
+  },
   on,
   pause: () => { paused = true; pauseAudio(true); },
   resume: () => { paused = false; pauseAudio(false); last = performance.now(); },
   getProgress: () => {
-    if (scene === 'counter') return 5;
     if (bench) return Math.round(10 + bench.progress() * 85);
     return 100;
   },

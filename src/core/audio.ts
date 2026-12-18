@@ -224,6 +224,8 @@ export const sfx = {
     const hz = 755 * vary(.4);
     f.tone(hz, .075, .101, 0, hz * 1.67);
   },
+  ting(): void { sound()?.hit('tine', .22, pitch(19)); },
+  keyTone(index:number):void { chimes([12+([0,2,4,5,7,9,11][index]??0)],.09,.13); },
   sparkle(): void { chimes([15, 22, 27, 31], .063, .113); },
   success(): void { chimes([3, 7, 10, 14, 15], .085, .21); },
   fanfare(): void {

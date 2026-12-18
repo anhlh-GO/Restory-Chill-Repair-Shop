@@ -235,6 +235,7 @@ export function disposeObject(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((n) => {
     const m = n as THREE.Mesh;
+    if(m instanceof THREE.InstancedMesh)m.dispose();
     if (m.geometry) m.geometry.dispose();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
     for (const mt of mats) {

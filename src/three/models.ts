@@ -4,10 +4,12 @@
 
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { THREE } from './stage';
-import { outlineOf, shapeFrom, paintMode, rng, type Pts } from '../core/draw';
+import { shapeBounds as bbox, outlineOf, shapeFrom, paintMode, rng, type Pts } from '../core/draw';
 import type { PartDef, DrawState, DeviceDef, Bump } from '../content/device';
 import { SCREW_R } from '../content/device';
 import { buildVolume, buildFitting, surfaceOf, type Surface } from './volume';
+import { hardware } from './hardware';
+import { buildLampPart } from './lampParts';
 import { skin } from '../content/skins';
 
 const MATS: Record<string, { rough: number; metal: number }> = {
@@ -102,14 +104,6 @@ export function shadowed<T extends THREE.Object3D>(o: T): T {
 
 export interface Stack { elev: number; thick: number; top: number }
 
-function bbox(def: PartDef) {
-  const o = outlineOf(def.shape);
-  if (!o) return { x0: -def.w / 2, x1: def.w / 2, y0: -def.h / 2, y1: def.h / 2 };
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const [x, y] of o.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  return { x0, x1, y0, y1 };
-}
-
 /** Thickness + the height each part rests at when the gadget is assembled. */
 export function computeStacks(dev: DeviceDef): Map<string, Stack> {
   const out = new Map<string, Stack>();
@@ -130,7 +124,8 @@ export function computeStacks(dev: DeviceDef): Map<string, Stack> {
         if (p.x < q.x + b.x0 || p.x > q.x + b.x1 || p.y < q.y + b.y0 || p.y > q.y + b.y1) continue;
         const s = out.get(q.id)!;
         let top: number;
-        if (q.z === 0 && !big && p.kind !== 'screw') top = s.top - (q.cavity ?? 10); // inside the tub, on its floor
+        if(p.mount===q.id) top=s.top;
+        else if (q.z === 0 && !big && p.kind !== 'screw') top = s.top - (q.cavity ?? 10); // inside the tub, on its floor
         else if (big && p.kind !== 'screw') top = s.top;
         else {
           // small things rest on the curved surface right under them
@@ -164,8 +159,11 @@ export class PartModel {
   cordOut?: THREE.Mesh;
   sampled = false;
   surface?: Surface;
+  frontMesh?: THREE.Mesh;
+  private lampLight?: THREE.MeshStandardMaterial;
   /** Two-faced base shell: a second body hangs mirrored underneath, painted with the back view. */
   dual = false;
+  readonly trayBox = new THREE.Box3();
   bellyMesh?: THREE.Mesh;
   back?: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; cap: THREE.MeshStandardMaterial; mesh: THREE.Mesh; key: string; bb: { x0: number; x1: number; y0: number; y1: number } };
 
@@ -189,15 +187,29 @@ export class PartModel {
     this.tex.anisotropy = 4;
     const kind = def.mat ?? 'plastic';
     this.cap = std(0xffffff, kind, { map: this.tex, metalness: kind === 'metal' ? 0.48 : MATS[kind]?.metal ?? 0 });
-    this.side = std(def.body ?? 0x888888, kind, { side: THREE.DoubleSide });
+    this.side = std(def.body ?? 0x888888, kind, {
+      side: THREE.DoubleSide, vertexColors: !def.fitting && def.kind !== 'screw',
+    });
+    if (def.detail==='window') {
+      for (const mat of [this.cap,this.side]) {
+        mat.transparent=true;mat.opacity=mat===this.cap?.19:.42;mat.depthWrite=false;
+        mat.roughness=.14;
+      }
+    }
     if (def.kind === 'screw') this.buildScrew();
-    else {
+    else if (def.lampMesh) {
+      const lamp = buildLampPart(this.group, def.lampMesh, std, this.cap, this.bb);
+      this.frontMesh = lamp.face;
+      this.surface = lamp.surface;
+      this.lampLight = lamp.light;
+    } else {
       // a real volume: rounded / domed top over the outline, hollow tub for base shells
       const { geo, surface } = def.fitting
         ? { geo: buildFitting(def.fitting, thick, this.bb), surface: surfaceOf(def, thick, this.bb) }
         : buildVolume(def, thick, this.bb);
       this.surface = surface;
-      this.group.add(new THREE.Mesh(geo, [this.cap, this.side]));
+      this.frontMesh = new THREE.Mesh(geo, [this.cap, this.side]);
+      this.group.add(this.frontMesh);
       if (dual) {
         const canvas = document.createElement('canvas');
         canvas.width = this.canvas.width; canvas.height = this.canvas.height;
@@ -232,7 +244,8 @@ export class PartModel {
         const geo = m.geometry;
         const { position, uv } = geo.attributes;
         for (let i = 0; i < position.count; i++) {
-          uv.setXY(i, (b.x + position.getX(i) - this.bb.x0) / w, (this.bb.y1 - b.y - position.getZ(i)) / h);
+          const a=b.angle??0, x=position.getX(i), z=position.getZ(i);
+          uv.setXY(i, (b.x + x*Math.cos(a)-z*Math.sin(a) - this.bb.x0) / w, (this.bb.y1 - b.y - x*Math.sin(a)-z*Math.cos(a)) / h);
         }
         m.material.dispose();
         m.material = this.cap;
@@ -245,8 +258,71 @@ export class PartModel {
       this.group.add(m);
       this.bumps.push({ mesh: m, view: b.view });
     }
+    hardware(this.group,def,thick,std);
     if (def.id === 'cord') this.buildCord();
+    // The detached cable is coiled. Its extended plug must not affect the slot.
+    for (const child of this.group.children) {
+      if (child !== this.cordIn) this.trayBox.expandByObject(child);
+    }
     shadowed(this.group);
+  }
+
+  private underside?: {tex:THREE.CanvasTexture; mat:THREE.MeshStandardMaterial; version:number; at:number};
+
+  /** Paint a removable part's actual underside without duplicating its volume.
+   * The flat underside uses the same local X/Z coordinates as its front. */
+  paintUnderside(version:number, draw:(c:CanvasRenderingContext2D)=>void) {
+    const mesh=this.frontMesh;
+    if(this.dual || !mesh || (version<0 && !this.underside))return;
+    const lathe=!!this.def.lampMesh;
+    if(!this.underside){
+      const canvas=document.createElement('canvas');
+      canvas.width=this.canvas.width;canvas.height=this.canvas.height;
+      const tex=new THREE.CanvasTexture(canvas);
+      tex.colorSpace=THREE.SRGBColorSpace;
+      const mat=(lathe?this.cap:this.side).clone();
+      mat.map=tex;
+      mat.color.setHex(0xffffff);
+      const geo=mesh.geometry;
+      if(lathe){
+        // The first and last quadrants face the rear after the lathe is tilted.
+        const q=geo.index!.count/4;
+        geo.clearGroups();
+        geo.addGroup(0,q,1);geo.addGroup(q,2*q,0);geo.addGroup(3*q,q,1);
+        mesh.material=[this.cap,mat];
+      }else{
+        const side=geo.groups[1], n=geo.userData.undersideCount;
+        geo.addGroup(side.start,n,2);
+        side.start+=n;side.count-=n;
+        // Preserve a side coating already installed on first focus.
+        mesh.material=[this.cap,Array.isArray(mesh.material) ? mesh.material[1] : this.side,mat];
+      }
+      this.underside={tex,mat,version:-2,at:-Infinity};
+    }
+    const layer=this.underside;
+    if(lathe)layer.mat.emissiveIntensity=this.cap.emissiveIntensity;
+    const now=performance.now();
+    if(layer.version===version || (version>=0 && now-layer.at<33))return;
+    const canvas=layer.tex.image as HTMLCanvasElement;
+    const c=canvas.getContext('2d')!;
+    c.save();
+    c.fillStyle=lathe?'#fff1d6':'#'+this.side.color.getHexString();
+    c.fillRect(0,0,canvas.width,canvas.height);
+    c.setTransform(this.res,0,0,this.res,-this.bb.x0*this.res,-this.bb.y0*this.res);
+    if(version>=0)draw(c);
+    c.restore();
+    layer.tex.needsUpdate=true;
+    layer.version=version;
+    layer.at=now;
+  }
+
+  get rimHeight() {
+    return this.dual ? 0 : (this.frontMesh?.geometry.userData.lipHeight ?? this.thick) / 2;
+  }
+
+  cleanHeight(x:number,z:number,rear:boolean) {
+    const h=this.surface?.heightAt(x,z) || this.thick;
+    return !rear?h:this.dual?-h:this.def.lampMesh?this.thick-h:0;
   }
 
   buildScrew(): void {
@@ -291,7 +367,8 @@ export class PartModel {
     } else for (const b of this.bumps) b.mesh.visible = !b.view || b.view === state.view || !state.inDevice && b.view === 'F';
     if (this.cordIn && this.cordOut) { this.cordIn.visible = state.inDevice; this.cordOut.visible = !state.inDevice; }
     if (this.bellyMesh) this.bellyMesh.visible = state.inDevice;
-    if (this.def.kind === 'screw') return;
+    if (this.lampLight) this.lampLight.emissiveIntensity = state.power * (this.def.lampMesh?.kind === 'bulb' ? 2 : .55);
+    if (this.def.kind === 'screw' || this.def.lampMesh?.kind === 'socket') return;
     const onBack = !!(this.dual && this.back && (state.inDevice || this.showBack) && state.view === 'B');
     const face = this.faces[onBack ? 1 : 0];
     // Only animated artwork (e.g. a clock face) needs a fresh texture at
@@ -317,12 +394,13 @@ export class PartModel {
       face.canvas.width = canvas.width; face.canvas.height = canvas.height;
       const b = face.canvas.getContext('2d')!;
       b.fillStyle = typeof this.side.color === 'object' ? `#${this.side.color.getHexString()}` : '#888';
+      if (this.def.lampMesh?.kind === 'shade' || this.def.lampMesh?.kind === 'bulb') b.fillStyle = '#fff1d6';
       b.fillRect(0, 0, canvas.width, canvas.height);
       b.setTransform(this.res, 0, 0, this.res, -bb.x0 * this.res, -bb.y0 * this.res);
       paintMode.flat = true;
       face.timed = face.powered = false;
       try {
-        this.def.draw(b, {
+        if (!this.def.lampMesh || this.def.lampMesh.kind === 'stem') this.def.draw(b, {
           ...state,
           get time() { face.timed = true; return state.time; },
           get power() { face.powered = true; return power; },
@@ -357,6 +435,7 @@ export class PartModel {
   dispose(): void {
     this.tex.dispose();
     this.back?.tex.dispose();
+    this.underside?.tex.dispose();
   }
 }
 
@@ -416,18 +495,27 @@ function finishFace(c: CanvasRenderingContext2D, def: PartDef, res: number): voi
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.restore();
   }
-  // a sticker the owner put on the big shell
-  if (def.z === 0 && !def.cavity && !def.bumps && mat === 'plastic' && def.w * def.h > 9000) {
-    const kinds = ['decal_sticker_paw', 'decal_sticker_heart', 'decal_sticker_star', 'decal_sticker_leaf', 'decal_sticker_fruit'];
-    const st = skin(kinds[Math.floor(r() * kinds.length)]);
-    if (st) {
-      const sz = Math.min(def.w, def.h) * (0.2 + r() * 0.06);
-      c.save();
-      c.translate(def.w * (0.12 + r() * 0.12) * (r() < 0.5 ? -1 : 1), def.h * (0.18 + r() * 0.12));
-      c.rotate((r() - 0.5) * 0.6);
-      c.globalAlpha = 0.95;
-      c.drawImage(st, -sz / 2, -sz / 2, sz, sz * (st.naturalHeight / st.naturalWidth));
-      c.restore();
+  // Polished glass and machined metal reflect the lamp in narrow bands.
+  if (mat === 'glass' || mat === 'metal') {
+    const highlight = c.createLinearGradient(-def.w * .5, -def.h * .25, def.w * .5, def.h * .25);
+    const alpha = mat === 'glass' ? .22 : .105;
+    for (const [offset, strength] of [[0,0],[.2,0],[.24,1],[.31,1],[.33,0],[.37,0],[.385,.65],[.4,0],[1,0]]) {
+      highlight.addColorStop(offset, `rgba(232,248,255,${strength * alpha})`);
+    }
+    c.fillStyle = highlight;
+    c.fillRect(-def.w, -def.h, def.w * 2, def.h * 2);
+  }
+  // Soft moulded lip and a fine reflected edge around openings.
+  if(mat==='plastic'||mat==='metal'||mat==='rubber'){
+    c.save();c.lineWidth=Math.min(2.4,size*.018);c.translate(.55,.85);
+    c.strokeStyle='rgba(248,253,255,.37)';c.stroke(def.shape);
+    c.translate(-1.1,-1.7);c.strokeStyle='rgba(25,15,19,.38)';c.stroke(def.shape);c.restore();
+  }
+  if(mat==='metal'){
+    for(let i=0;i<90;i++){
+      const y=(r()-.5)*def.h;
+      c.fillStyle=i%2?'#fcfff90b':'#171a2709';
+      c.fillRect(-def.w*.5,y,def.w,Math.max(.2,.5/res));
     }
   }
   // hairline scratches from years of use
@@ -672,11 +760,14 @@ export function makeBrush(): THREE.Group {
   g.add(block, handle, grip);
   const tuft = new THREE.CylinderGeometry(2.6, 2.2, 10, 8);
   const hair = std(0xf2ece0, 'rubber');
+  const bristles=new THREE.InstancedMesh(tuft,hair,27);
+  const t=new THREE.Object3D();
   for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) {
-    const t = new THREE.Mesh(tuft, hair);
     t.position.set(-24 + i * 6, 5, -7 + j * 7);
-    g.add(t);
+    t.rotation.set((1-j)*.09,0,(i-4)*.022);
+    t.updateMatrix();bristles.setMatrixAt(i*3+j,t.matrix);
   }
+  g.add(bristles);
   return shadowed(g);
 }
 
@@ -704,6 +795,13 @@ export function makeSponge(): THREE.Group {
   soft.position.y = 7;
   const scour = new THREE.Mesh(new RoundedBoxGeometry(58, 6, 40, 3, 2.5), std(0x3e9c4a, 'rubber'));
   scour.position.y = 17;
-  g.add(soft, scour);
+  // Shallow cavities in the abrasive top layer.
+  const pores=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),std(0x287239,'rubber'),90);
+  const p=new THREE.Object3D(),r=rng(724);
+  for(let i=0;i<pores.count;i++){
+    p.position.set((r()-.5)*52,20,(r()-.5)*34);
+    p.scale.set(.3+r(),.24,.22+r());p.updateMatrix();pores.setMatrixAt(i,p.matrix);
+  }
+  g.add(soft, scour,pores);
   return shadowed(g);
 }

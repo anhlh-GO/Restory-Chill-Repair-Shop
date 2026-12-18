@@ -68,6 +68,9 @@ function build(dev: DeviceDef): THREE.Group {
   const g = new THREE.Group();
   g.add(inner);
   g.scale.setScalar(1 / r);
+  const span=box.getSize(new THREE.Vector3());
+  // Y is the face normal. A full horizontal turn sweeps the X/Y diagonal.
+  g.userData.diameter=Math.max(Math.hypot(span.x,span.y),span.z)/r;
   // Shelf pictures already have a 2D cache. Retain only recent 3D viewers.
   if (models.size >= 3) {
     const [id, oldest] = models.entries().next().value!;
@@ -112,6 +115,46 @@ export function spinShowcase(q: THREE.Quaternion, dx: number, dy: number): void 
   const a = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * k);
   const b = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * k);
   q.premultiply(b).premultiply(a).normalize();
+}
+
+/** Front view of the restored object, spinning about its screen-vertical axis. */
+export function turntable(frame:HTMLElement,dev:DeviceDef) {
+  if(!init())return;
+  const r=renderer!;
+  const canvas=document.createElement('canvas');
+  const size=384;
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d')!;
+  const front=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);
+  front.position.set(0,4,0);
+  front.up.set(0,0,-1);
+  front.lookAt(0,0,0);
+  const pose=new THREE.Quaternion();
+  const axis=new THREE.Vector3(0,0,1);
+  const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last=-1,elapsed=0;
+  const draw=(now:number)=>{
+    if(!frame.isConnected)return;
+    if(!still)requestAnimationFrame(draw);
+    if(frame.closest('[inert]')||document.hidden){last=-1;return;}
+    if(last>=0 && now-last<32)return;
+    if(last>=0)elapsed+=Math.min(80,now-last);
+    last=now;
+    const model=build(dev);
+    front.zoom=1.86/model.userData.diameter;
+    front.updateProjectionMatrix();
+    pose.setFromAxisAngle(axis,-elapsed*Math.PI/6000);
+    if(r.domElement.width!==size)r.setSize(size,size,false);
+    for(const ch of [...scene.children])if(ch.userData.showcase&&ch!==model)scene.remove(ch);
+    if(model.parent!==scene)scene.add(model);
+    model.userData.showcase=true;
+    model.quaternion.copy(pose);
+    r.render(scene,front);
+    ctx.clearRect(0,0,size,size);
+    ctx.drawImage(r.domElement,0,0);
+    if(!canvas.parentNode)frame.replaceChildren(canvas);
+  };
+  draw(performance.now());
 }
 
 export { THREE };

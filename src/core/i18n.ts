@@ -8,7 +8,7 @@ function initialLang(): Lang {
     const s = localStorage.getItem('chillfix_lang');
     if (s === 'en' || s === 'vi') return s;
   } catch { /* storage blocked */ }
-  return (navigator.language || '').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+  return 'vi';
 }
 
 export let lang: Lang = initialLang();
@@ -93,6 +93,8 @@ const UI = {
   screws: { en: 'Screws', vi: 'Vít' },
   buyPart: { en: 'Buy a new part · ${0}', vi: 'Mua linh kiện mới · ${0}' },
   youHave: { en: 'You have ${0}', vi: 'Bạn có ${0}' },
+  skipRepair: { en: 'Skip repair · {0} coins', vi: 'Bỏ qua · {0} xu' },
+  usingMaterial: { en: 'Using {0}', vi: 'Đang dùng {0}' },
   doneBtn: { en: 'Done ✓', vi: 'Xong ✓' },
   settings: { en: 'Settings', vi: 'Cài đặt' },
   restart: { en: 'Restart', vi: 'Chơi lại' },

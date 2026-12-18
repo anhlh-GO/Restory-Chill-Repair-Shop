@@ -18,7 +18,7 @@ import { ALBUMS, MEMORIES, GIFT_NAMES, albumCount, archived, claim, isClaimed, m
 
 // ---------- progress ----------
 
-export interface Repaired { earned: number }
+export interface Repaired { earned: number; stars?: number }
 const KEY = 'chillfix_collection';
 
 export function loadCollection(): Record<number, Repaired> {
@@ -28,9 +28,9 @@ export function loadCollection(): Record<number, Repaired> {
   } catch { return {}; }
 }
 
-export function markRepaired(level: number, earned: number): void {
+export function markRepaired(level: number, earned: number, stars: number): void {
   const all = loadCollection();
-  all[level] = { earned: Math.max(earned, all[level]?.earned ?? 0) };
+  all[level] = { earned: Math.max(earned, all[level]?.earned ?? 0), stars: Math.max(stars, all[level]?.stars ?? 0) };
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
 }
 

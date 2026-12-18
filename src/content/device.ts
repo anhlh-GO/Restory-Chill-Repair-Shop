@@ -2,7 +2,7 @@
 // draw order, and the parts that must come off before them ("Screws first").
 
 import type { C } from '../core/draw';
-import { screwHead, ellPath } from '../core/draw';
+import { type Pts, screwHead, ellPath, outlineOf, ellPts, shapeFrom } from '../core/draw';
 import type { Txt } from '../core/i18n';
 
 export type Side = 'F' | 'B' | 'A';
@@ -21,6 +21,8 @@ export interface PartDef {
   id: string;
   name: Txt;
   kind?: 'screw' | 'part';
+  /** Turned night-light parts share one axial profile for geometry, touch and dirt. */
+  lampMesh?: { kind: 'shade' | 'bulb' | 'socket' | 'stem'; profile: Pts; radius: number };
   side: Side;
   z: number;
   /** Home offset from the device centre, device units. */
@@ -39,6 +41,13 @@ export interface PartDef {
   tool?: 'brush' | 'sponge';
 
   // ---- 3D ----
+  /** Detached electrical assemblies must only see the brush and bulb blower. */
+  dryOnly?: boolean;
+  detail?: import('./workshop').Finish | 'foil' | 'window' | 'ball' | 'flex' | 'shield' | 'pack' | 'pipe' | 'belt' | 'valve' | 'gear' | 'contacts' | 'filter' | 'bracket';
+  rpm?: number;
+  bay?: number;
+  bores?: { x:number; y:number; bolt:string }[];
+  mount?: string;
   /** Thickness in device units (default by role). */
   thick?: number;
   /** Height it sits at inside the device (default: stacked on what is under it). */
@@ -104,4 +113,23 @@ export function screw(id: string, x: number, y: number, side: Side, z = 9, needs
     icon: '⚙',
     draw(c) { screwHead(c, 0, 0, SCREW_R, 0.6); },
   };
+}
+
+// Bind each fastener to its real carrier, in that part's local coordinates.
+// Back-side coordinates already use the view seen after the half turn.
+export function drillMounts(device:DeviceDef){
+ for(const bolt of device.parts){
+  if(bolt.kind!=='screw')continue;
+  const carrier=device.id==='remote' && bolt.id==='r3'
+   ?device.parts.find(p=>p.id==='board')
+   :device.parts.find(p=>p.needs?.includes(bolt.id)&&(p.side===bolt.side||p.side==='A'));
+  if(!carrier)throw new Error('Missing screw carrier '+device.id+'/'+bolt.id);
+  const shape=outlineOf(carrier.shape)!;
+  const x=bolt.x-carrier.x,y=bolt.y-carrier.y;
+  bolt.mount=carrier.id;
+  (carrier.bores??=[]).push({x,y,bolt:bolt.id});
+  carrier.shape=shapeFrom(shape.pts,[...(shape.holes??[]),ellPts(x,y,2.95,2.95,16)]);
+  // Do not leave an opaque cosmetic hub blocking the shaft.
+  if(carrier.bumps)carrier.bumps=carrier.bumps.filter(b=>Math.abs(b.x-x)>b.w/2+2.9||Math.abs(b.y-y)>(b.h??b.w)/2+2.9);
+ }
 }

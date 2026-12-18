@@ -52,7 +52,7 @@ function casePts(): Pts {
 const BODY = shapeFrom(casePts());
 const BODY_IN = ellPath(0, CY, IN_R, IN_R);
 // Back screws, x mirrored (seen from behind) — the case is symmetric, so they match the front.
-const SCREWS: [number, number][] = [[-60, CY - 60], [60, CY - 60], [-60, CY + 60], [60, CY + 60]];
+const SCREWS: [number, number][] = [[-55, CY - 55], [55, CY - 55], [-55, CY + 55], [55, CY + 55]];
 
 /** Glossy stove enamel: a soft gradient, orange-peel speckle. */
 function enamel(c: C, path: Path2D, seed: number): void {

@@ -6,27 +6,17 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const w = window as unknown as { __chill: Any; __play: Any };
 const cv = () => document.getElementById('game') as HTMLCanvasElement;
 const ptr = (type: string, x: number, y: number) =>
-  cv().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true }));
+  cv().dispatchEvent(new PointerEvent(type, { clientX: cv().getBoundingClientRect().left + x, clientY: cv().getBoundingClientRect().top + y, bubbles: true, pointerId: 1, isPrimary: true }));
 const run = (sec: number) => w.__chill.step(Math.round(sec * 60));
 const tap = (x: number, y: number) => { ptr('pointerdown', x, y); run(0.05); ptr('pointerup', x, y); run(0.05); };
 
 w.__play = {
   ptr, run, tap,
-  /** Through the day card and the customer's lines to the bench, box opened, diagnosis skipped, all parts out. */
+  /** Enter with ?level=N to start directly at the bench. */
   toBench(): string {
-    for (let i = 0; i < 80; i++) {
-      run(0.5);
-      const c = w.__chill.counter;
-      if (c && c.li >= 0 && c.chars > 20) break;
-      if (c && c.dayCard > 0) tap(innerWidth / 2, innerHeight / 2);
-    }
-    for (let i = 0; i < 60 && w.__chill.scene !== 'bench'; i++) { tap(innerWidth / 2, innerHeight * 0.74); run(0.6); }
-    run(2);
     const b = w.__chill.bench;
-    for (let i = 0; i < 6 && b.phase === 'box'; i++) { tap(b.center.x, b.center.y); run(2.5); }
-    if (b.diag) { b.diag.finish('skip'); run(2); }
-    let k = 0;
-    for (const p of b.parts) { p.state = 'out'; if (p.def.kind !== 'screw') p.slot = k++; }
+    if (!b) throw new Error('Start a level first');
+    for (const p of b.parts) p.state = 'out';
     if (b.phase === 'apart') b.advance();
     run(1);
     return b.phase;
@@ -35,6 +25,8 @@ w.__play = {
   open(id: string): string | null {
     const b = w.__chill.bench;
     const p = b.parts.find((q: Any) => q.def.id === id);
+
+    run(.1);
     const s = b.trayPos(p);
     tap(s.x, s.y);
     run(1.2);
@@ -45,6 +37,8 @@ w.__play = {
     const b = w.__chill.bench;
     const p = b.focus;
     if (!p) return;
+    if (b.cleanSideDone && p.dirt?.length === 2) { b.turnClean(); run(.85); }
+    b.chosen = b.step()?.tool;
     const pw = p.def.w * p.sc, ph = p.def.h * p.sc;
     ptr('pointerdown', p.x, p.y);
     w.__chill.step(1);

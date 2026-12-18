@@ -1,5 +1,7 @@
 // Particles + floating toasts. Coordinates are screen pixels.
 
+import { sfx } from './audio';
+import { view } from './view';
 import { type C, sparkleShape, pill, star5, text } from './draw';
 
 type Kind = 'spark' | 'dust' | 'bubble' | 'drop' | 'star' | 'ring' | 'steam' | 'note' | 'confetti' | 'flash';
@@ -40,7 +42,39 @@ export function emit(kind: Kind, x: number, y: number, n: number, o: Partial<{ s
   }
 }
 
+// Step feedback has its own slot so a busy spray cannot exhaust its budget.
+let heart: {x:number;y:number;age:number}|null=null;
+export function stepHeart(x:number,y:number) {
+  const {U,W,H}=view;
+  heart={x:Math.max(22*U,Math.min(W-26*U,x)),y:Math.max(46*U,Math.min(H-32*U,y)),age:0};
+  sfx.ting();
+}
+function drawHeart(c:C) {
+  if(!heart)return;
+  const {x,y,age}=heart;
+  const t=age/.76,u=Math.min(1,t*5);
+  const r=view.U*17*(1-(1-u)**3+Math.sin(u*Math.PI)*.27);
+  if(r<=0)return;
+  c.save();
+  c.globalAlpha*=Math.min(1,(1-t)*3);
+  c.translate(x,y-t*23*view.U);
+  c.scale(r,r);
+  c.beginPath();c.moveTo(0,.97);
+  c.bezierCurveTo(-.19,.8,-1,.25,-1,-.34);
+  c.bezierCurveTo(-1,-.98,-.31,-1.13,0,-.61);
+  c.bezierCurveTo(.31,-1.13,1,-.98,1,-.34);
+  c.bezierCurveTo(1,.25,.19,.8,0,.97);
+  c.lineJoin='round';c.strokeStyle='#fff5cc';c.lineWidth=.28;c.stroke();
+  c.strokeStyle='#92213d';c.lineWidth=.11;c.stroke();
+  const fill=c.createLinearGradient(0,-1,0,1);
+  fill.addColorStop(0,'#ff869c');fill.addColorStop(.55,'#ff315f');fill.addColorStop(1,'#ce143f');
+  c.fillStyle=fill;c.fill();
+  c.fillStyle='#fff';c.beginPath();c.ellipse(-.55,-.53,.2,.11,-.72,0,TAU);c.fill();
+  sparkleShape(c,.95,-.72,.33,'#fff5a7');
+  c.restore();
+}
 export function updateFx(dt: number): void {
+  if(heart && (heart.age+=dt)>=.76)heart=null;
   let live = 0;
   for (const p of parts) {
     p.life -= dt;
@@ -200,6 +234,7 @@ export function toast(s: string, x: number, y: number, size: number, dur = 1.4):
 }
 
 export function drawToasts(c: C): void {
+  drawHeart(c);
   for (const t of toasts) {
     const inK = 1 - Math.pow(1 - Math.min(1, t.t / 0.21), 3);
     const outK = Math.min(1, (t.dur - t.t) / 0.3);
@@ -214,6 +249,7 @@ export function drawToasts(c: C): void {
 }
 
 export function clearFx(): void {
+  heart=null;
   parts.length = 0;
   toasts.length = 0;
 }

@@ -39,7 +39,7 @@ const SUBS = ['', 'abc', 'def', 'ghi', 'jkl', 'mno', 'pqrs', 'tuv', 'wxyz', '+',
     KEYS.push({ x: -30 + i * 30, y: KP_Y - 46 + j * 23, w: nav ? 26 : 22, h: j === 0 ? 14 : 15, l, sub: j > 0 ? SUBS[(j - 1) * 3 + i] : '' });
   });
 });
-const SCREWS: [number, number][] = [[-40, -84], [40, -84], [-46, 122], [46, 122]];
+const SCREWS: [number, number][] = [[-40, -84], [40, -84], [-36, 99], [36, 99]];
 
 function label(c: C, s: string, x: number, y: number, size: number, color: string, weight = 700, align: CanvasTextAlign = 'center'): void {
   c.font = `${weight} ${size}px ${SANS}`;

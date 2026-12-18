@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 160">
+<defs>
+<linearGradient id="w"><stop stop-color="#9b4825"/><stop offset=".36" stop-color="#f4ae5a"/><stop offset=".7" stop-color="#ce7536"/><stop offset="1" stop-color="#833314"/></linearGradient>
+<linearGradient id="g"><stop stop-color="#5291c9"/><stop offset=".4" stop-color="#f4ffff"/><stop offset=".72" stop-color="#a4ddf5"/><stop offset="1" stop-color="#5093aa"/></linearGradient>
+</defs>
+<path fill="#ffe4bf" d="M4 114l23-8-15-6 31-13-17-5 45-8 57 6 32-4-5 9 21 5-14 9 12 8-23 8 8 6-41 4-46 9-53-5 10-9z"/>
+<g transform="rotate(14 90 80)" stroke="#713218" stroke-linejoin="round" stroke-width="3">
+<path d="M47 21h86v113H47z" fill="none" stroke-width="13"/>
+<path d="M47 21h86v113H47z" fill="none" stroke="#efa245" stroke-width="7"/>
+<path d="M58 30h64c0 30-9 32-27 48v4c18 11 27 19 27 48H58c0-29 9-37 27-48v-4C67 62 58 60 58 30z" fill="url(#g)" stroke="#885725"/>
+<path d="M63 47q28 6 54 0c-5 15-24 23-26 32v29l26 10 1 11H62l1-11 26-10V79c-3-9-21-17-26-32" fill="#ffbf28" stroke="#ed9122" stroke-width="1.5"/>
+<path d="M38 122h104v14c-1 17-103 17-104 0zM38 18h104v13c0 17-104 17-104 0z" fill="url(#w)"/>
+<ellipse cx="90" cy="18" rx="52" ry="13" fill="#ef9f51"/>
+<path d="M49 18Q66 6 113 12M65 39q1 12 10 19m-9 56q3-12 13-18" fill="none" stroke="#fff9da" stroke-width="5" stroke-linecap="round"/>
+</g></svg>

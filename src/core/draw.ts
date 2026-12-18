@@ -435,56 +435,13 @@ export function button(c: C, cx: number, cy: number, w: number, h: number, label
   c.restore();
 }
 
-/** Cartoon pointing hand (tutorial). Tip of the finger at (x, y). */
+/** Tutorial and requested hint focus ring. */
 export function hand(c: C, x: number, y: number, s: number, press = 0): void {
-  const paw = skin('ui_paw_pointer');
-  if (paw) {
-    // the painted paw: its fingertip (about a quarter in from the left, at the top) on (x, y)
-    c.save();
-    c.translate(x, y);
-    c.rotate(-0.22);
-    const k = s * (1 - press * 0.08) * (64 / paw.naturalHeight);
-    c.scale(k, k);
-    c.drawImage(paw, -paw.naturalWidth * 0.24, -paw.naturalHeight * 0.01);
-    c.restore();
-    return;
-  }
+  // A hollow target leaves the contact point visible.
   c.save();
-  c.translate(x, y);
-  c.scale(s * (1 - press * 0.08), s * (1 - press * 0.08));
-  c.rotate(-0.25);
-  c.lineJoin = 'round';
-  c.fillStyle = '#ffd23f';
-  c.strokeStyle = '#7a4a00';
-  c.lineWidth = 2.2;
-  const p = new Path2D();
-  // finger
-  p.moveTo(-5, 0);
-  p.quadraticCurveTo(-6, -4, 0, -4);
-  p.quadraticCurveTo(6, -4, 5, 2);
-  p.lineTo(5, 20);
-  // knuckles
-  p.quadraticCurveTo(9, 15, 13, 19);
-  p.quadraticCurveTo(17, 16, 20, 21);
-  p.quadraticCurveTo(24, 19, 26, 24);
-  p.lineTo(26, 38);
-  p.quadraticCurveTo(25, 50, 12, 52);
-  p.lineTo(2, 52);
-  p.quadraticCurveTo(-10, 50, -14, 38);
-  p.lineTo(-18, 28);
-  p.quadraticCurveTo(-19, 23, -13, 23);
-  p.lineTo(-5, 30);
-  p.closePath();
-  c.fill(p);
-  c.stroke(p);
-  c.beginPath();
-  c.moveTo(13, 20); c.lineTo(13, 28);
-  c.moveTo(20, 22); c.lineTo(20, 29);
-  c.stroke();
-  c.fillStyle = 'rgba(255,255,255,0.5)';
-  c.beginPath();
-  c.ellipse(-1, 6, 2, 5, 0, 0, Math.PI * 2);
-  c.fill();
+  c.strokeStyle='#fff8ce'; c.lineWidth=2.2*s;
+  c.shadowColor='#5a3919'; c.shadowBlur=3*s;
+  c.beginPath(); c.arc(x,y,s*(14-4*press),0,Math.PI*2); c.stroke();
   c.restore();
 }
 
@@ -515,3 +472,11 @@ export function star5(c: C, x: number, y: number, r: number): void {
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const dist = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
+
+export function shapeBounds(def: { shape: Path2D; w: number; h: number }) {
+  const o = outlineOf(def.shape);
+  if (!o) return { x0: -def.w / 2, x1: def.w / 2, y0: -def.h / 2, y1: def.h / 2 };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of o.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { x0, x1, y0, y1 };
+}

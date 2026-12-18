@@ -9,7 +9,7 @@
 // that use them is the part's recipe (scenes/clean.ts). A coarse grid of what is
 // left drives every progress bar, hint and finish.
 
-import { clamp, rng } from '../core/draw';
+import { clamp, rng, shapeBounds } from '../core/draw';
 import { skin } from '../content/skins';
 
 export type Layer = 'dust' | 'grime' | 'prints' | 'foam' | 'water';
@@ -53,7 +53,6 @@ export interface GrimeFace {
   /** Per grid cell, what is there of each layer (0..1 of a full cell). */
   grid: Record<Layer, Float32Array>;
   /** The grime as it was at the start, per cell: where the foam has to go. */
-  grime0: Float32Array;
   /** Per cell: 1 inside the part's outline. */
   inside: Float32Array;
   readonly stale: boolean;
@@ -157,7 +156,10 @@ function blob(x: number, y: number, r: number, r1: () => number, n = 20): Path2D
 /** Dirt for one face of a part, as much of each kind as `pr` says (0 = none). */
 export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, pr: Profile): GrimeFace {
   const pad = 0.06;
-  const x0 = -w * (0.5 + pad), y0 = -h * (0.5 + pad);
+  const bounds = shapeBounds({shape,w,h});
+  w = bounds.x1 - bounds.x0;
+  h = bounds.y1 - bounds.y0;
+  const x0 = bounds.x0 - w * pad, y0 = bounds.y0 - h * pad;
   const W = w * (1 + pad * 2), H = h * (1 + pad * 2);
   const res = clamp(420 / Math.max(W, H), 1.2, 3.2);
   const mk = () => canvas(W * res, H * res);
@@ -168,7 +170,6 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
     left: { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 },
     has: { dust: false, grime: false, prints: false, foam: false, water: false },
     grid: { dust: new Float32Array(G * G), grime: new Float32Array(G * G), prints: new Float32Array(G * G), foam: new Float32Array(G * G), water: new Float32Array(G * G) },
-    grime0: new Float32Array(G * G),
     inside: new Float32Array(G * G),
     get stale() { return this.pending.size > 0; },
     pending: new Set(),
@@ -200,7 +201,6 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
   if (pr.prints > 0) paintPrints(f, r, scale);
   f.has.dust = pr.dust > 0; f.has.grime = pr.grime > 0; f.has.prints = pr.prints > 0;
   measure(f, true);
-  f.grime0.set(f.grid.grime);
   insideOf(f);
   return f;
 }
@@ -239,6 +239,21 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
     g.fillStyle = `rgba(${cols[Math.floor(r() * cols.length)]},${coarse ? 0.55 + r() * 0.3 : 0.2 + r() * 0.35})`;
     const s = Math.max(px * 0.7, (coarse ? 0.35 + r() * 0.35 : 0.12 + r() * 0.22) * Math.max(0.7, u));
     g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill();
+  }
+  // Compressed lint, loose grit and torn flakes cast tiny directional shadows.
+  for(let j=0;j<Math.round(8+amt*12);j++){
+    const cx=f.x0+r()*f.w,cy=f.y0+r()*f.h;
+    for(let k=0;k<9;k++){
+      const x=cx+(r()-.5)*10*u,y=cy+(r()-.5)*7*u;
+      const size=(.19+r()**3*1.85)*u;
+      g.save();g.translate(x,y);g.rotate(6.28*r());g.scale(1.35,.78);
+      const fragment=blob(0,0,size,r,7);
+      g.translate(.44*u,.68*u);g.fillStyle='rgba(38,21,14,.35)';g.fill(fragment);
+      g.translate(-.44*u,-.68*u);g.fillStyle=['#978267c7','#d5bd95ce','#675647af','#54483fbc'][k%4];g.fill(fragment);
+      g.strokeStyle='#f6e4c384';g.lineWidth=.23*u;
+      g.beginPath();g.moveTo(-.74*size,0);g.lineTo(-size*.23,-.61*size);g.stroke();
+      g.restore();
+    }
   }
   // fluff balls
   const fluff = Math.floor(1 + r() * 4 * amt);
@@ -386,23 +401,6 @@ function paintRust(f: GrimeFace, r: () => number, amt: number, scale: number): v
 function paintPrints(f: GrimeFace, r: () => number, scale: number): void {
   const g = ctxOf(f, 'prints');
   const u = scale / 100;
-  const art = skin('fx_fingerprint');
-  if (art) {
-    // real greasy prints, a few of them, each turned its own way
-    const n = 2 + Math.floor(r() * 2);
-    for (let i = 0; i < n; i++) {
-      const x = f.x0 + f.w * (0.2 + r() * 0.6), y = f.y0 + f.h * (0.2 + r() * 0.6);
-      const s = (18 + r() * 10) * u;
-      g.save();
-      g.translate(x, y);
-      g.rotate(r() * Math.PI * 2);
-      g.globalAlpha = 0.75;
-      g.drawImage(art, -s, -s * (art.naturalHeight / art.naturalWidth), s * 2, s * 2 * (art.naturalHeight / art.naturalWidth));
-      g.restore();
-    }
-    g.restore();
-    return;
-  }
   const n = 2 + Math.floor(r() * 3);
   for (let i = 0; i < n; i++) {
     const x = f.x0 + f.w * (0.15 + r() * 0.7), y = f.y0 + f.h * (0.15 + r() * 0.7);
@@ -489,11 +487,11 @@ export function measure(f: GrimeFace, first = false): void {
   f.pending.clear();
 }
 
-/** Share of the grimy cells that the foam covers (the foam step's goal). */
-export function foamOnGrime(f: GrimeFace): number {
+/** Share of the whole solid face covered by foam, excluding holes (the foam step's goal). */
+export function foamCoverage(f: GrimeFace): number {
   let want = 0, got = 0;
-  for (let i = 0; i < f.grime0.length; i++) {
-    if (f.grime0[i] < 0.06) continue;
+  for (let i = 0; i < f.inside.length; i++) {
+    if (!f.inside[i]) continue;
     want++;
     if (f.grid.foam[i] > 0.3) got++;
   }
@@ -514,13 +512,13 @@ export function wetCover(f: GrimeFace): number {
 /**
  * The cell that needs the current step most, in face units: `want` says what
  * the step works on (layers to take off), or 'cover' for a spray that must
- * cover the grime (foam) / the face (mist).
+ * cover the whole face, including areas without a stain.
  */
 export function worstFor(f: GrimeFace, want: Layer[] | 'foamCover' | 'wetCover'): { x: number; y: number } | null {
   let best = 0.04, bi = -1;
   for (let i = 0; i < G * G; i++) {
     let v = 0;
-    if (want === 'foamCover') v = f.grime0[i] >= 0.06 && f.grid.foam[i] <= 0.3 ? f.grime0[i] + 0.1 : 0;
+    if (want === 'foamCover') v = f.inside[i] && f.grid.foam[i] <= 0.3 ? 1 : 0;
     else if (want === 'wetCover') v = f.inside[i] && f.grid.water[i] <= 0.18 ? 0.5 : 0;
     else for (const l of want) v = Math.max(v, f.grid[l][i]);
     if (v > best) { best = v; bi = i; }
@@ -559,28 +557,18 @@ function eraseDisc(g: CanvasRenderingContext2D, x: number, y: number, rr: number
 function foamPuffs(f: GrimeFace, x: number, y: number, R: number, n: number, r: () => number, big = false): void {
   f.pending.add('foam');
   const g = ctxOf(f, 'foam');
-  const art = skin('fx_foam');
-  if (art) {
-    // clumps of real-looking suds, turned every which way
-    const m = Math.max(1, Math.round(n * 0.5));
-    for (let i = 0; i < m; i++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.7;
-      const s = R * (big ? 0.7 + r() * 0.6 : 0.45 + r() * 0.4);
-      g.save();
-      g.translate(x + Math.cos(a) * d, y + Math.sin(a) * d);
-      g.rotate(r() * Math.PI * 2);
-      g.globalAlpha = 0.9;
-      g.drawImage(art, -s, -s, s * 2, s * 2);
-      g.restore();
-    }
-    g.restore();
-    return;
-  }
+  // A continuous wet film with a soft meniscus and bubbles on top.
+  const film=g.createRadialGradient(x,y,.05*R,x,y,R);
+  film.addColorStop(0,'rgba(247,252,255,.78)');
+  film.addColorStop(.58,'rgba(230,244,250,.61)');
+  film.addColorStop(.88,'rgba(193,219,240,.32)');
+  film.addColorStop(1,'rgba(155,194,225,0)');
+  g.fillStyle=film;g.fillRect(x-R,y-R,R*2,R*2);
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
     const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d;
-    const br = R * (big ? 0.08 + r() * 0.16 : 0.06 + r() * 0.12);
-    g.fillStyle = 'rgba(250,252,255,0.82)';
+    const br = R * (big ? 0.033 + r() ** 2 * 0.115 : 0.06 + r() * 0.12);
+    g.fillStyle = 'rgba(214,234,246,0.64)';
     g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(170,200,230,0.8)';
     g.lineWidth = br * 0.16;
@@ -618,9 +606,16 @@ function waterBead(): HTMLCanvasElement {
 function droplets(f: GrimeFace, x: number, y: number, R: number, n: number, r: () => number, fine: boolean): void {
   f.pending.add('water');
   const g = ctxOf(f, 'water');
+  // The moving stream sweeps away old droplets. Repeated passes must not
+  // turn the clear water into an opaque blue coat.
+  if(!fine){
+    g.globalCompositeOperation='destination-out';
+    eraseDisc(g,x,y,R*1.2,.41);
+    g.globalCompositeOperation='source-over';
+  }
   // a thin wet sheen first, then beads
   const gr = g.createRadialGradient(x, y, 0, x, y, R);
-  gr.addColorStop(0, `rgba(190,220,250,${fine ? 0.05 : 0.08})`);
+  gr.addColorStop(0, `rgba(190,220,250,${fine ? 0.095 : 0.09})`);
   gr.addColorStop(1, 'rgba(190,220,250,0)');
   g.fillStyle = gr;
   g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
@@ -662,8 +657,8 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     let rate = spraying ? 1 - (1 - base) ** k : base * k;
     // nothing left of this layer (as of the last measure): no need to erase it
     if (rate <= 0 || f.left[l] <= 0.0001) continue;
-    // grime only gives way under foam
-    if (act === 'scrub' && l === 'grime') rate *= under && under.foam > FOAM_NEED ? 1 : 0.15;
+    // The sponge lifts softened residue even after it parts the foam.
+    if (act === 'scrub' && l === 'grime') rate *= under && under.foam > FOAM_NEED ? 1 : 0.78;
     // a cleaner mist lifts the grease that the cloth then takes
     if ((act === 'wipe' || act === 'polish') && l === 'prints') rate *= under && under.water > 0.1 ? 1.6 : 1;
     if (under) got[l] = under[l] * rate;
@@ -695,11 +690,31 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     while (f.sprayCarry >= 1) {
       f.sprayCarry -= 1;
       if (act === 'foam') foamPuffs(f, x, y, R * 1.1, 6, r, true);
-      else if (act === 'rinse') droplets(f, x, y, R * 1.1, 4, r, false);
-      else droplets(f, x, y, R * 1.2, 8, r, true);
+      else if (act === 'rinse') droplets(f, x, y, R * 1.1, 2, r, false);
+      else droplets(f, x, y, R * 1.2, 4, r, true);
     }
   }
-  if (act === 'scrub' && r() < 1 - 0.4 ** k) foamPuffs(f, x, y, R * 0.7, 1, r);
+  if(act==='scrub'){
+    // Displace suds to each side of the sponge. Narrow grooves follow the
+    // actual swipe, opening a clean window while leaving lather to rinse.
+    f.pending.add('foam');
+    const g=ctxOf(f,'foam');
+    g.translate(x,y);g.rotate(Math.atan2(uy,ux));
+    g.globalCompositeOperation='destination-out';
+    g.fillStyle='rgba(0,0,0,'+Math.min(.72,k*.46)+')';
+    g.beginPath();g.ellipse(0,0,R*.85,R*.69,0,0,Math.PI*2);g.fill();
+    for(let i=-4;i<=4;i++){
+      const v=i*.15*R;
+      g.strokeStyle='rgba(0,0,0,'+Math.min(.89,k*.62)+')';g.lineWidth=R*.061;
+      g.beginPath();g.moveTo(-R*.78,v);g.quadraticCurveTo(0,v-R*.13,R*.63,v);g.stroke();
+    }
+    g.globalCompositeOperation='source-atop';
+    g.strokeStyle='rgba(255,251,228,.72)';g.lineWidth=.07*R;
+    for(const sign of [-1,1]){
+      g.beginPath();g.moveTo(-R*.5,sign*.68*R);g.quadraticCurveTo(0,sign*.85*R,.52*R,sign*.66*R);g.stroke();
+    }
+    g.restore();
+  }
   if (act === 'scrub' && got.grime > 0) {
     // dissolved grime tints the foam
     const g = ctxOf(f, 'foam');
@@ -733,6 +748,8 @@ export function drawGrime(c: CanvasRenderingContext2D, f: GrimeFace): void {
   c.drawImage(f.layers.grime, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.dust, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.prints, f.x0, f.y0, f.w, f.h);
+  c.save();c.globalAlpha*=.74;
   c.drawImage(f.layers.water, f.x0, f.y0, f.w, f.h);
+  c.restore();
   c.drawImage(f.layers.foam, f.x0, f.y0, f.w, f.h);
 }

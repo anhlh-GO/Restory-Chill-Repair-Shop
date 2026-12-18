@@ -99,27 +99,47 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
     });
     return best;
   };
-  const aim = (x: number, y: number) => { tipX = x - 26 * view.U; tipY = y - 58 * view.U; };
-  const filled = () => P.reduce((s, p) => s + p.fill, 0);
+  // Lock a selected pad until its thermal cycle completes. Queuing means a
+  // brief tap, a slow hold and a fast drag all reach the same terminal state.
+  let handleDrag=false;
+  const queue:number[]=[];
+  let cursorX=0,cursorY=0;
+  const aim=(x:number,y:number,b:Board)=>{
+    const u=view.U;
+    cursorX=x-(handleDrag?26*u:0); cursorY=y-(handleDrag?58*u:0);
+    const direct=padAt(x,y,b),lifted=padAt(cursorX,cursorY,b);
+    const i=lifted>=0?lifted:direct;
+    if(i>=0&&!queue.includes(i))queue.push(i);
+    if(!queue.length){tipX=cursorX;tipY=cursorY;}
+  };
+  const finished = () => P.every(p=>p.done);
 
   return {
-    get title() { return tx('Solder the joints', 'Hàn mối hàn'); },
-    get sub() { return tx('Hold the iron on each pad until it fills', 'Giữ mỏ hàn trên từng chân cho đến khi đầy thiếc'); },
+    get title() { return tx('Solder contacts', 'Hàn chân mạch'); },
+    get sub() { return tx('Tap the copper pads or drag the iron', 'Chạm chân đồng hoặc kéo mỏ hàn'); },
     skin: 'pcb',
-    progress: () => filled() / n,
-    solved: () => P.every((p) => p.done),
+    progress: () => P.reduce((s,p)=>s+p.fill,0)/n,
+    solved: finished,
     update(dt, b) {
       dt = Math.min(dt, 0.05);
       for (const p of P) p.shine = Math.max(0, p.shine - dt * 1.2);
-      if (!held || filled() === n) {
+      active=queue[0]??-1;
+      if(active>=0){
+        const target=pos(P[active],b);
+        const blend=follow(38,dt);
+        tipX=Number.isFinite(tipX)?tipX+(target.x-tipX)*blend:target.x;
+        tipY=Number.isFinite(tipY)?tipY+(target.y-tipY)*blend:target.y;
+      }else if(held&&!finished()){
+        tipX=cursorX;tipY=cursorY;
+      }else {
         held = false;
         const homeX = b.x + b.w * 0.52, homeY = b.y + b.h * 0.93;
         tipX = Number.isNaN(tipX) ? homeX : tipX + (homeX - tipX) * follow(17, dt);
         tipY = Number.isNaN(tipY) ? homeY : tipY + (homeY - tipY) * follow(17, dt);
       }
-      angle += ((held ? 1.1 : 0.12) - angle) * follow(21, dt);
+      angle += ((held||active>=0 ? 1.1 : 0.12) - angle) * follow(21, dt);
       sizT = Math.max(-dt, sizT - dt); smokeT = Math.max(-dt, smokeT - dt);
-      active = held ? padAt(tipX, tipY, b) : -1;
+
       if (active < 0) return;
       const p = P[active];
       const q = pos(p, b);
@@ -133,8 +153,10 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
         smokeT += 0.07;
         emit('steam', q.x + (Math.random() - 0.5) * 6 * view.U, q.y - 6 * view.U, 1, { color: '#f4f1ea', speed: 34 * view.U, spread: 0.8, size: 5 * view.U, life: 1.2, g: -30 * view.U });
       }
-      if (p.fill >= 1) {
+      if (p.fill >= 1 - 1e-6) {
+        p.fill = 1;
         p.done = true;
+        queue.shift();
         p.shine = 1;
         sfx.clink();
         haptic(16);
@@ -142,8 +164,14 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
         emit('ring', q.x, q.y, 1, { color: '#ffffff', size: R(), speed: 0, life: 0.45 });
       }
     },
-    down(x, y) { held = true; aim(x, y); },
-    move(x, y) { if (held) aim(x, y); },
+    down(x,y,b) {
+      held=!finished();
+      handleDrag=y>b.y+b.h*.83 && x>b.x+b.w*.38;
+      if(held&&!handleDrag)aim(x,y,b);
+      else {cursorX=Number.isFinite(tipX)?tipX:x;cursorY=Number.isFinite(tipY)?tipY:y;}
+    },
+    move(x,y,b) {if(held)aim(x,y,b);},
+    cancel(){held=false;handleDrag=false;queue.length=0;active=-1;},
     up() { held = false; },
     draw(c, b, time) {
       const U = view.U, Rp = R();
@@ -230,6 +258,24 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
           }
         }
       });
+      // Even a nearly full bead must look different from a cold, finished one.
+      for(const [i,p] of P.entries()){
+        const {x,y}=pos(p,b);
+        c.save();
+        if(!p.done){
+          c.lineWidth=2.6*U;
+          c.strokeStyle=i===active?'#fff6a8':queue.includes(i)?'#6ddfff':'#ffb84d';
+          c.beginPath();c.arc(x,y,Rp+4*U,0,TAU);c.stroke();
+          c.strokeStyle='#63ffd2';c.beginPath();c.arc(x,y,Rp+4*U,-Math.PI/2,TAU*p.fill-Math.PI/2);c.stroke();
+        }else{
+          c.fillStyle='#107563';c.beginPath();c.arc(x+Rp*.75,y-Rp*.75,7*U,0,TAU);c.fill();
+          c.strokeStyle='#edffcb';c.lineWidth=2*U;c.beginPath();c.moveTo(x+Rp*.5,y-Rp*.76);c.lineTo(x+Rp*.71,y-Rp*.56);c.lineTo(x+Rp*1.03,y-Rp*.96);c.stroke();
+        }
+        c.restore();
+      }
+      text(c,P.filter(p=>p.done).length+' / '+n,b.x+b.w*.16,b.y+b.h*.92,16*U,'#fff1c4',{font:'bold'});
+      if(!finished()&&!held&&active<0)
+        text(c,tx('Tap a copper pad','Chạm vào chân đồng'),b.x+b.w*.5,b.y+b.h*.835,13*U,'#fff4bd',{font:'bold'});
       // where to go next (first time)
       const next = P.find((p) => !p.done);
       if (tutorial && next && active < 0) {
@@ -239,21 +285,21 @@ function solderGame(pads: number, seed: number, tutorial: boolean): Game {
         c.lineWidth = 2.5 * U;
         c.beginPath(); c.arc(q.x, q.y, Rp * (1.7 + k * 0.35), 0, TAU); c.stroke();
       }
-      if (!Number.isNaN(tipX)) drawSolderIron(c, tipX, tipY, angle, active >= 0, b, time);
+      if (!Number.isNaN(tipX)) drawSolderIron(c, tipX, tipY, angle, active >= 0, b, time,this.drawIron);
     },
     hint(c, b, time) {
       const p = P.find((q) => !q.done);
       if (!p || held) return;
       const q = pos(p, b);
       const press = (time * 1.2) % 1 < 0.6 ? 1 : 0;
-      hand(c, q.x + 26 * view.U, q.y + 58 * view.U, view.U * 1.1, press);
-      pill(c, q.x, q.y - 36 * view.U, tx('Hold', 'Giữ'), 13 * view.U, 0.9);
+      hand(c, q.x, q.y, view.U * 1.1, press);
+      pill(c, q.x, q.y - 36 * view.U, tx('Tap', 'Chạm'), 13 * view.U, 0.9);
     },
   };
 }
 
 /** Pen-style iron: tip at (x, y), the handle running off along `ang`. */
-export function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b: Board, time: number): void {
+export function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boolean, b: Board, time: number,render?:Game['drawIron']): void {
   const U = view.U;
   const dx = Math.cos(ang), dy = Math.sin(ang);
   const ex = x + dx * 150 * U, ey = y + dy * 150 * U;
@@ -267,7 +313,8 @@ export function drawSolderIron(c: C, x: number, y: number, ang: number, hot: boo
   c.bezierCurveTo(ex + dx * 50 * U, ey + dy * 50 * U, b.x + b.w + 10 * U, b.y + b.h - 20 * U, b.x + b.w + 40 * U, b.y + b.h + 40 * U);
   c.stroke();
   c.strokeStyle = '#656970'; c.lineWidth = 1.1 * U; c.stroke();
-  if (drawPenArt(c, 'tool_solder_iron', x, y, ang, 156 * U, 14 * U)) {
+  if(render){c.restore();render(c,x,y,ang,hot);}
+  else if (drawPenArt(c, 'tool_solder_iron', x, y, ang, 156 * U, 14 * U)) {
     c.restore();
   } else {
   // soft shadow on the board

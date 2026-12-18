@@ -1,10 +1,8 @@
-// The levels: one customer, one gadget, one little story each.
-// Chapter 1: twenty gadgets, each repaired once, over fifteen days: one-gadget days
-// to breathe, two-gadget days (4, 7, 9, 12, 14) are the hard ones, with more and
-// bigger jobs. Chapter 2 (days 16-30): the neighbours come back, one a day, with a
-// new fault in the gadget we already know. The difficulty is never shown, only felt.
-
-import type { DeviceDef } from './device';
+// Days 1–15 introduce the tools. Days 16–45 each bring a new device.
+import {fitFault,type Fault} from './faults';
+import { tuneEarly } from './service-parts';
+import { advancedJobs } from './advanced';
+import { drillMounts, type DeviceDef } from './device';
 import type { Look, Pose, Expr } from './characters';
 import type { Txt } from '../core/i18n';
 import { dryer } from './dev-dryer';
@@ -30,7 +28,11 @@ import { radio } from './dev-radio';
 
 export interface Line { en: string; vi: string; expr?: Expr; pose?: Pose }
 
-export type PuzzleSpec =
+export type Service = 'align' | 'ribbon' | 'contacts' | 'seal';
+export type PuzzleSpec = BaseRepair | {kind:'fault';special:Fault;stock:BaseRepair};
+type BaseRepair =
+  | { kind: 'electronics'; mode: 'populate'|'wirecut'; label: string; count:number; seed:number }
+  | { kind: 'service'; mode: Service; label: string; count: number; seed: number }
   | { kind: 'trace'; layout: number }
   | { kind: 'flow'; grid: number }
   | { kind: 'rotate'; size: number; seed: number }
@@ -54,7 +56,7 @@ export type AsmrSpec =
   | { kind: 'wind'; turns: number; look?: 'tape' | 'spring' };
 
 /** One repair job on one part. */
-export interface Task { part: string; puzzle: PuzzleSpec }
+export interface Task { benchTool?: boolean; part: string; puzzle: PuzzleSpec }
 
 export interface Level {
   name: string;
@@ -192,8 +194,8 @@ export const LEVELS: Level[] = [
   },
   {
     name: 'Lena', tag: '#3f9ad6', voice: 1.05, look: LENA,
-    device: lamp, broken: 'switch', puzzle: { kind: 'wire', wires: 3, seed: 11 }, tasks: [{ part: 'shade', puzzle: { kind: 'blow', dust: 36, seed: 3, look: 'shade' } }], dirty: ['base'],
-    symptom: { en: "Flickers on and off like a disco.", vi: "Chớp tắt liên tục như sàn nhảy." },
+    device: lamp, broken: 'socket', puzzle: { kind: 'wire', wires: 2, seed: 11 }, dirty: ['shade'],
+    symptom: { en: 'The bulb flickers when the socket moves.', vi: 'Chạm nhẹ vào đui đèn là bóng nhấp nháy.' },
     pay: 26, partPrice: 9, day: 5, timeIn: [18, 20], timeOut: [21, 0],
     arrive: [
       { en: 'Good evening! Quick question: is a lamp supposed to blink like a disco?', vi: 'Chào anh! Hỏi nhanh nè: đèn bàn chớp như sàn nhảy có bình thường không?', expr: 'surprised', pose: 'idle' },
@@ -422,237 +424,8 @@ export const LEVELS: Level[] = [
     ],
   },
 
-  // ---------------- Chapter 2: days 16-30 ----------------
-  // The neighbours come back with the same gadgets and new faults: one customer
-  // a day, each story a step after their first visit.
-  {
-    name: 'Vy', tag: '#e07b39', voice: 0.9, look: VY,
-    device: camera, broken: 'lens', puzzle: { kind: 'peel', shape: 'round', color: '#2a2a33' }, tasks: [{ part: 'flash', puzzle: { kind: 'blow', dust: 38, seed: 81, look: 'reflector' } }], dirty: ['body', 'plate'],
-    symptom: { en: 'Every photo comes out foggy.', vi: 'Ảnh chụp ra tấm nào cũng mờ.' },
-    pay: 50, partPrice: 14, day: 16, timeIn: [10, 20], timeOut: [15, 0],
-    arrive: [
-      { en: "I just developed the party photos. There's one of the whole street together.", vi: 'Tôi vừa rửa ảnh buổi tiệc. Có một tấm chụp cả khu phố.', expr: 'happy', pose: 'wave' },
-      { en: 'But the lens went foggy. Every shot after it looks like it was taken through steam.', vi: 'Nhưng ống kính lại mờ. Mấy tấm sau tấm nào cũng như chụp qua hơi nước.', expr: 'sad', pose: 'shy' },
-      { en: "Mom's camera deserves sharp pictures. So does this street.", vi: 'Máy của mẹ xứng đáng có ảnh nét. Khu phố này cũng vậy.', expr: 'neutral', pose: 'think' },
-    ],
-    leave: [
-      { en: 'Sharp as the day she bought it.', vi: 'Nét như ngày mẹ mới mua.', expr: 'surprised', pose: 'idle' },
-      { en: 'Mom used to say: a good photo keeps the people you love.', vi: 'Mẹ tôi từng bảo: ảnh đẹp là ảnh giữ được người mình thương.', expr: 'happy', pose: 'laugh' },
-      { en: "I'll hang the street photo by your counter. It belongs here.", vi: 'Tôi sẽ treo tấm ảnh cả phố cạnh quầy của anh. Nó thuộc về nơi này.', expr: 'wink', pose: 'rock' },
-    ],
-  },
-  {
-    name: 'Tuan', tag: '#f08a24', voice: 1.0, look: TUAN,
-    device: phone, broken: 'keypad', puzzle: { kind: 'popit', cols: 3, rows: 5, color: '#c9cdd6' }, tasks: [{ part: 'board', puzzle: { kind: 'slime', crumbs: 26, seed: 83, color: '#9ee6f2' } }], dirty: ['cover', 'bcover'],
-    symptom: { en: 'Dropped in the rain, keys stuck.', vi: 'Rơi giữa mưa, phím kẹt cứng.' },
-    pay: 52, partPrice: 14, day: 17, timeIn: [11, 40], timeOut: [12, 30],
-    arrive: [
-      { en: 'Rainy deliveries all morning. I slipped, the phone took a swim in a puddle.', vi: 'Sáng nay giao hàng dưới mưa. Tôi trượt chân, điện thoại đi bơi trong vũng nước.', expr: 'annoyed', pose: 'cross' },
-      { en: 'Now half the keys are stuck and there is mud in places I cannot see.', vi: 'Giờ nửa bàn phím kẹt cứng, bùn lọt vào mấy chỗ tôi không nhìn thấy.', expr: 'sad', pose: 'shy' },
-      { en: "Lunch break again. You're my pit stop!", vi: 'Lại giờ nghỉ trưa. Tiệm anh là trạm dừng của tôi!', expr: 'grin', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'Clicky and clean! Better than before the puddle.', vi: 'Bấm sướng mà còn sạch! Ngon hơn cả trước khi rơi.', expr: 'happy', pose: 'cheer' },
-      { en: 'Next time I bring you noodles. Hot ones.', vi: 'Lần sau tôi mang phở cho anh. Phở nóng hẳn hoi.', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Nina', tag: '#ef6f6c', voice: 1.25, look: NINA,
-    device: remote, broken: 'board', puzzle: { kind: 'wire', wires: 3, seed: 85 }, tasks: [{ part: 'membrane', puzzle: { kind: 'popit', cols: 4, rows: 6, color: '#8c8698' } }], dirty: ['top', 'door'],
-    symptom: { en: 'Changes channel on its own.', vi: 'Tự nhảy kênh lung tung.' },
-    pay: 50, partPrice: 14, day: 18, timeIn: [16, 10], timeOut: [18, 40],
-    arrive: [
-      { en: "Movie night is going OUTDOORS this time. Projector, blankets, the whole yard!", vi: 'Đêm phim lần này tổ chức NGOÀI SÂN. Máy chiếu, chăn, cả khoảng sân luôn!', expr: 'grin', pose: 'cheer' },
-      { en: "But the remote keeps jumping channels by itself. Like it's haunted.", vi: 'Mà cái remote cứ tự nhảy kênh. Như bị ma nhập.', expr: 'surprised', pose: 'idle' },
-      { en: 'Please exorcise it. Gently.', vi: 'Anh trừ tà giúp em. Nhẹ tay thôi.', expr: 'wink', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'No ghosts, just clicks. Perfect.', vi: 'Hết ma, chỉ còn tiếng tách tách. Hoàn hảo.', expr: 'happy', pose: 'cheer' },
-      { en: "You're on the guest list. Front row blanket!", vi: 'Anh có tên trong danh sách khách. Chăn hàng đầu nha!', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Mr. Hoang', tag: '#7d8fd6', voice: 0.75, look: HOANG,
-    device: walkman, broken: 'tape', puzzle: { kind: 'wind', turns: 8 }, tasks: [{ part: 'wboard', puzzle: { kind: 'solder', pads: 6, seed: 87 } }], dirty: ['shell', 'keys'],
-    symptom: { en: 'The sound is warped and wobbly.', vi: 'Tiếng bị méo, lúc to lúc nhỏ.' },
-    pay: 54, partPrice: 15, day: 19, timeIn: [9, 40], timeOut: [14, 10],
-    arrive: [
-      { en: 'Good morning again, young one.', vi: 'Chào cậu trai trẻ, lại gặp nhau rồi.', expr: 'happy', pose: 'wave' },
-      { en: 'I found another tape in her drawer. At the end, her voice says something, but it warps away.', vi: 'Tôi tìm thấy một cuộn băng khác trong ngăn kéo của bà. Cuối băng bà nói gì đó, nhưng tiếng méo mất.', expr: 'sad', pose: 'shy' },
-      { en: 'Forty years, and she still has one more thing to tell me.', vi: 'Bốn mươi năm rồi, bà vẫn còn một điều muốn nói với tôi.', expr: 'neutral', pose: 'think' },
-    ],
-    leave: [
-      { en: '"Don\'t forget to water the jasmine." ...Ha. Of course.', vi: '"Nhớ tưới giàn hoa nhài nhé." ...Ha. Đúng là bà.', expr: 'surprised', pose: 'idle' },
-      { en: 'I will water it today. Thank you, son.', vi: 'Hôm nay tôi sẽ tưới. Cảm ơn con.', expr: 'happy', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Lena', tag: '#3f9ad6', voice: 1.05, look: LENA,
-    device: lamp, broken: 'board', puzzle: { kind: 'rotate', size: 4, seed: 89 }, tasks: [{ part: 'switch', puzzle: { kind: 'wire', wires: 4, seed: 91 } }], dirty: ['base', 'shade'],
-    symptom: { en: 'Light pulses brighter and dimmer.', vi: 'Ánh sáng lúc sáng lúc mờ.' },
-    pay: 52, partPrice: 15, day: 20, timeIn: [18, 0], timeOut: [20, 45],
-    arrive: [
-      { en: 'Big news: my portfolio made the final round!', vi: 'Tin lớn: hồ sơ của tôi lọt vào vòng chung kết!', expr: 'happy', pose: 'cheer' },
-      { en: 'Bad news: the lamp now breathes. Bright, dim, bright, dim.', vi: 'Tin xấu: cái đèn giờ biết thở. Sáng, mờ, sáng, mờ.', expr: 'annoyed', pose: 'cross' },
-      { en: 'The final is on Monday. I need one more long night.', vi: 'Thứ Hai là chung kết. Tôi cần thêm một đêm dài nữa.', expr: 'neutral', pose: 'think' },
-    ],
-    leave: [
-      { en: 'Steady again. My lucky lamp is back.', vi: 'Đều trở lại rồi. Đèn may mắn của tôi đã về.', expr: 'happy', pose: 'cheer' },
-      { en: "If I win, your shop is on the thank-you page. Again.", vi: 'Nếu thắng, tên tiệm anh lại có trong trang cảm ơn.', expr: 'wink', pose: 'peace' },
-    ],
-  },
-  {
-    name: 'DJ Ken', tag: '#9a5be0', voice: 0.95, look: KEN,
-    device: headphones, broken: 'cable', puzzle: { kind: 'wire', wires: 4, seed: 93 }, tasks: [{ part: 'driverL', puzzle: { kind: 'blow', dust: 40, seed: 95, look: 'grille' } }], dirty: ['cushionL', 'cushionR'],
-    symptom: { en: 'Left side weak, crackles when moved.', vi: 'Bên trái nhỏ, lắc dây là rè.' },
-    pay: 56, partPrice: 16, day: 21, timeIn: [17, 30], timeOut: [19, 20],
-    arrive: [
-      { en: 'Maestro. The street festival asked me to play the main stage.', vi: 'Thầy ơi. Lễ hội phố mời tôi chơi sân khấu chính.', expr: 'grin', pose: 'rock' },
-      { en: 'Left side is weak again, and it crackles when the cable moves.', vi: 'Bên trái lại nhỏ, mà dây cứ động là rè.', expr: 'annoyed', pose: 'cross' },
-      { en: 'Biggest crowd of my life. No crackle allowed.', vi: 'Đám đông lớn nhất đời tôi. Không được rè.', expr: 'neutral', pose: 'idle' },
-    ],
-    leave: [
-      { en: 'Clean bass, both sides. Chef\'s kiss.', vi: 'Bass sạch, đủ hai bên. Tuyệt cú mèo.', expr: 'happy', pose: 'cheer' },
-      { en: 'The poster I promised? It goes on your wall tonight.', vi: 'Tấm poster tôi hứa đó? Tối nay nó lên tường tiệm anh.', expr: 'wink', pose: 'rock' },
-    ],
-  },
-  {
-    name: 'Grandma Sau', tag: '#c45a8a', voice: 0.85, look: SAU,
-    device: kettle, broken: 'thermo', puzzle: { kind: 'wire', wires: 4, seed: 97 }, tasks: [{ part: 'plate', puzzle: { kind: 'slime', crumbs: 40, seed: 99, color: '#8fd3c7' } }], dirty: ['body', 'lid', 'handle'],
-    symptom: { en: 'Switches off halfway, scale again.', vi: 'Đun nửa chừng lại tắt, đóng cặn.' },
-    pay: 54, partPrice: 15, day: 22, timeIn: [14, 30], timeOut: [16, 30],
-    arrive: [
-      { en: 'Hello dear. The whole lane is coming for tea today.', vi: 'Chào con. Hôm nay cả xóm đến uống trà.', expr: 'happy', pose: 'wave' },
-      { en: 'The kettle keeps switching off halfway. Everyone has to wait.', vi: 'Ấm cứ tắt giữa chừng, ai cũng phải chờ.', expr: 'sad', pose: 'shy' },
-      { en: 'Hot tea should never be left to go cold.', vi: 'Trà nóng thì không nên để nguội.', expr: 'neutral', pose: 'think' },
-    ],
-    leave: [
-      { en: 'Just in time! Listen to it sing.', vi: 'Vừa kịp! Nghe nó reo kìa.', expr: 'surprised', pose: 'cheer' },
-      { en: "With a tea corner like yours, I'll drop by again tomorrow.", vi: 'Tiệm có góc trà thế này, mai bà lại ghé.', expr: 'happy', pose: 'idle' },
-    ],
-  },
-  {
-    name: 'Hana', tag: '#d4a017', voice: 1.15, look: HANA,
-    device: watch, broken: 'back', puzzle: { kind: 'solder', pads: 7, seed: 101 }, tasks: [{ part: 'glass', puzzle: { kind: 'peel', shape: 'round', color: '#2a2d36' } }], dirty: ['strapT', 'case'],
-    symptom: { en: 'Heart rate reads zero.', vi: 'Nhịp tim lúc nào cũng hiện số 0.' },
-    pay: 56, partPrice: 16, day: 23, timeIn: [7, 10], timeOut: [9, 50],
-    arrive: [
-      { en: 'I finished it! My first marathon! Slowly, but I finished!', vi: 'Tôi về đích rồi! Marathon đầu tiên! Chậm thôi, nhưng về đích!', expr: 'happy', pose: 'cheer' },
-      { en: 'Now the heart sensor says zero. According to my watch, I am a ghost.', vi: 'Giờ cảm biến nhịp tim báo số 0. Theo đồng hồ thì tôi là ma.', expr: 'surprised', pose: 'think' },
-      { en: 'Next goal: a half marathon under two hours. I need my data!', vi: 'Mục tiêu tiếp: bán marathon dưới hai tiếng. Tôi cần số liệu!', expr: 'grin', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'Seventy-two beats. Alive and ready!', vi: 'Bảy mươi hai nhịp. Còn sống và sẵn sàng!', expr: 'happy', pose: 'cheer' },
-      { en: 'Here, my finisher medal sticker. Put it somewhere sunny.', vi: 'Tặng anh sticker huy chương về đích. Dán chỗ nào nhiều nắng nhé.', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Chef Bao', tag: '#d9772b', voice: 0.82, look: BAO,
-    device: toaster, broken: 'element', puzzle: { kind: 'wire', wires: 3, seed: 103 }, tasks: [{ part: 'tray', puzzle: { kind: 'blow', dust: 50, seed: 105, look: 'tray' } }], dirty: ['shell'],
-    symptom: { en: 'Stays cold, smells of burnt crumbs.', vi: 'Không nóng, mùi vụn bánh cháy.' },
-    pay: 55, partPrice: 16, day: 24, timeIn: [5, 50], timeOut: [7, 10],
-    arrive: [
-      { en: "Morning! I'm making free breakfast for the kids' football team.", vi: 'Chào cậu! Tôi làm bữa sáng miễn phí cho đội bóng thiếu nhi.', expr: 'grin', pose: 'wave' },
-      { en: 'Twenty banh mi, and the toaster stays cold. Smells like burnt crumbs.', vi: 'Hai mươi ổ bánh mì, mà máy nướng nguội ngắt. Còn bốc mùi vụn cháy.', expr: 'annoyed', pose: 'cross' },
-      { en: 'Hungry kids are scarier than any customer.', vi: 'Tụi nhỏ đói còn đáng sợ hơn mọi vị khách.', expr: 'surprised', pose: 'think' },
-    ],
-    leave: [
-      { en: 'Crunch! The kids will score ten goals.', vi: 'Giòn rụm! Tụi nhỏ sẽ ghi mười bàn.', expr: 'happy', pose: 'cheer' },
-      { en: 'They drew you a postcard. Hang it up, it is important.', vi: 'Tụi nhỏ vẽ tặng cậu tấm bưu thiếp. Treo lên nhé, quan trọng lắm.', expr: 'wink', pose: 'peace' },
-    ],
-  },
-  {
-    name: 'Duc', tag: '#2a6fd6', voice: 1.2, look: DUC,
-    device: keyboard, broken: 'pcb', puzzle: { kind: 'solder', pads: 12, seed: 107 }, tasks: [{ part: 'keysHome', puzzle: { kind: 'popit', cols: 6, rows: 2, color: '#f2efe6' } }], dirty: ['keysTop', 'space', 'plate'],
-    symptom: { en: 'The whole ASDF row is dead.', vi: 'Cả hàng phím ASDF chết.' },
-    pay: 58, partPrice: 16, day: 25, timeIn: [19, 45], timeOut: [21, 30],
-    arrive: [
-      { en: "Tonight's stream is a charity marathon. School supplies for kids.", vi: 'Stream tối nay là gây quỹ. Mua đồ dùng học tập cho trẻ em.', expr: 'neutral', pose: 'idle' },
-      { en: 'And the whole ASDF row just... died. No tea this time, I swear.', vi: 'Thế mà cả hàng ASDF... chết luôn. Lần này em thề không đổ trà.', expr: 'sad', pose: 'shy' },
-      { en: 'Chat already named it "the curse of the walnut".', vi: 'Chat đã đặt tên là "lời nguyền gỗ óc chó".', expr: 'grin', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'A-S-D-F. Curse lifted!', vi: 'A-S-D-F. Giải nguyền rồi!', expr: 'happy', pose: 'cheer' },
-      { en: 'Your shop is getting a shout-out every hour tonight.', vi: 'Tối nay cứ mỗi tiếng em lại nhắc tên tiệm anh.', expr: 'wink', pose: 'peace' },
-    ],
-  },
-  {
-    name: 'Ms. Ha', tag: '#6a8fd0', voice: 0.92, look: HA,
-    device: clock, broken: 'movement', puzzle: { kind: 'wind', turns: 9, look: 'spring' }, tasks: [{ part: 'aboard', puzzle: { kind: 'rotate', size: 4, seed: 109 } }], dirty: ['case', 'bellL', 'bellR'],
-    symptom: { en: 'Loses ten minutes every hour.', vi: 'Cứ mỗi giờ lại chậm mười phút.' },
-    pay: 60, partPrice: 17, day: 26, timeIn: [13, 15], timeOut: [16, 40],
-    arrive: [
-      { en: 'Good afternoon. My class performs at the school concert on Friday.', vi: 'Chào cậu. Thứ Sáu lớp tôi biểu diễn ở buổi hòa nhạc của trường.', expr: 'neutral', pose: 'idle' },
-      { en: 'I use the clock bell to start every song. Now it loses ten minutes an hour.', vi: 'Tôi dùng chuông đồng hồ để bắt nhịp mỗi bài. Giờ nó cứ mỗi giờ chậm mười phút.', expr: 'annoyed', pose: 'cross' },
-      { en: 'Forty children waiting for a bell. You understand the stakes.', vi: 'Bốn mươi đứa trẻ chờ một tiếng chuông. Cậu hiểu tầm quan trọng rồi đấy.', expr: 'sad', pose: 'think' },
-    ],
-    leave: [
-      { en: 'On the second. RRRING. Beautiful.', vi: 'Đúng từng giây. RENG. Tuyệt đẹp.', expr: 'surprised', pose: 'cheer' },
-      { en: 'You are invited. Front row. Do not be late.', vi: 'Cậu được mời. Hàng ghế đầu. Đừng đến trễ.', expr: 'happy', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Nhi', tag: '#ff8fb1', voice: 1.4, look: NHI,
-    device: musicbox, broken: 'spring', puzzle: { kind: 'wind', turns: 8, look: 'spring' }, tasks: [{ part: 'cylinder', puzzle: { kind: 'blow', dust: 42, seed: 111, look: 'comb' } }, { part: 'stage', puzzle: { kind: 'slime', crumbs: 20, seed: 113, color: '#ffb3c7' } }], dirty: ['box', 'dancer'],
-    symptom: { en: 'The dancer is stuck mid-spin.', vi: 'Vũ công kẹt giữa vòng xoay.' },
-    pay: 58, partPrice: 15, day: 27, timeIn: [10, 0], timeOut: [14, 30],
-    arrive: [
-      { en: "Uncle! I'm recording Grandma's song to give to Dad for his birthday!", vi: 'Chú ơi! Con đang thu âm bài hát của bà để tặng bố dịp sinh nhật!', expr: 'happy', pose: 'wave' },
-      { en: 'But I spilled glitter glue and now the dancer is stuck halfway round.', vi: 'Mà con làm đổ keo kim tuyến, giờ cô vũ công kẹt giữa vòng.', expr: 'sad', pose: 'shy' },
-      { en: 'Grandma says you can fix anything. Even glitter.', vi: 'Bà bảo chú sửa được mọi thứ. Cả kim tuyến nữa.', expr: 'grin', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'She spins! And the song is all there!', vi: 'Cô ấy xoay rồi! Bài hát còn nguyên vẹn!', expr: 'happy', pose: 'cheer' },
-      { en: "Dad's going to cry. The happy kind.", vi: 'Bố con sẽ khóc cho xem. Khóc vì vui.', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Mr. Tu', tag: '#4a7a9a', voice: 0.72, look: TU,
-    device: flashlight, broken: 'spring', puzzle: { kind: 'wire', wires: 4, seed: 115 }, tasks: [{ part: 'led', puzzle: { kind: 'solder', pads: 8, seed: 117 } }], dirty: ['head', 'cover'],
-    symptom: { en: 'Goes out when tapped.', vi: 'Gõ nhẹ là tắt.' },
-    pay: 60, partPrice: 17, day: 28, timeIn: [17, 20], timeOut: [18, 50],
-    arrive: [
-      { en: 'Evening, son. Tonight the fireflies come out by the river.', vi: 'Chào con. Tối nay đom đóm ra bờ sông.', expr: 'neutral', pose: 'idle' },
-      { en: 'I invited the whole street. The flashlight goes out every time I tap it.', vi: 'Bác rủ cả phố đi xem. Mà đèn pin cứ gõ nhẹ là tắt.', expr: 'grin', pose: 'think' },
-      { en: 'A guide with no light is just a man in the dark.', vi: 'Người dẫn đường không có đèn thì chỉ là ông già đứng trong bóng tối.', expr: 'annoyed', pose: 'cross' },
-    ],
-    leave: [
-      { en: 'Steady as a lighthouse. The fireflies will be jealous.', vi: 'Vững như hải đăng. Đom đóm phải ghen tị.', expr: 'happy', pose: 'cheer' },
-      { en: "Here's a paper lantern for the shop. Light it on quiet nights.", vi: 'Tặng con chiếc lồng đèn giấy cho tiệm. Đêm nào yên ả thì thắp lên.', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Bin', tag: '#e0569b', voice: 1.35, look: BIN,
-    device: gamepad, broken: 'rumbleR', puzzle: { kind: 'wire', wires: 3, seed: 119 }, tasks: [{ part: 'membrane', puzzle: { kind: 'popit', cols: 4, rows: 4, color: '#b9a4e8' } }], dirty: ['top', 'shoulderL'],
-    symptom: { en: 'No rumble, buttons mushy again.', vi: 'Mất rung, nút lại mềm nhũn.' },
-    pay: 62, partPrice: 17, day: 29, timeIn: [9, 30], timeOut: [12, 0],
-    arrive: [
-      { en: 'Mister! Grandpa and me are hosting a tournament. Sixteen players!', vi: 'Chú ơi! Ông với con tổ chức giải đấu. Mười sáu người chơi!', expr: 'happy', pose: 'cheer' },
-      { en: 'We practised SO much the controller stopped rumbling. Again.', vi: 'Tụi con tập NHIỀU quá nên tay cầm lại hết rung.', expr: 'sad', pose: 'shy' },
-      { en: 'Grandpa says a tournament with no rumble is just a quiz.', vi: 'Ông bảo giải đấu mà không rung thì chỉ là thi trắc nghiệm.', expr: 'grin', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'BRRRR! Both sides! It tickles double!', vi: 'RỪ RỪ! Cả hai bên! Nhột gấp đôi!', expr: 'happy', pose: 'cheer' },
-      { en: "We made you an arcade poster. You're the official referee!", vi: 'Tụi con làm tặng chú poster arcade. Chú là trọng tài chính thức!', expr: 'wink', pose: 'wave' },
-    ],
-  },
-  {
-    name: 'Kai', tag: '#4fbf9f', voice: 1.1, look: KAI,
-    device: radio, broken: 'spkR', puzzle: { kind: 'wire', wires: 4, seed: 121 }, tasks: [{ part: 'tape', puzzle: { kind: 'wind', turns: 7 } }, { part: 'board', puzzle: { kind: 'solder', pads: 10, seed: 123 } }, { part: 'grilleR', puzzle: { kind: 'blow', dust: 44, seed: 125, look: 'grille' } }], dirty: ['shell', 'door', 'grilleL'],
-    symptom: { en: 'Right speaker crackles, tape jammed.', vi: 'Loa phải rè, băng lại kẹt.' },
-    pay: 75, partPrice: 20, day: 30, timeIn: [10, 0], timeOut: [17, 0],
-    arrive: [
-      { en: 'Boss! Everyone brought photos and keepsakes for the street exhibition.', vi: 'Anh ơi! Mọi người mang ảnh với kỷ vật tới đủ cho buổi triển lãm khu phố rồi.', expr: 'grin', pose: 'cheer' },
-      { en: 'But the boombox crackles right at the opening. And the tape is stuck again!', vi: 'Mà cái đài lại rè đúng lúc khai mạc. Băng cũng kẹt nữa!', expr: 'sad', pose: 'shy' },
-      { en: 'This radio saved the first party. One more time?', vi: 'Cái đài này từng cứu buổi tiệc đầu tiên. Thêm lần nữa nha?', expr: 'happy', pose: 'peace' },
-    ],
-    leave: [
-      { en: 'Left. Right. Loud and clear!', vi: 'Trái. Phải. To và rõ!', expr: 'surprised', pose: 'cheer' },
-      { en: "Our shop doesn't just fix things. It keeps everyone's stories.", vi: 'Tiệm mình không chỉ sửa đồ, mà còn giữ cả chuyện của mọi người.', expr: 'happy', pose: 'laugh' },
-      { en: 'Come on, boss. The exhibition is opening, and you cut the ribbon.', vi: 'Đi thôi anh. Triển lãm sắp khai mạc, anh là người cắt băng.', expr: 'wink', pose: 'wave' },
-    ],
-  },
 ];
-
-/** The first chapter: levels before this index are the curated 15 days. */
 export const CHAPTER1 = 20;
+tuneEarly(LEVELS);
+LEVELS.push(...advancedJobs(LEVELS));
+for(const level of LEVELS){drillMounts(level.device);fitFault(level);}

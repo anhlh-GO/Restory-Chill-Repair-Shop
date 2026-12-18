@@ -16,9 +16,10 @@ export function resize(): void {
   view.W = W;
   view.H = H;
   view.dpr = dpr;
-  view.U = Math.min(W / 390, H / 760);
+  const repair = canvas.classList.contains('repair');
+  view.U = Math.min(W / 390, H / (repair ? 590 : 760));
   // Safe-area top (notch): a probe element padded with env(safe-area-inset-top).
-  view.top = parseFloat(getComputedStyle(probe()).paddingTop) || 0;
+  view.top = repair ? 0 : parseFloat(getComputedStyle(probe()).paddingTop) || 0;
 }
 
 let probeEl: HTMLDivElement | null = null;

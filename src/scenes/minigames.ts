@@ -1,26 +1,29 @@
 // Repair mini-games on a green PCB: one-stroke trace (soldering), colour flow,
 // rotate-the-tiles. Full-screen overlay, like the reference.
 
-import { type C, rrc, rr, text, button, shade, mix, rng, dist, pill, hand, clamp } from '../core/draw';
+import { type C, rrc, rr, text, shade, mix, rng, dist, pill, hand, clamp } from '../core/draw';
 import { ease, follow } from '../core/tween';
 import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
-import { emit } from '../core/fx';
+import { emit, stepHeart } from '../core/fx';
 import { t } from '../core/i18n';
+import { faultGame } from './faultGame';
+import { electronicsGame } from './electronics';
+import { serviceGame } from './service';
 import type { PuzzleSpec } from '../content/story';
 import { makeAsmrGame, drawSolderIron, layer } from './asmr';
 
 export interface MiniHost {
-  money: () => number;
-  price: number;
+  drawIron?:Game['drawIron'];
   title: string;
   tutorial: boolean;
-  onWin: (bought: boolean) => void;
+  onWin: () => void;
 }
 
 export interface Board { x: number; y: number; w: number; h: number }
 
 export interface Game {
+  drawIron?:(c:C,x:number,y:number,angle:number,hot:boolean)=>void;
   sub: string;
   /** Overlay title, replacing the default "Fix the …". */
   title?: string;
@@ -33,6 +36,7 @@ export interface Game {
   down(x: number, y: number, b: Board): void;
   move(x: number, y: number, b: Board): void;
   up(x: number, y: number, b: Board): void;
+  cancel?(): void;
   solved(): boolean;
   hint?(c: C, b: Board, time: number): void;
 }
@@ -618,29 +622,26 @@ export class Minigame {
   open = 0;
   winT = -1;
   closing = false;
-  btnDown = false;
   private progress = 0;
   private surface = layer();
 
   constructor(spec: PuzzleSpec, host: MiniHost) {
     this.host = host;
-    this.game = spec.kind === 'trace' ? traceGame(spec.layout, host.tutorial)
+    this.game = spec.kind==='fault'?faultGame(spec.special)
+      :spec.kind==='electronics' ? electronicsGame(spec)
+      : spec.kind === 'service' ? serviceGame(spec)
+      : spec.kind === 'trace' ? traceGame(spec.layout, host.tutorial)
       : spec.kind === 'flow' ? flowGame(spec.grid)
       : spec.kind === 'rotate' ? rotateGame(spec.size, spec.seed)
       : makeAsmrGame(spec, host.tutorial);
+    this.game.drawIron=host.drawIron;
   }
 
   board(): Board {
     const { W, H, U } = view;
     const w = Math.min(W - 32 * U, 380 * U);
-    const h = Math.min(H * 0.56, w * 1.3);
-    return { x: (W - w) / 2, y: Math.max(view.top + 110 * U, H * 0.5 - h / 2 - 20 * U), w, h };
-  }
-
-  btn() {
-    const { W, H, U } = view;
-    const b = this.board();
-    return { x: W / 2, y: Math.min(H - 70 * U, b.y + b.h + 56 * U), w: 230 * U, h: 50 * U };
+    const h = Math.min(H * 0.68, w * 1.3);
+    return { x: (W - w) / 2, y: Math.max(view.top + 110 * U, H * 0.55 - h / 2), w, h };
   }
 
   update(dt: number): void {
@@ -652,14 +653,14 @@ export class Minigame {
     this.progress += (this.game.progress() - this.progress) * follow(17, dt);
     if (this.winT < 0 && this.game.solved()) {
       this.winT = 0;
-      sfx.success();
       haptic(40);
       const b = this.board();
+      stepHeart(b.x+b.w-18*view.U,b.y+12*view.U);
       for (let i = 0; i < 4; i++) emit('spark', b.x + b.w * (0.2 + i * 0.2), b.y + b.h * 0.5, 4, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 155 * view.U, size: 6 * view.U });
     }
     if (this.winT >= 0) {
       this.winT += dt;
-      if (this.winT > 0.9 && !this.closing) { this.closing = true; this.host.onWin(false); }
+      if (this.winT > 0.9 && !this.closing) { this.closing = true; this.host.onWin(); }
     }
   }
 
@@ -676,8 +677,8 @@ export class Minigame {
     c.fillStyle = room;
     c.fillRect(0, 0, W, H);
     const top = view.top + 36 * U;
-    text(c, this.game.title ?? this.host.title, 18 * U, top, 20 * U, '#f4f1ea', { font: 'bold', align: 'left' });
-    text(c, this.game.sub, W / 2, top + 30 * U, 15 * U, '#c9c4b8');
+    text(c, this.game.title ?? this.host.title, 18 * U, top, 20 * U, '#f4f1ea', { font: 'bold', align: 'left', maxW: W - 109 * U });
+    if(this.host.tutorial || this.hintT>0)text(c, this.game.sub, W / 2, top + 30 * U, 15 * U, '#c9c4b8', { maxW: W - 26 * U });
     // progress bar
     const pw = W * 0.6;
     c.fillStyle = '#2a2e33';
@@ -709,12 +710,6 @@ export class Minigame {
     }
     c.restore();
 
-    if (this.winT < 0) {
-      const bt = this.btn();
-      const can = this.host.money() >= this.host.price;
-      button(c, bt.x, bt.y, bt.w, bt.h, t('buyPart', this.host.price), '#7ccf3c', this.btnDown, 17 * U, !can);
-      text(c, t('youHave', this.host.money()), W / 2, bt.y + bt.h / 2 + 18 * U, 13 * U, '#d8d4ca', { font: 'bold' });
-    }
     c.restore();
     void H;
   }
@@ -722,12 +717,6 @@ export class Minigame {
   down(x: number, y: number): void {
     this.idle = 0;
     if (this.winT >= 0) return;
-    const bt = this.btn();
-    if (Math.abs(x - bt.x) < bt.w / 2 && Math.abs(y - bt.y) < bt.h / 2 + 4) {
-      if (this.host.money() >= this.host.price) { this.btnDown = true; sfx.tap(); }
-      else sfx.error();
-      return;
-    }
     this.game.down(x, y, this.board());
   }
 
@@ -738,16 +727,6 @@ export class Minigame {
   }
 
   up(x: number, y: number): void {
-    if (this.btnDown) {
-      this.btnDown = false;
-      const bt = this.btn();
-      if (Math.abs(x - bt.x) < bt.w / 2 && Math.abs(y - bt.y) < bt.h / 2 + 8 && !this.closing) {
-        this.closing = true;
-        sfx.cash();
-        this.host.onWin(true);
-      }
-      return;
-    }
     if (this.winT >= 0) return;
     this.game.up(x, y, this.board());
   }

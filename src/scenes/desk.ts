@@ -8,7 +8,7 @@ import { skin, three, nine, CAPS, INSETS, drawIcon, drawStickArt } from '../cont
 let bgCache: HTMLCanvasElement | null = null;
 let bgKey = '';
 
-/** Blue cutting mat seen slightly from above, lamp light pooling top-right. */
+/** Cutting mat seen slightly from above, lamp light pooling top-right. */
 export function drawMat(c: C): void {
   const { W, H, dpr } = view;
   const key = `${W}x${H}@${dpr}`;
@@ -27,29 +27,23 @@ export function drawMat(c: C): void {
 function paintMat(c: C, W: number, H: number): void {
   const U = view.U;
   const top = view.top;
-  // wall + desk back
-  c.fillStyle = '#2a1d1a';
-  c.fillRect(0, 0, W, H);
-  const wood = c.createLinearGradient(0, 0, 0, top + 70 * U);
-  wood.addColorStop(0, '#3b2620'); wood.addColorStop(1, '#5a3a2c');
-  c.fillStyle = wood;
-  c.fillRect(0, 0, W, top + 70 * U);
-  c.strokeStyle = 'rgba(0,0,0,0.25)';
-  for (let x = 0; x < W; x += 46 * U) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, top + 70 * U); c.stroke(); }
-
+  const wood=c.createLinearGradient(0,0,0,H);
+  wood.addColorStop(0,'#b56531');
+  wood.addColorStop(.22,'#efad61');
+  wood.addColorStop(1,'#cf7d40');
+  c.fillStyle=wood;
+  c.fillRect(0,0,W,H);
+  const grain=skin('tex_bench_wood');
+  if(grain){c.globalAlpha=.4;c.drawImage(grain,0,0,W,H);c.globalAlpha=1;}
   // mat with mild perspective: top edge inset
-  const my = top + 58 * U;
-  const inset = 18 * U;
+  const my = H*.148;
+  const inset = W*.045;
   const mat = new Path2D();
-  mat.moveTo(inset, my);
-  mat.lineTo(W - inset, my);
-  mat.lineTo(W + 10, H + 10);
-  mat.lineTo(-10, H + 10);
-  mat.closePath();
+  mat.roundRect(inset,my,W-2*inset,H*.7,16*U);
   const mg = c.createLinearGradient(0, my, 0, H);
-  mg.addColorStop(0, '#36588f');
-  mg.addColorStop(0.5, '#2d4d82');
-  mg.addColorStop(1, '#223c69');
+  mg.addColorStop(0, '#47ad7b');
+  mg.addColorStop(0.5, '#328d6e');
+  mg.addColorStop(1, '#30785b');
   c.fillStyle = mg;
   c.fill(mat);
   c.save();
@@ -101,47 +95,7 @@ function paintMat(c: C, W: number, H: number): void {
   c.lineWidth = 3;
   c.stroke(mat);
 
-  // pen cup (top-left)
-  const px = 30 * U, py = my + 104 * U;
-  c.fillStyle = 'rgba(10,20,40,0.35)';
-  c.beginPath(); c.ellipse(px - 8 * U, py + 14 * U, 26 * U, 22 * U, 0, 0, Math.PI * 2); c.fill();
-  const cg = c.createRadialGradient(px - 6 * U, py - 6 * U, 2, px, py, 26 * U);
-  cg.addColorStop(0, '#f08a4b'); cg.addColorStop(1, '#a8471d');
-  c.fillStyle = cg;
-  c.beginPath(); c.arc(px, py, 24 * U, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#5a2410';
-  c.beginPath(); c.arc(px, py, 19 * U, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#c85a24'; c.lineWidth = 5 * U;
-  c.beginPath(); c.arc(px + 25 * U, py + 2 * U, 9 * U, -1.2, 1.2); c.stroke();
-  const pens: [number, number, string][] = [[-8, -26, '#3fa34d'], [4, -30, '#e8424f'], [10, -20, '#f5c638'], [-2, -18, '#3b7ff0']];
-  for (const [dx, dy, col] of pens) {
-    c.strokeStyle = col; c.lineWidth = 4 * U; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(px + dx * 0.3 * U, py); c.lineTo(px + dx * U, py + dy * U); c.stroke();
-  }
-  // photo frame peeking at the very top-left
-  c.save();
-  c.translate(96 * U, top + 30 * U);
-  c.rotate(-0.08);
-  c.fillStyle = '#6b4a2e'; c.fillRect(-20 * U, -24 * U, 40 * U, 40 * U);
-  c.fillStyle = '#9fc3e0'; c.fillRect(-15 * U, -19 * U, 30 * U, 30 * U);
-  c.fillStyle = '#f2c6a0'; c.beginPath(); c.arc(0, -4 * U, 7 * U, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#3a2a40'; c.fillRect(-9 * U, 4 * U, 18 * U, 8 * U);
-  c.restore();
 
-  // desk lamp (top-right), seen from above
-  const lx = W - 46 * U, ly = my + 30 * U;
-  c.fillStyle = 'rgba(10,20,40,0.35)';
-  c.beginPath(); c.ellipse(lx - 14 * U, ly + 22 * U, 40 * U, 30 * U, -0.4, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#2c3a5c';
-  c.beginPath(); c.ellipse(lx, ly, 36 * U, 30 * U, -0.5, 0, Math.PI * 2); c.fill();
-  const lg2 = c.createRadialGradient(lx + 8 * U, ly - 8 * U, 2, lx, ly, 36 * U);
-  lg2.addColorStop(0, '#5b6f9c'); lg2.addColorStop(1, '#1f2a45');
-  c.fillStyle = lg2;
-  c.beginPath(); c.ellipse(lx, ly, 32 * U, 26 * U, -0.5, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#1a2238'; c.lineWidth = 7 * U; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(lx + 20 * U, ly + 16 * U); c.lineTo(W + 10, ly + 70 * U); c.stroke();
-  c.fillStyle = '#d24a3a';
-  c.beginPath(); c.arc(lx + 22 * U, ly + 20 * U, 4 * U, 0, Math.PI * 2); c.fill();
 }
 
 // ---------- cardboard box (top-down) ----------

@@ -298,7 +298,7 @@ const thermo: PartDef = {
   },
 };
 
-const K4X = OX - 73, K5X = OX - 119;
+const K4X = OX - 73, K5X = OX - 110;
 const GRIP = shapeFrom(rrPts(0, 0, 58, 24, 9));
 const SW = { btn: -13, led: -4, rock: 9 }; // grip-local x of the lid button, LED, rocker
 const grip: PartDef = {

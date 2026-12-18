@@ -1,7 +1,7 @@
 // Cleaning a part, step by step, like the cleaning games: every face gets a
 // recipe from its material and its dirt, and each step has its one tool —
 // brush the dust off, foam the grime, scrub, rinse, dry, polish. The player
-// does not pick the tool; the step hands it over and says what to do.
+// picks a tool from a shuffled rack. A wrong tool cannot change the surface.
 //
 //   circuit board   brush → air blower                        (never water)
 //   glass / screen  brush? → cleaner mist → cloth
@@ -14,7 +14,7 @@ import { rrc } from '../core/draw';
 import type { PartDef } from '../content/device';
 import type { UIKey } from '../core/i18n';
 import { skin } from '../content/skins';
-import { DONE_AT, foamOnGrime, wetCover, type Act, type GrimeFace, type Layer, type Profile } from './grime';
+import { DONE_AT, foamCoverage, wetCover, type Act, type GrimeFace, type Layer, type Profile } from './grime';
 
 export type ToolArt = 'brush' | 'sponge' | 'cloth' | 'foamer' | 'hose' | 'dryer' | 'blower' | 'mister';
 export type Goal = Layer[] | 'foamCover' | 'wetCover';
@@ -45,6 +45,7 @@ const S = {
 /** How dirty a face starts, by what the part is made of and how the level meant it (its tool). */
 export function profileFor(def: PartDef, r: () => number): Profile {
   const mat = def.mat ?? 'plastic';
+  if (def.dryOnly) return { dust: 1, grime: 0, prints: 0 };
   const greasy = def.tool === 'sponge';
   switch (mat) {
     case 'pcb': return { dust: 1, grime: 0, prints: 0 };
@@ -61,7 +62,7 @@ export function profileFor(def: PartDef, r: () => number): Profile {
 export function recipeFor(def: PartDef, f: GrimeFace): Step[] {
   const mat = def.mat ?? 'plastic';
   const { dust, grime, prints } = f.has;
-  if (mat === 'pcb') return [S.brush(0.35), S.air()];
+  if (def.dryOnly || mat === 'pcb') return [S.brush(0.35), S.air()];
   if (mat === 'glass') return [...(dust ? [S.brush()] : []), S.mist(), S.wipe(['water', 'prints'])];
   if (grime) {
     if (mat === 'metal') return [S.foam(), S.scrub(), S.wipe(['foam', 'water', 'prints', 'dust'])];
@@ -73,10 +74,10 @@ export function recipeFor(def: PartDef, f: GrimeFace): Step[] {
   return steps.length ? steps : [S.wipe(['dust', 'prints'])];
 }
 
-const COVER_DONE = { foamCover: 0.85, wetCover: 0.8 };
+export const CLEAN_GOAL = .9;
 
 function coverOf(f: GrimeFace, g: 'foamCover' | 'wetCover'): number {
-  return g === 'foamCover' ? foamOnGrime(f) : wetCover(f);
+  return g === 'foamCover' ? foamCoverage(f) : wetCover(f);
 }
 
 /** What a goal layer must come down to for this step. */
@@ -86,7 +87,7 @@ function target(s: Step, l: Layer): number {
 
 /** Has this step done its job on the face? */
 export function stepDone(f: GrimeFace, s: Step): boolean {
-  if (s.goal === 'foamCover' || s.goal === 'wetCover') return coverOf(f, s.goal) >= COVER_DONE[s.goal];
+  if (s.goal === 'foamCover' || s.goal === 'wetCover') return coverOf(f, s.goal) >= CLEAN_GOAL;
   return s.goal.every((l) => f.left[l] <= target(s, l));
 }
 
@@ -97,10 +98,10 @@ export function stepStart(f: GrimeFace): Record<Layer, number> {
 
 /** 0..1 how far the step is. */
 export function stepProgress(f: GrimeFace, s: Step, start: Record<Layer, number>): number {
-  if (s.goal === 'foamCover' || s.goal === 'wetCover') return Math.min(1, coverOf(f, s.goal) / COVER_DONE[s.goal]);
+  if (s.goal === 'foamCover' || s.goal === 'wetCover') return coverOf(f, s.goal);
   let need = 0, got = 0;
   for (const l of s.goal) {
-    const t = target(s, l);
+    const t = s.until ?? 0;
     const span = Math.max(0, start[l] - t);
     need += span;
     got += Math.min(span, Math.max(0, start[l] - f.left[l]));
@@ -167,10 +168,10 @@ const NOZZLE: Partial<Record<ToolArt, [number, number]>> = {
   foamer: [0.18, 0], mister: [0.17, 0], hose: [0.28, 0], dryer: [0.37, 0], blower: [0.9, 0.38],
 };
 
-export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number, aim = -0.55 + Math.PI, reach = 30 * s): void {
+export function drawSprayTool(c: C, tool: ToolArt, nx: number, ny: number, s: number, on: number, time: number, aim = -0.55 + Math.PI, reach = 30 * s, worldJet = false): void {
   // The tool points back along aim. Pin the pivot to the nozzle, including
   // during the pressure pulse, so that the liquid always starts at the tip.
-  if (on > 0) {
+  if (on > 0 && !(worldJet && (tool === 'foamer' || tool === 'mister' || tool === 'hose'))) {
     c.save();
     c.translate(nx, ny);
     c.rotate(aim + Math.PI);

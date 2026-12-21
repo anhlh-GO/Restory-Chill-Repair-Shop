@@ -262,6 +262,19 @@ export const sfx = {
     f?.hiss(1750, .2, .16, .095, 560, .025);
     f?.hit('wood', .19, .89 * vary(), .19);
   },
+  pageTurn(backwards=false): void {
+    const f=sound();
+    if (!f) return;
+    f.hiss(920,.12,.095,0,3350,.028);
+    f.hiss(2850,.135,.12,.064,540,.021);
+    f.hit('plastic',.052,backwards?.61:.72,.175);
+  },
+  photoCard(): void {
+    const f=sound();
+    f?.hiss(1750,.27,.136,.092,450,.032);
+    f?.hit('latch',.13,1.5,.27);
+    f?.hit('plastic',.095,.73,.325);
+  },
   flip(): void { sound()?.hiss(1620, .29, .17, 0, 450, .069); },
   connect(step = 0): void {
     const f = sound();
@@ -311,6 +324,12 @@ export const sfx = {
   tick(): void {
     const f = sound();
     if (f?.ready('tick', .022)) f.hit('latch', .183, vary(.08));
+  },
+  lightSwitch(on:boolean): void {
+    const f=sound();
+    f?.hit('plastic',.24,on?1.32:.92);
+    f?.hit('latch',.36,on?1.26:.79,.018);
+    f?.hit('plastic',.1,on?1.62:1.1,.046);
   },
   snap(): void {
     const f = sound();

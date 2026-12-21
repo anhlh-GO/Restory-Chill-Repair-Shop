@@ -3,6 +3,7 @@
 // renders it on a turntable — for shelf thumbnails and the 360° viewer.
 
 import { THREE, lightStudio, disposeObject } from './stage';
+import { mountPart } from './mount';
 import { PartModel, computeStacks } from './models';
 import type { DeviceDef, DrawState } from '../content/device';
 
@@ -59,6 +60,8 @@ function build(dev: DeviceDef): THREE.Group {
       m.group.position.set(-def.x, -st.elev, def.y);
       m.group.rotation.z = Math.PI;
     } else m.group.position.set(def.x, st.elev, def.y);
+    if(def.pitch)m.group.rotation.x=def.pitch;
+    mountPart(m.group,def);
     inner.add(m.group);
   }
   const box = new THREE.Box3().setFromObject(inner);

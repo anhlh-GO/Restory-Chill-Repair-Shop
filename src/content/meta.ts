@@ -43,7 +43,7 @@ export const SHOP: Record<Track, TrackDef> = {
   },
   shelf: {
     name: { en: 'Display shelf', vi: 'Kệ trưng bày' }, icon: '🗄', after: 8,
-    perk: { en: 'A finer home for the collection', vi: 'Nơi trưng bày đẹp hơn cho kho sưu tập' },
+    perk: { en: 'A finer home for the collection', vi: 'Kệ trưng bày đồ đã phục chế' },
     tiers: [
       { name: { en: 'Two-tier shelf', vi: 'Kệ 2 tầng' }, price: 30 },
       { name: { en: 'Glass cabinet', vi: 'Tủ kính' }, price: 75 },

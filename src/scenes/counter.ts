@@ -36,7 +36,6 @@ export interface CounterHost {
   cashPulse(): number;
   openSettings(): void;
   /** The shelf of repaired gadgets. */
-  openCollection(): void;
   /** Improve the shop. */
   openShop(): void;
   look(): CounterLook;
@@ -345,19 +344,12 @@ export class Counter {
   }
   coins: { x: number; y: number; angle: number; radius: number }[] = [];
 
-  /** A little wooden sign on the wall that opens the collection. */
-  shelfSign() {
-    const { W, U, wallH } = this.layout;
-    return this.look.shopOpen ? { x: W * 0.355, y: wallH - 30 * U, w: 104 * U, h: 30 * U } : { x: W * 0.48, y: wallH - 30 * U, w: 112 * U, h: 30 * U };
-  }
-
-  /** Its twin, once the shop can be improved. */
   shopSignRect() {
     const { W, U, wallH } = this.layout;
     return { x: W * 0.6, y: wallH - 30 * U, w: 88 * U, h: 30 * U };
   }
 
-  drawShelfSign(c: C, r = this.shelfSign(), label = t('collectionBtn'), glow = 0): void {
+  drawShelfSign(c: C, r = this.shopSignRect(), label = t('shopBtn'), glow = 0): void {
     const { U } = this.layout;
     const sway = Math.sin(this.time * 1.6) * 0.03;
     const art = skin('ui_hanging_sign');
@@ -375,7 +367,7 @@ export class Counter {
       nine(c, art, -r.w / 2 - 4 * U, 0, r.w + 8 * U, r.h + rope + 2 * U, INSETS.ui_hanging_sign, k);
       c.shadowBlur = 0;
       // the painted icon in place of the label's emoji
-      const iconName = label === t('collectionBtn') ? 'icon_collection' : label === t('shopBtn') ? 'icon_renovate' : '';
+      const iconName = label === t('shopBtn') ? 'icon_renovate' : '';
       const ix = -r.w / 2 + 15 * U;
       if (iconName && drawIcon(c, iconName, ix, rope + r.h / 2, r.h * 0.95)) {
         const words = label.replace(/^\S+\s+/, '');
@@ -408,8 +400,6 @@ export class Counter {
     // a tap cuts the try-out short
     if (this.tryT >= 0 && this.tryT < 0.95) { this.tryT = 0.95; return; }
     if (this.afterDay || this.dayCard > 0) return;
-    const sign = this.shelfSign();
-    if (Math.abs(x - sign.x) < sign.w / 2 + 6 && Math.abs(y - sign.y) < sign.h / 2 + 10) { this.host.openCollection(); return; }
     const ss = this.shopSignRect();
     if (this.look.shopOpen && Math.abs(x - ss.x) < ss.w / 2 + 6 && Math.abs(y - ss.y) < ss.h / 2 + 10) { this.host.openShop(); return; }
     if (this.busy) return;
@@ -512,7 +502,6 @@ export class Counter {
     c.fillStyle = '#7dff8a';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(`${hh}${Math.floor(this.time * 2) % 2 ? ':' : ' '}${mm}`, kx, ky + 1);
-    this.drawShelfSign(c);
     if (this.look.shopOpen) this.drawShelfSign(c, this.shopSignRect(), t('shopBtn'), this.look.news ? 0.5 + 0.5 * Math.sin(this.time * 4) : 0);
 
     // the customer

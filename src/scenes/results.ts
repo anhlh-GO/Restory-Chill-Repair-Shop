@@ -1,7 +1,7 @@
 // The card after a customer leaves, when no studio layer runs the flow:
 // "Fixed it!" with the gadget, or the end-of-day tally, the end of chapter 1,
 // or the finale. Buttons: carry on (next customer / next day / day 16 / play
-// again), improve the shop (end of a day, once it has opened) and the collection.
+// again), improve the shop (end of a day, once it has opened).
 
 import { type C, rrc, text, button } from '../core/draw';
 import { panel } from '../content/skins';
@@ -17,7 +17,6 @@ export type ResultKind = 'next' | 'day' | 'chapter' | 'end';
 
 export interface ResultHost {
   onContinue(): void;
-  onCollection(): void;
   /** Open the renovation, on the suggested upgrade when there is one. */
   onShop(id?: string): void;
 }
@@ -82,12 +81,11 @@ export class Results {
     const { U } = view;
     const r = this.rect();
     const out = [
-      { x: r.x, y: r.y + r.h / 2 - 96 * U, w: 220 * U, h: 50 * U, id: 'go' },
-      { x: r.x, y: r.y + r.h / 2 - 38 * U, w: 200 * U, h: 40 * U, id: 'collection' },
+      { x: r.x, y: r.y + r.h / 2 - 49 * U, w: 220 * U, h: 50 * U, id: 'go' },
     ];
     if (this.shop) {
       out[0].y -= 52 * U;
-      out.splice(1, 0, { x: r.x, y: r.y + r.h / 2 - 90 * U, w: (this.upgrade ? 270 : 200) * U, h: 40 * U, id: 'shop' });
+      out.splice(1, 0, { x: r.x, y: r.y + r.h / 2 - 44 * U, w: (this.upgrade ? 270 : 200) * U, h: 40 * U, id: 'shop' });
     }
     return out;
   }
@@ -177,7 +175,6 @@ export class Results {
     this.buttons().forEach((b, i) => {
       if (b.id === 'go') button(c, b.x, b.y, b.w, b.h, main, this.kind === 'end' ? '#4a90e2' : '#7ccf3c', this.press === i, 19 * U);
       else if (b.id === 'shop') button(c, b.x, b.y, b.w, b.h, this.upgrade ? t('renoCanUpgrade', this.upgrade.name, this.upgrade.price) : t('improveShop'), '#4a90e2', this.press === i, this.upgrade ? 13 * U : 16 * U);
-      else button(c, b.x, b.y, b.w, b.h, t('collectionBtn'), '#d99a3f', this.press === i, 16 * U);
     });
     c.restore();
   }
@@ -199,7 +196,6 @@ export class Results {
     if (Math.abs(x - b.x) > b.w / 2 + 8 || Math.abs(y - b.y) > b.h / 2 + 8) return true;
     if (b.id === 'go') this.host.onContinue();
     else if (b.id === 'shop') this.host.onShop(this.upgrade?.id);
-    else this.host.onCollection();
     return true;
   }
 }

@@ -1,0 +1,38 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restory · 47 mẫu đồ vật</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1000px;padding:5vh 4vw;background:#faf6ed;color:#362b27;font:16px/1.5 system-ui}
+header,nav,.views{display:flex;gap:12px;align-items:center}header{justify-content:space-between;color:#14655a;font-weight:750;letter-spacing:.12em;font-size:13px}
+nav{margin:20px auto}button,select{cursor:pointer;padding:.7em .85em;border:1px solid #d6caba;border-radius:14px;background:white;font:inherit;color:inherit}
+select{flex:1;min-width:0;font-weight:650}button:hover,button[aria-current=true]{background:#176459;color:white}
+figure{flex:1;margin:0;overflow:hidden;background:#eee7dc;border-radius:22px}figcaption{padding:16px 20px;font-weight:700;color:#695341}
+figure+figure figcaption{color:#116455}
+.art{aspect-ratio:260/235;background:image-set(url(model-truoc.png) 1x);background-size:500% auto;background-repeat:no-repeat}
+figure+figure .art{background-image:url(model-moi.png)}
+footer{display:flex;flex-wrap:wrap;gap:5px;margin-top:24px}footer button{font-size:14px;width:44px;padding:8px 0}p{font-size:14px;color:#6d6057}a{color:#116455}
+@media(max-width:560px){body{padding:16px 10px}.views,nav{gap:5px}figcaption{padding:8px 12px}select,button{font-size:14px}}
+</style>
+<header><span>RESTORY</span><span id="count"></span></header>
+<nav><button id="prev" aria-label="Mẫu trước">←</button><select aria-label="Chọn màn"></select><button id="next" aria-label="Mẫu sau">→</button></nav>
+<div class="views"><figure><figcaption>Bản trước</figcaption><div class="art"></div></figure><figure><figcaption>Bản mới</figcaption><div class="art"></div></figure></div>
+<footer></footer><p>Chọn số màn hoặc dùng phím ← →. Hai ảnh được dựng từ mô hình Restory cùng góc nhìn, tự căn theo kích thước mỗi món. Ánh sáng minh họa có thể khác khi chơi. Màn 8, 11 và 18 giữ nguyên.</p>
+<a href="restory-50.html">Xem quy trình sửa chữa</a>
+<script>
+const items=[[1, "Máy sấy tóc"], [2, "Máy chơi game cầm tay"], [3, "Máy ảnh rangefinder"], [4, "Máy nghe băng cassette"], [5, "Điều khiển TV"], [6, "Đèn ngủ nấm"], [7, "Điện thoại cục gạch"], [9, "Tai nghe chụp tai"], [10, "Đồng hồ chạy bộ GPS"], [12, "Bàn phím cơ vỏ gỗ"], [13, "Tay cầm chơi game 16-bit"], [14, "Máy nướng bánh mì"], [15, "Máy tính bỏ túi"], [16, "Đồng hồ báo thức chuông đôi"], [17, "Bàn chải điện"], [19, "Đèn pin"], [20, "Đài cassette"], [21, "Chuông cửa video"], [22, "Loa pixel"], [23, "Thú ảo bỏ túi"], [24, "Bộ phát Wi-Fi"], [25, "Bàn ủi hơi nước"], [26, "Máy cạo râu"], [27, "Máy chiếu phim"], [28, "Máy tính xách tay"], [29, "Máy hát đĩa"], [30, "Robot hút bụi"], [31, "Tivi cổ"], [32, "Lò vi sóng"], [33, "Nồi cơm điện"], [34, "Máy pha cà phê"], [35, "Máy điều hòa"], [36, "Đàn synthesizer"], [37, "Máy băng cối"], [38, "Card đồ họa"], [39, "Máy đánh chữ"], [40, "Tủ game mini"], [41, "Máy quay băng"], [42, "Tàu hỏa đồ chơi"], [43, "Bàn DJ"], [44, "Máy bắn bi"], [45, "Máy tính chơi game"], [46, "Flycam"], [47, "Tay máy robot"], [48, "Kính hiển vi"], [49, "Xe thám hiểm"], [50, "Bàn trộn âm thanh"]],select=document.querySelector('select'),footer=document.querySelector('footer');
+const keys=items.map(([n,label],i)=>{
+ select.add(new Option(n+' · '+label,i));
+ const b=document.createElement('button');b.textContent=n;b.title=label;b.onclick=()=>go(i);footer.append(b);return b;
+});
+function go(j){
+ const i=(j+items.length)%items.length;
+ select.selectedIndex=i;
+ document.querySelector('#count').textContent=(i+1)+' / '+items.length;
+ for(const el of document.querySelectorAll('.art'))el.style.backgroundPosition=(i%5*25)+'% '+(Math.floor(i/5)*26000/(2600-235))+'%';
+ keys.forEach((b,k)=>b.setAttribute('aria-current',String(k===i)));
+}
+select.onchange=()=>go(select.selectedIndex);
+document.querySelector('#prev').onclick=()=>go(select.selectedIndex-1);
+document.querySelector('#next').onclick=()=>go(select.selectedIndex+1);
+document.onkeydown=e=>{if(e.target===select)return;if(e.key==='ArrowLeft')go(select.selectedIndex-1);if(e.key==='ArrowRight')go(select.selectedIndex+1)};
+go(items.findIndex(([n])=>n===29));
+</script></html>

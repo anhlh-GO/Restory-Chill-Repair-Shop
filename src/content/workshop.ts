@@ -171,7 +171,7 @@ export const plans: Plan[] = [
     en: 'Notebook computer',
     fault: 'Màn sọc, phím kẹt và quạt nóng.',
     issue: 'Striped screen and sticky keys.',
-    shell: [256, 272, '#8291b0', 12],
+    shell: [256, 136, '#8291b0', 12],
     board: 'solder',
     core: ['Quạt CPU', 'fan', 'blow'],
     front: [
@@ -194,7 +194,7 @@ export const plans: Plan[] = [
       ['Đĩa than', 'disc', -23, -8, 174, 174, 'rotate'],
       ['Cần kim', 'bar', 84, -10, 18, 151, undefined, gold],
       ['Đầu kim', 'port', 72, 54, 43, 28],
-      ['Loa kèn', 'speaker', 87, -93, 85, 85, 'blow', gold],
+      ['Loa kèn', 'speaker', 89, -91, 87, 87, 'blow', gold],
     ],
   },
   {
@@ -229,8 +229,8 @@ export const plans: Plan[] = [
       ['Màn đèn hình', 'lcd', -32, 0, 193, 155, 'peel'],
       ['Núm dò', 'dial', 98, -47, 50, 50, 'rotate'],
       ['Loa tivi', 'grill', 98, 31, 50, 75],
-      ['Chân trái', 'bar', -90, 99, 53, 20],
-      ['Chân phải', 'bar', 90, 99, 53, 20],
+      ['Chân trái', 'bar', -90, 102, 49, 30],
+      ['Chân phải', 'bar', 90, 102, 49, 30],
       ['Ăng-ten rút', 'bar', 71, -125, 12, 86],
       ['Đế ăng-ten', 'dial', 71, -85, 32, 32],
     ],
@@ -263,7 +263,7 @@ export const plans: Plan[] = [
     core: ['Mâm nhiệt', 'coil', 'wire'],
     front: [
       ['Lòng nồi', 'disc', 0, -28, 178, 178, 'slime'],
-      ['Nắp nồi', 'plate', 0, -29, 183, 171, undefined, cream],
+      ['Nắp nồi', 'plate', 0, -29, 188, 182, undefined, cream],
       ['Quai nồi', 'bar', 0, -12, 121, 26],
       ['Van hơi', 'dial', 0, -77, 42, 42, 'blow'],
       ['Phím nấu', 'rail', 0, 87, 115, 39],

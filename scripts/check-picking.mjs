@@ -90,7 +90,7 @@ Function(
   'require',
   mod,
 )(exp, (n) =>
-  n === '../content/device'
+  n === './mount' ? load('src/three/mount.ts') : n === '../content/device'
     ? { SCREW_R: 7 }
     : n === './props'
       ? load('src/three/props.ts')
@@ -247,11 +247,13 @@ for (const level of LEVELS) {
     }
   }
   g.layoutStacks();
-  for (const [W, H] of [
-    [360, 499],
-    [390, 463],
-    [360, 590],
+  for (const [W,H,opening=0] of [
+    [360,499],
+    [390,463],
+    [360,590],
+    ...(device.id==='headphones'?[[360,499,1],[390,463,1],[360,590,1]]:[]),
   ]) {
+    g.opening=opening;
     Object.assign(size, { W, H, U: Math.min(W / 390, H / 590) });
     const D = H / 2 / Math.tan((Math.PI * 16) / 180);
     cam.aspect = W / H;
@@ -261,6 +263,10 @@ for (const level of LEVELS) {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
+    bench.trayKey = '';
+    const loose = bench.parts.filter(p=>p.def.kind!=='screw');
+    bench.trayPos(loose[0]);
+    assert.equal(bench.trayLayout.size,loose.length,device.id+' tray '+W+'x'+H);
     bench.deviceZoom = 1;
     let disassembled = [];
     while (bench.countIn()) {
@@ -283,15 +289,31 @@ for (const level of LEVELS) {
       }
       assert(removed, device.id + ' ' + bench.parts.filter((p) => p.state === 'in').map((p) => p.def.id));
     }
+    bench.phase='rebuild';
+    bench.driver={busy:false};
+    bench.host.delayedAssembly=LEVELS.indexOf(level)>=4;
+    bench.resetAssemblyGuide();
     for (const p of disassembled.reverse()) {
       assert(bench.canFit(p));
+      bench.updateAssemblyGuide(6.99);
+      if (bench.host.delayedAssembly) {
+        assert(!bench.parts.some(q=>bench.showAssemblyGuide(q)));
+        bench.updateAssemblyGuide(.011);
+        const shown=bench.parts.filter(q=>bench.showAssemblyGuide(q));
+        assert.equal(shown.length,1,device.id);
+        assert(bench.canFit(shown[0]));
+        bench.idle=0;
+        bench.updateAssemblyGuide(1);
+        assert(bench.showAssemblyGuide(shown[0]));
+      }else assert(bench.showAssemblyGuide(p));
       p.state = 'in';
+      bench.resetAssemblyGuide();
     }
   }
 }
 if (!process.argv[2])
   assert.equal(
     runs,
-    LEVELS.reduce((n, l) => n + l.device.parts.length * 3, 0),
+    LEVELS.reduce((n, l) => n + l.device.parts.length * (l.device.id==='headphones'?6:3), 0),
   );
 console.log('PASS raycast removal and reverse assembly', runs, 'coated meshes', rimCount, 'bores', holes);

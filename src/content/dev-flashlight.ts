@@ -1,10 +1,4 @@
-// Olive-drab angle-head scout flashlight lying on its back, the lens looking
-// straight up: a matte moulded tube with a stencilled name and grip rings, a
-// slide switch between two guard ridges, a rounded head with a black knurled
-// bezel ring over the clear lens and a polished reflector, and a ribbed tail cap
-// with a brass lanyard ring sticking out of the end. Inside: two D cells, the
-// tail spring on its contact strip, and an LED board behind the reflector.
-
+// Axial torch. Optical components share a local section through the head.
 import { type C, shade, rrc, rrPath, ellPath, shapeFrom, roundedPts, rrPts, ellPts, rng } from '../core/draw';
 import { type DeviceDef, type PartDef, screw } from './device';
 import { pcb, cylH, boss } from './kit';
@@ -19,7 +13,7 @@ const STAMP = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
 
 const LENS = { x: 98, y: 0 };
 const TUBE_Y = 27; // half width of the body tube
-const HEAD_X0 = 52, HEAD_X1 = 144, HEAD_H = 44;
+
 const SWITCH_X = 22;
 
 function font(c: C, size: number, weight = 700, face = SANS): void {
@@ -91,18 +85,12 @@ function reflectorFace(c: C, r: number, power: number, tarnish: boolean): void {
 
 // ---------------- body: the hollow moulded shell (tube + head) ----------------
 
-function bodyPts(k = 0): [number, number][] {
-  return roundedPts([
-    [-132 + k, -TUBE_Y + k, 12], [HEAD_X0 + k, -TUBE_Y + k, 6], [HEAD_X0 + k, -HEAD_H + k, 26 - k], [HEAD_X1 - k, -HEAD_H + k, 30 - k],
-    [HEAD_X1 - k, HEAD_H - k, 30 - k], [HEAD_X0 + k, HEAD_H - k, 26 - k], [HEAD_X0 + k, TUBE_Y - k, 6], [-132 + k, TUBE_Y - k, 12],
-  ], 8);
-}
-const BODY = shapeFrom(bodyPts());
-const BODY_IN = shapeFrom(bodyPts(6));
+const BODY=rrPath(-36,0,192,54,10);
+const BODY_IN=rrPath(-36,0,180,43,7);
 
 const shell: PartDef = {
-  id: 'shell', name: { en: 'Body Shell', vi: 'Thân đèn' }, side: 'A', z: 0, x: 0, y: 0, w: 276, h: 88, icon: '🔦',
-  shape: BODY, needs: ['batA', 'batB', 'spring', 'led'], thick: 7, cavity: 5, round: 7, wall: 5, body: OD_D,
+  id: 'shell', name: { en: 'Body Shell', vi: 'Thân đèn' }, side: 'A', z: 0, x: 0, y: 0, w: 192, h: 54, icon: '🔦',
+  shape: BODY, needs: ['batA', 'batB', 'spring', 'head'], thick: 7, cavity: 5, round: 7, wall: 5, body: OD_D,
   draw(c) {
     matte(c, BODY, OD_D, 3, -134, -46, 280, 92);
     c.fillStyle = shade(OD_D, -0.4); c.fill(BODY_IN);
@@ -115,9 +103,6 @@ const shell: PartDef = {
     c.fillStyle = g; c.fillRect(-124, 15, 186, 4.5);
     c.fillStyle = shade(BRASS, -0.45);
     for (const x of [-118, -40, 56]) { c.beginPath(); c.arc(x, 17.2, 1.2, 0, Math.PI * 2); c.fill(); }
-    // the lamp well in the head
-    c.fillStyle = shade(OD_D, -0.6); c.beginPath(); c.arc(LENS.x, LENS.y, 34, 0, Math.PI * 2); c.fill();
-    boss(c, 62, -34, OD_D); boss(c, 134, 34, OD_D);
   },
 };
 
@@ -126,7 +111,7 @@ const shell: PartDef = {
 const springPath = rrPath(0, 0, 20, 40, 5);
 const spring: PartDef = {
   id: 'spring', name: { en: 'Tail Spring & Contact', vi: 'Lò xo đuôi' }, side: 'A', z: 3, x: -119, y: 0, w: 20, h: 40, icon: '🌀',
-  shape: springPath, needs: ['cap', 'cover'], thick: 24, round: 8, mat: 'metal', body: '#9aa1a8',
+  shape: springPath, needs: ['cap'], thick: 24, round: 8, mat: 'metal', body: '#9aa1a8',
   draw(c, s) {
     // brass base plate + a conical steel coil seen side-on
     c.fillStyle = shade(BRASS, -0.15); c.fillRect(-10, -19, 3.5, 38);
@@ -156,7 +141,7 @@ const batPath = rrPath(0, 0, 80, 34, 16);
 function cell(id: string, x: number): PartDef {
   return {
     id, name: { en: 'D Cell', vi: 'Pin đại' }, side: 'A', z: 3, x, y: 0, w: 80, h: 34, icon: '🔋',
-    shape: batPath, needs: id === 'batA' ? ['cover', 'cap'] : ['cover'], thick: 32, round: 16, body: '#2a2622',
+    shape: batPath, needs: id === 'batA' ? ['cover', 'spring'] : ['batA'], elev:4, thick: 32, round: 16, body: '#2a2622',
     draw(c, s) {
       cylH(c, 76, 33, '#26221f', '#c9ccd2');
       // copper-gold top band, a printed label, the + nub pointing at the head
@@ -178,7 +163,7 @@ function cell(id: string, x: number): PartDef {
 const ledPath = ellPath(0, 0, 30, 30);
 const led: PartDef = {
   id: 'led', name: { en: 'LED Board', vi: 'Bo đèn LED' }, side: 'A', z: 3, x: LENS.x, y: LENS.y, w: 60, h: 60, icon: '💡',
-  shape: ledPath, needs: ['reflector'], elev: 4, thick: 3, mat: 'pcb', body: '#1d5c37',
+  shape: ledPath, needs: ['reflector','f3','f4'], elev: 11, thick: 3, mat: 'pcb', body: '#1d5c37',
   bumps: [{ kind: 'box', x: 0, y: 0, w: 10, h: 10, height: 2.5, color: '#f2f2ee' }, { kind: 'cyl', x: 0, y: 0, w: 6, height: 4.5, color: '#f2e2a0' }],
   draw(c, s) {
     c.save();
@@ -205,14 +190,14 @@ const led: PartDef = {
 const REFL_R = 34;
 const reflector: PartDef = {
   id: 'reflector', name: { en: 'Reflector', vi: 'Chóa đèn' }, side: 'A', z: 4, x: LENS.x, y: LENS.y, w: 68, h: 68, icon: '🥣',
-  shape: ellPath(0, 0, REFL_R, REFL_R), needs: ['lens'], elev: 8, thick: 22, round: 3, mat: 'metal', body: '#9aa1a8',
+  shape: ellPath(0, 0, REFL_R, REFL_R), needs: ['lens'], elev: 18, thick: 22, round: 3, mat: 'metal', body: '#9aa1a8',
   draw(c, s) { reflectorFace(c, REFL_R, s.power, s.broken); },
 };
 
 const LENS_R = 33;
 const lens: PartDef = {
   id: 'lens', name: { en: 'Lens', vi: 'Mặt kính' }, side: 'A', z: 5, x: LENS.x, y: LENS.y, w: 66, h: 66, icon: '🔵',
-  shape: ellPath(0, 0, LENS_R, LENS_R), needs: ['head'], elev: 40, thick: 4, round: 2, mat: 'glass', body: '#b9d6e0',
+  shape: ellPath(0, 0, LENS_R, LENS_R), needs: ['bezel'], elev: 40, thick: 4, round: 2, mat: 'glass', body: '#b9d6e0',
   draw(c, s) {
     if (s.inDevice) {
       // clear glass: the reflector bowl underneath shows through
@@ -237,41 +222,17 @@ const lens: PartDef = {
 
 // ---------------- the head ----------------
 
-const HEAD_CX = (HEAD_X0 + HEAD_X1) / 2; // 98
-const HOLE_R = 34;
-const headPath = shapeFrom(roundedPts([
-  [-46, -44, 26], [46, -44, 30], [46, 44, 30], [-46, 44, 26],
-], 8), [ellPts(LENS.x - HEAD_CX, 0, HOLE_R, HOLE_R, 48)]);
-const head: PartDef = {
-  id: 'head', name: { en: 'Lamp Head', vi: 'Đầu đèn' }, side: 'A', z: 6, x: HEAD_CX, y: 0, w: 92, h: 88, icon: '🔦',
-  shape: headPath, needs: ['f3', 'f4', 'bezel'], tool: 'brush', elev: 7, thick: 39, round: 16, body: OD_D,
-  draw(c, s) {
-    matte(c, headPath, OD, 21, -48, -46, 96, 92);
-    // the moulded seat the bezel screws onto, a parting line, two rivets
-    c.strokeStyle = shade(OD, -0.3); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, HOLE_R + 9, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = 'rgba(255,255,230,0.18)'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, 0.8, HOLE_R + 10.5, Math.PI * 1.05, Math.PI * 1.9); c.stroke();
-    c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-46, 0); c.lineTo(-44, 0); c.moveTo(44, 0); c.lineTo(46, 0); c.stroke();
-    for (const [x, y] of [[-38, 36], [38, -36]]) {
-      c.fillStyle = shade(OD, 0.2); c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = shade(OD, -0.35); c.beginPath(); c.arc(x + 0.6, y + 0.6, 1.2, 0, Math.PI * 2); c.fill();
-    }
-    // the inside of the lens hole: a dark step down to the glass
-    c.strokeStyle = '#1f2414'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, HOLE_R - 0.5, 0, Math.PI * 2); c.stroke();
-    font(c, 3.6, 700); c.fillStyle = shade(OD, -0.35);
-    c.fillText('▲ LENS UP', 0, -40);
-    if (s.broken) {
-      c.strokeStyle = 'rgba(40,40,30,0.7)'; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(40, 20); c.lineTo(44, 30); c.lineTo(41, 38); c.stroke();
-    }
-  },
+const head:PartDef={
+ id:'head',name:{en:'Heat sink barrel',vi:'Đầu tản nhiệt'},side:'A',z:2,x:98,y:0,w:86,h:86,
+ shape:shapeFrom(ellPts(0,0,43,43,72),[ellPts(0,0,34,34,64)]),
+ needs:['led'],tool:'brush',elev:0,thick:44,round:3,body:OD_D,mat:'metal',form:'barrel',
+ draw(c){matte(c,this.shape,OD,21,-44,-44,88,88)}
 };
-
-// the black screw-on bezel ring that holds the lens: knurled all round
 const BEZ_OUT = 42, BEZ_IN = 31;
 const bezelShape = shapeFrom(ellPts(0, 0, BEZ_OUT, BEZ_OUT, 64), [ellPts(0, 0, BEZ_IN, BEZ_IN, 48)]);
 const bezel: PartDef = {
   id: 'bezel', name: { en: 'Bezel Ring', vi: 'Vòng ren kính' }, side: 'A', z: 8, x: LENS.x, y: LENS.y, w: 84, h: 84, icon: '⭕',
-  shape: bezelShape, elev: 44, thick: 7, round: 2, body: '#121311',
+  shape: bezelShape, form:'knurl', elev: 44, thick: 7, round: 2, body: '#121311',
   draw(c, s) {
     c.save();
     const ann = new Path2D();
@@ -301,7 +262,7 @@ const coverPath = rrPath(0, 0, TUBE_X1 - TUBE_X0, TUBE_Y * 2, 14);
 const sw = SWITCH_X - COVER_X;
 const cover: PartDef = {
   id: 'cover', name: { en: 'Tube Cover', vi: 'Vỏ ống' }, side: 'A', z: 6, x: COVER_X, y: 0, w: TUBE_X1 - TUBE_X0, h: TUBE_Y * 2, icon: '🟩',
-  shape: coverPath, needs: ['f1', 'f2'], tool: 'sponge', elev: 7, thick: 35, round: 26, body: OD_D,
+  shape: coverPath, needs: ['f1', 'f2','cap'], tool: 'sponge', elev: 7, thick: 35, round: 26, body: OD_D,
   bumps: [
     // the two guard ridges either side of the slide switch, and the slide knob between them
     { kind: 'box', x: sw, y: -10, w: 30, h: 4, height: 5, color: OD },
@@ -375,8 +336,8 @@ const cap: PartDef = {
 // the lanyard ring hanging off the tail
 const RING = shapeFrom(ellPts(0, 0, 9, 9, 32), [ellPts(0, 0, 6, 6, 24)]);
 const lanyard: PartDef = {
-  id: 'lanyard', name: { en: 'Lanyard Ring', vi: 'Khoen dây đeo' }, side: 'A', z: 8, x: -148, y: 0, w: 18, h: 18, icon: '⭕',
-  shape: RING, elev: 19, thick: 3, round: 1.5, mat: 'metal', body: shade(BRASS, -0.3),
+  id: 'lanyard', name: { en: 'Lanyard Ring', vi: 'Khoen dây đeo' }, side: 'A', z: 8, x: -154, y: 0, w: 18, h: 18, icon: '⭕',
+  shape: RING, elev: 29, thick: 4, round: 1.5, mat: 'metal', body: shade(BRASS, -0.3),
   draw(c) {
     const g = c.createLinearGradient(-9, -9, 9, 9);
     g.addColorStop(0, shade(BRASS, 0.5)); g.addColorStop(0.5, BRASS); g.addColorStop(1, shade(BRASS, -0.35));
@@ -391,7 +352,7 @@ export const flashlight: DeviceDef = {
   hasBack: false,
   parts: [
     shell, spring, cell('batA', -66), cell('batB', 16), led, reflector, lens, head, bezel, cover, cap, lanyard,
-    screw('f1', -100, 0, 'A'), screw('f2', -4, 0, 'A'), screw('f3', 62, -34, 'A'), screw('f4', 134, 34, 'A'),
+    screw('f1', -100, 0, 'A'), screw('f2', -4, 0, 'A'), {...screw('f3', 77, 0, 'A', 4, ['reflector']),elev:14}, {...screw('f4', 119, 0, 'A', 4, ['reflector']),elev:14},
   ],
   working(c, t, k) {
     c.save();
@@ -408,5 +369,5 @@ export const flashlight: DeviceDef = {
     }
     c.restore();
   },
-  workFx: { kind: 'flash', x: LENS.x, y: LENS.y, color: '#fff6d0', dir: -Math.PI / 2 },
+  workFx: { kind: 'flash', x: 107, y: 0, color: '#fff6d0', dir: 0 },
 };

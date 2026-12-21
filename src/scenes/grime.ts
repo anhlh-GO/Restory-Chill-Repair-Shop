@@ -16,20 +16,21 @@ export type Layer = 'dust' | 'grime' | 'prints' | 'foam' | 'water';
 export const LAYERS: Layer[] = ['dust', 'grime', 'prints', 'foam', 'water'];
 
 /** Every way a tool can act on a face. */
-export type Act = 'brush' | 'air' | 'foam' | 'scrub' | 'rinse' | 'dry' | 'wipe' | 'mist' | 'polish';
+export type Act = 'detail' | 'brush' | 'air' | 'foam' | 'scrub' | 'rinse' | 'dry' | 'wipe' | 'mist' | 'polish';
 
 /**
  * How much of each layer one unit of work takes off (a rub: per 10 px of travel;
  * a spray: per 1/60 s held). Scrubbing grime needs foam on it: see FOAM_NEED.
  */
 const RATE: Record<Act, Partial<Record<Layer, number>>> = {
+  detail: {grime:.38, dust:.24, prints:.09},
   brush: { dust: 0.34, foam: 0.03 },
   air: { dust: 0.22, water: 0.02 },
   foam: {},
   scrub: { grime: 0.23, dust: 0.18, prints: 0.06 },
   rinse: { foam: 0.32, dust: 0.22, grime: 0.03, prints: 0.07 },
   dry: { water: 0.2 },
-  wipe: { water: 0.3, prints: 0.24, foam: 0.3, dust: 0.05 },
+  wipe: { water: 0.3, prints: 0.24, foam: 0.3, dust: 0.19 },
   mist: { prints: 0.015 },
   polish: { prints: 0.3, water: 0.2 },
 };
@@ -211,15 +212,15 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
   // dust gathers along the rims and in the corners
   g.save();
   g.filter = `blur(${(5 * u * f.res).toFixed(1)}px)`;
-  g.strokeStyle = `rgba(146,134,114,${0.62 * amt})`;
-  g.lineWidth = 16 * u;
+  g.strokeStyle = `rgba(146,134,114,${0.86 * amt})`;
+  g.lineWidth = 27 * u;
   g.stroke(f.shape);
   g.restore();
   // soft patches
-  const patches = 3 + Math.floor(r() * 5);
+  const patches = 12 + Math.floor(r() * 9);
   for (let i = 0; i < patches; i++) {
     const x = f.x0 + f.w * (0.1 + r() * 0.8), y = f.y0 + f.h * (0.1 + r() * 0.8);
-    const rad = (8 + r() * 22) * u;
+    const rad = (10 + r() * 24) * u;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
     gr.addColorStop(0, `rgba(168,156,134,${(0.45 + r() * 0.25) * amt})`);
     gr.addColorStop(1, 'rgba(168,156,134,0)');
@@ -227,21 +228,21 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
     g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
   }
   // a faint film of fine powder over everything
-  g.fillStyle = `rgba(176,166,148,${0.1 * amt})`;
+  g.fillStyle = `rgba(176,166,148,${0.27 * amt})`;
   g.fillRect(f.x0, f.y0, f.w, f.h);
   // grains: many tiny round ones, a few coarser
-  const n = Math.round(clamp(f.w * f.h * 0.45, 300, 5200) * amt);
+  const n = Math.round(clamp(f.w * f.h * 0.74, 710, 8900) * amt);
   const cols = ['120,110,96', '150,140,122', '186,176,158', '98,90,80', '205,196,180'];
   const px = 1 / f.res;
   for (let i = 0; i < n; i++) {
     const x = f.x0 + r() * f.w, y = f.y0 + r() * f.h;
-    const coarse = r() < 0.08;
+    const coarse = r() < 0.23;
     g.fillStyle = `rgba(${cols[Math.floor(r() * cols.length)]},${coarse ? 0.55 + r() * 0.3 : 0.2 + r() * 0.35})`;
     const s = Math.max(px * 0.7, (coarse ? 0.35 + r() * 0.35 : 0.12 + r() * 0.22) * Math.max(0.7, u));
     g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill();
   }
   // Compressed lint, loose grit and torn flakes cast tiny directional shadows.
-  for(let j=0;j<Math.round(8+amt*12);j++){
+  for(let j=0;j<Math.round(18+amt*26);j++){
     const cx=f.x0+r()*f.w,cy=f.y0+r()*f.h;
     for(let k=0;k<9;k++){
       const x=cx+(r()-.5)*10*u,y=cy+(r()-.5)*7*u;
@@ -256,7 +257,7 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
     }
   }
   // fluff balls
-  const fluff = Math.floor(1 + r() * 4 * amt);
+  const fluff = Math.floor(5 + r() * 9 * amt);
   for (let i = 0; i < fluff; i++) {
     const x = f.x0 + f.w * (0.12 + r() * 0.76), y = f.y0 + f.h * (0.12 + r() * 0.76);
     const R = (2.5 + r() * 4) * u;
@@ -299,7 +300,7 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
 function paintGrime(f: GrimeFace, r: () => number, amt: number, scale: number): void {
   const g = ctxOf(f, 'grime');
   const u = scale / 100;
-  const n = Math.round((3 + r() * 4) * amt + 1);
+  const n = Math.round((6 + r() * 5) * amt + 1);
   for (let i = 0; i < n; i++) {
     const x = f.x0 + f.w * (0.15 + r() * 0.7), y = f.y0 + f.h * (0.15 + r() * 0.7);
     const R = (5 + r() * 11) * u;
@@ -354,7 +355,7 @@ function paintGrime(f: GrimeFace, r: () => number, amt: number, scale: number): 
     g.beginPath(); g.arc(x, y, R + 1.2 * u, 0.5, Math.PI * 1.7); g.stroke();
   }
   // crumbs stuck in it
-  const crumbs = Math.round(10 * amt);
+  const crumbs = Math.round(18 * amt);
   for (let i = 0; i < crumbs; i++) {
     g.fillStyle = r() < 0.5 ? 'rgba(150,104,52,0.8)' : 'rgba(96,66,34,0.8)';
     const x = f.x0 + f.w * (0.15 + r() * 0.7), y = f.y0 + f.h * (0.15 + r() * 0.7);
@@ -559,15 +560,15 @@ function foamPuffs(f: GrimeFace, x: number, y: number, R: number, n: number, r: 
   const g = ctxOf(f, 'foam');
   // A continuous wet film with a soft meniscus and bubbles on top.
   const film=g.createRadialGradient(x,y,.05*R,x,y,R);
-  film.addColorStop(0,'rgba(247,252,255,.78)');
-  film.addColorStop(.58,'rgba(230,244,250,.61)');
-  film.addColorStop(.88,'rgba(193,219,240,.32)');
+  film.addColorStop(0,'rgba(247,252,255,.91)');
+  film.addColorStop(.58,'rgba(230,244,250,.78)');
+  film.addColorStop(.88,'rgba(193,219,240,.46)');
   film.addColorStop(1,'rgba(155,194,225,0)');
   g.fillStyle=film;g.fillRect(x-R,y-R,R*2,R*2);
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
     const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d;
-    const br = R * (big ? 0.033 + r() ** 2 * 0.115 : 0.06 + r() * 0.12);
+    const br = R * (big ? 0.046 + r() ** 2 * 0.135 : 0.06 + r() * 0.12);
     g.fillStyle = 'rgba(214,234,246,0.64)';
     g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(170,200,230,0.8)';
@@ -615,14 +616,14 @@ function droplets(f: GrimeFace, x: number, y: number, R: number, n: number, r: (
   }
   // a thin wet sheen first, then beads
   const gr = g.createRadialGradient(x, y, 0, x, y, R);
-  gr.addColorStop(0, `rgba(190,220,250,${fine ? 0.095 : 0.09})`);
+  gr.addColorStop(0, `rgba(190,220,250,${fine ? 0.14 : 0.135})`);
   gr.addColorStop(1, 'rgba(190,220,250,0)');
   g.fillStyle = gr;
   g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
     const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d;
-    const br = R * (fine ? 0.015 + r() * 0.03 : 0.03 + r() * 0.07);
+    const br = R * (fine ? 0.024 + r() * 0.043 : 0.045 + r() * 0.09);
     const rw = br * 1.33, rh = rw * (0.9 + r() * 0.25);
     let endX = bx, endY = by;
     // Large drops collect at the foot of a slightly meandering trail.
@@ -665,7 +666,7 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     f.pending.add(l);
     const g = ctxOf(f, l, false);
     g.globalCompositeOperation = 'destination-out';
-    if (act === 'brush') {
+    if (act === 'brush' || act==='detail') {
       // bristle tufts across the stroke: streaks along the way it moves
       const n = 5;
       for (let i = 0; i < n; i++) {
@@ -683,15 +684,29 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
     }
     g.globalCompositeOperation = 'source-over';
   }
+  if(act==='detail' && got.grime>0){
+    // Streaks of oily cleaner follow the tufts. Wipe removes this residue.
+    f.pending.add('water');
+    const g=ctxOf(f,'water');
+    g.translate(x,y);g.rotate(Math.atan2(dy,dx));
+    g.globalAlpha=Math.min(.66,got.grime*3);
+    g.lineCap='round';
+    for(let j=-4;j<=4;j++){
+      g.strokeStyle=j%2?'#ffecc1':'#94714c';
+      g.lineWidth=R*(.03+.045*r());
+      g.beginPath();g.moveTo(-R*.6,j*.13*R);g.quadraticCurveTo(0,j*.13*R-R*.13,R*.46,j*.13*R);g.stroke();
+    }
+    g.restore();
+  }
   // Deposit at the recipe's 60 Hz rate. Retain sub-frame work on high
   // refresh screens so a second of mist always leaves the same wetness.
   if (act === 'foam' || act === 'rinse' || act === 'mist') {
     f.sprayCarry += k;
     while (f.sprayCarry >= 1) {
       f.sprayCarry -= 1;
-      if (act === 'foam') foamPuffs(f, x, y, R * 1.1, 6, r, true);
-      else if (act === 'rinse') droplets(f, x, y, R * 1.1, 2, r, false);
-      else droplets(f, x, y, R * 1.2, 4, r, true);
+      if (act === 'foam') foamPuffs(f, x, y, R * 1.2, 9, r, true);
+      else if (act === 'rinse') droplets(f, x, y, R * 1.16, 5, r, false);
+      else droplets(f, x, y, R * 1.25, 7, r, true);
     }
   }
   if(act==='scrub'){
@@ -708,10 +723,24 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
       g.strokeStyle='rgba(0,0,0,'+Math.min(.89,k*.62)+')';g.lineWidth=R*.061;
       g.beginPath();g.moveTo(-R*.78,v);g.quadraticCurveTo(0,v-R*.13,R*.63,v);g.stroke();
     }
-    g.globalCompositeOperation='source-atop';
-    g.strokeStyle='rgba(255,251,228,.72)';g.lineWidth=.07*R;
+    // Leave two banks of aerated slurry and translucent brush tracks.
+    g.globalCompositeOperation='source-over';
+    g.lineCap='round';
+    g.globalAlpha=Math.min(1,k*1.4);
     for(const sign of [-1,1]){
-      g.beginPath();g.moveTo(-R*.5,sign*.68*R);g.quadraticCurveTo(0,sign*.85*R,.52*R,sign*.66*R);g.stroke();
+      for(const [width,color] of [[.22,'rgba(102,84,58,.21)'],[.15,'rgba(226,234,227,.68)'],[.045,'rgba(255,255,255,.92)']] as const){
+        g.strokeStyle=color;g.lineWidth=width*R;
+        g.beginPath();g.moveTo(-R*.54,sign*.65*R);g.quadraticCurveTo(0,sign*.9*R,.54*R,sign*.62*R);g.stroke();
+      }
+      for(let i=0;i<4;i++){
+        g.fillStyle=i%2?'#ffffffca':'#adcbdc99';
+        g.beginPath();g.arc((r()-.5)*R,sign*(.63+r()*.18)*R,(.025+r()*.065)*R,0,Math.PI*2);g.fill();
+      }
+    }
+    g.strokeStyle='rgba(255,248,219,.27)';g.lineWidth=.035*R;
+    for(let i=-2;i<=2;i++){
+      const y=i*.19*R;
+      g.beginPath();g.moveTo(-R*.65,y);g.quadraticCurveTo(0,y-.22*R,R*.5,y);g.stroke();
     }
     g.restore();
   }
@@ -748,7 +777,7 @@ export function drawGrime(c: CanvasRenderingContext2D, f: GrimeFace): void {
   c.drawImage(f.layers.grime, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.dust, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.prints, f.x0, f.y0, f.w, f.h);
-  c.save();c.globalAlpha*=.74;
+  c.save();c.globalAlpha*=.87;
   c.drawImage(f.layers.water, f.x0, f.y0, f.w, f.h);
   c.restore();
   c.drawImage(f.layers.foam, f.x0, f.y0, f.w, f.h);

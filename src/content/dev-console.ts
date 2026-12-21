@@ -22,7 +22,7 @@ const MAGENTA = '#a2306a';
 function bodyPts(mirror = false) {
   const m = mirror ? -1 : 1;
   const v: [number, number, number][] = [
-    [-90 * m, -150, 10], [90 * m, -150, 10], [90 * m, 150, 56], [-90 * m, 150, 12],
+    [-90*m,-150,24],[90*m,-150,24],[90*m,-12,12],[86*m,8,9],[92*m,124,21],[78*m,150,19],[-78*m,150,19],[-92*m,124,21],[-86*m,8,9],[-90*m,-12,12],
   ];
   // mirrored, the winding flips: walk it backwards
   return roundedPts(mirror ? v.reverse() : v);
@@ -198,7 +198,7 @@ const frontCase: PartDef = {
     // power slider on the top ridge, the contrast and volume wheels on the side edges
     { kind: 'box', x: -70, y: -144, w: 12, h: 5, height: 3, color: '#86827a', view: 'F' },
     { kind: 'box', x: -88, y: -62, w: 5, h: 20, height: 4, color: '#8f8b83', view: 'F' },
-    { kind: 'box', x: 88, y: 30, w: 5, h: 20, height: 4, color: '#8f8b83', view: 'F' },
+    { kind: 'box', x: 85, y: 30, w: 5, h: 20, height: 4, color: '#8f8b83', view: 'F' },
   ],
   draw(c, s) {
     slab(c, BODY, GREY, -150, 150, { depth: 12, shadow: 0 });
@@ -319,7 +319,7 @@ const bezel: PartDef = {
 
 // back coordinates: as seen from behind, so the big corner is bottom-left
 const BACK = shapeFrom(bodyPts(true));
-const SCREWS: [number, number][] = [[-76, -134], [76, -134], [-78, 24], [78, 24]];
+const SCREWS: [number, number][] = [[-74, -130], [74, -130], [-74, 24], [74, 24]];
 const DOOR = { x: 0, y: 90, w: 116, h: 88 };
 const CART_Y = -98;
 

@@ -134,7 +134,7 @@ const housing: PartDef = {
       c.beginPath(); c.moveTo(dx, CY + 36); c.bezierCurveTo(dx * 1.4, 70, dx, 90, dx * 4, 112); c.stroke();
     }
     c.fillStyle = '#e8dcc0'; c.beginPath(); rrc(c, 0, 82, 22, 6, 2); c.fill();
-    for (const [x, y] of [[-82, 112], [82, 112]] as const) boss(c, x, y, '#5a6a64');
+    for (const [x, y] of [[-74, SW.y + KY], [74, SW.y + KY]] as const) boss(c, x, y, '#5a6a64');
   },
 };
 
@@ -349,7 +349,7 @@ const rear: PartDef = {
 };
 
 // Front guard: wire rings and spokes, a solid badge disc in the middle, a rolled rim.
-const CAGE_P = grillePts(110, 0, [[30, 62, 18], [66, 101, 36]]);
+const CAGE_P = grillePts(110, 0, [[30, 62, 18], [66, 96, 36]]);
 const CAGE = shapeFrom(CAGE_P.outer, CAGE_P.holes);
 
 const cage: PartDef = {
@@ -363,8 +363,8 @@ const cage: PartDef = {
     // rolled rim: a polished tube, bright on top-left, shadowed bottom-right
     const rim = c.createLinearGradient(-110, -110, 110, 110);
     rim.addColorStop(0, '#ffffff'); rim.addColorStop(0.3, '#cfd3d9'); rim.addColorStop(0.55, '#8a9099'); rim.addColorStop(0.8, '#dfe2e6'); rim.addColorStop(1, '#7b818a');
-    c.strokeStyle = rim; c.lineWidth = 9;
-    c.beginPath(); c.arc(0, 0, 105.5, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = rim; c.lineWidth = 14;
+    c.beginPath(); c.arc(0, 0, 103, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1;
     c.beginPath(); c.arc(0, 0, 107, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
     c.restore();
@@ -499,7 +499,7 @@ const spinner: PartDef = {
   },
 };
 
-const A45 = Math.SQRT1_2 * 105;
+const A45 = Math.SQRT1_2 * 103;
 
 export const fan: DeviceDef = {
   id: 'fan',

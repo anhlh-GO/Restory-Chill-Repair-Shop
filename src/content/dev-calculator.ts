@@ -19,8 +19,8 @@ const GOLD = '#e8c15a';
 const SANS = '"Helvetica Neue", Arial, sans-serif';
 
 const BW = 176, BH = 280;
-const BODY = rrPath(0, 0, BW, BH, 16);
-const BODY_IN = rrPath(0, 0, BW - 16, BH - 16, 10);
+const BODY = rrPath(0, 0, BW, BH, 26);
+const BODY_IN = rrPath(0, 0, BW - 16, BH - 16, 18);
 
 const LCD_Y = -80;
 const LCD_W = 136, LCD_H = 40;
@@ -170,7 +170,7 @@ const frame: PartDef = {
 const KEY_HOLES = KEYS.map(([x, y]) => rrPts(x, KEYS_Y + y, KEY_W + 5, KEY_H + 5, 5));
 const LCD_HOLE = rrPts(0, LCD_Y, LCD_W, LCD_H, 4);
 const SOLAR_HOLE = rrPts(SOLAR.x, SOLAR.y, SOLAR.w, SOLAR.h, 2);
-const casePath = shapeFrom(rrPts(0, 0, BW, BH, 16), [LCD_HOLE, SOLAR_HOLE, ...KEY_HOLES]);
+const casePath = shapeFrom(rrPts(0, 0, BW, BH, 26), [LCD_HOLE, SOLAR_HOLE, ...KEY_HOLES]);
 const PLATE = shapeFrom(rrPts(0, -94, BW - 16, 90, 8), [LCD_HOLE, SOLAR_HOLE]);
 
 const topCase: PartDef = {

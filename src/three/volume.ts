@@ -66,7 +66,8 @@ export function surfaceOf(def: PartDef, thick: number, bb: BB): Profile {
     const t = Math.min(1, d / R);
     return lip + (thick - lip) * Math.sqrt(t * (2 - t));
   };
-  const segments = polys.flatMap(p => p.map(([ax, ay], i) => {
+  // Machined bores cut through an already rounded shell. Keep the barrel profile at each rim.
+  const segments = (def.flushBores ? polys.slice(0,1) : def.bores?.length ? polys.slice(0,-def.bores.length) : polys).flatMap(p => p.map(([ax, ay], i) => {
     const [bx, by] = p[(i + 1) % p.length];
     const dx = bx - ax, dy = by - ay;
     return { ax, ay, dx, dy, inv: 1 / (dx * dx + dy * dy || 1) };
@@ -271,7 +272,8 @@ export function buildFitting(kind: NonNullable<PartDef['fitting']>, thick: numbe
     nozzle: [[-26,28,32],[-25,30,34],[-21,30,34],[-19,28,32],[-11,23,29],
       [10,11,20],[21,8,15],[27,8,14],[28,7,13],[28,5,11],[27,4,10],[20,4,11],
       [9,7,16],[-12,19,25],[-26,24,28],[-26,28,32]],
-    collar: [[-7,24,39],[-6,26,42],[-4,27,43],[4,27,43],[6,26,42],[7,24,39],
+    sleeve:[[-19,23,23],[-18,25,25],[18,25,25],[19,23,23],[19,22,22],[-19,22,22],[-19,23,23]],
+    collar: [[-7,0,0],[-7,29,37],[-4,31,40],[4,31,40],[6,30,39],[7,29,38],
       [7,20,33],[-7,20,33],[-7,24,39]],
     intake: Array.from({length: 25}, (_, i) => {
       const a = Math.PI * i / 24;
@@ -283,8 +285,11 @@ export function buildFitting(kind: NonNullable<PartDef['fitting']>, thick: numbe
   for (const [i, [x, ry, rz]] of profile.entries()) {
     for (let j = 0; j < N; j++) {
       const a = j * Math.PI * 2 / N, z = rz * Math.sin(a);
-      pos.push(x, thick / 2 + ry * Math.cos(a), z);
-      uv.push((x - bb.x0) / (bb.x1 - bb.x0), (bb.y1 - z) / (bb.y1 - bb.y0));
+      if(kind==='sleeve'){
+        pos.push(-z,thick/2+ry*Math.cos(a),x);
+        uv.push((1-Math.sin(a))/2,(bb.y1-x)/(bb.y1-bb.y0));
+      }else pos.push(x, thick / 2 + ry * Math.cos(a), z);
+      if(kind!=='sleeve')uv.push((x - bb.x0) / (bb.x1 - bb.x0), (bb.y1 - z) / (bb.y1 - bb.y0));
       if (!i) continue;
       const u = (i - 1) * N + j, v = (i - 1) * N + (j + 1) % N;
       idx.push(u, v, u + N, v, v + N, u + N);
@@ -294,7 +299,7 @@ export function buildFitting(kind: NonNullable<PartDef['fitting']>, thick: numbe
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
-  const outer = (kind === 'nozzle' ? 9 : kind === 'collar' ? 5 : profile.length - 1) * N * 6;
+  const outer = (kind === 'nozzle' ? 9 : kind === 'collar' ? 5 : kind==='sleeve'?3:profile.length - 1) * N * 6;
   geo.addGroup(0, outer, 0);
   if (outer < idx.length) geo.addGroup(outer, idx.length - outer, 1);
   geo.computeVertexNormals();

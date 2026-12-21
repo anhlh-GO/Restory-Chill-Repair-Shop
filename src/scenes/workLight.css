@@ -1,0 +1,73 @@
+/* Place the switch independently of the task panel and mat camera. */
+#journal .light-shade, #journal .light-pool {
+  position:absolute; inset:0; pointer-events:none;
+  transition:opacity .38s ease;
+}
+#journal .light-shade {
+  background:radial-gradient(ellipse at 82% 30%,#03112755,#02091491 67%,#070711a1);
+}
+#journal .light-pool {
+  opacity:0;
+  background:radial-gradient(ellipse 44% 31% at 71% 39%,#ffea6447, #ffc1341c 52%,transparent),
+    radial-gradient(ellipse 63% 46% at 52% 57%,#ffebaa10,transparent);
+}
+#journal .lit .light-pool {opacity:1}
+#journal .lit .light-shade {opacity:0}
+#journal .needs-light .light-shade {pointer-events:auto; touch-action:none}
+#journal .needs-light :is(.booster,.zoom,.task-title) {visibility:hidden}
+#journal .needs-light .lamp-task {visibility:visible}
+#journal .work-light {
+  position:absolute; width:min(28cqw,14.1cqh);aspect-ratio:120/174;
+  right:0; top:15%; pointer-events:none;
+  background:url('../assets/work-light.svg') center / contain no-repeat;
+  filter:drop-shadow(0 .9cqw .65cqw #0b102551);
+}
+#journal .work-light::before,#journal .work-light::after {
+  content:''; position:absolute; opacity:0; transition:opacity .32s ease;
+  left:38.33%; top:48.85%;
+  transform:translate(-50%,-50%) rotate(34deg);
+}
+#journal .work-light::before {
+  width:69%;height:14%;border-radius:100%;
+  background:radial-gradient(ellipse,#fffff6 8%,#fffaac 44%,#ffb73c 82%);
+  box-shadow:0 0 3cqw #ffd44c,0 1cqw 6cqw #ffbe39aa;
+}
+#journal .work-light::after {
+  width:140%;height:75%;margin:34% 0 0 -24%;
+  background:radial-gradient(ellipse at 50% 5%,#ffea8973,transparent 69%);
+  mask-image:linear-gradient(transparent,#000 19%);
+}
+#journal .lit .work-light::before,#journal .lit .work-light::after {opacity:1}
+#journal .work-light button {
+  position:absolute;left:62%;top:83%;transform:translate(-50%,-50%);
+  width:max(46px,52%);aspect-ratio:1;border-radius:50%;
+}
+#journal .switch-cap {
+  position:absolute;inset:29% 26% 32%;border-radius:50%;
+  background:radial-gradient(ellipse at 38% 17%,#ff9481,#fa3926 39%,#c51213 86%);
+  box-shadow:0 .65cqw #8d0713,0 .45cqw 0 .55cqw #0c204b, inset 0 .35cqw #ffb39b;
+  transition:translate .1s ease;display:grid;place-items:center;
+}
+#journal .lit .switch-cap {background:linear-gradient(#ffcf55,#ee5613);box-shadow:0 .52cqw #8f3619,0 0 2cqw #ffad32}
+#journal button:active .switch-cap {translate:0 .65cqw;box-shadow:inset 0 .4cqw #940e1059}
+#journal .switch-cap svg {width:61%;height:74%;fill:none;stroke:white;stroke-width:2.8;stroke-linecap:round}
+#journal .needs-light .work-light button::before {
+  content:'';position:absolute;inset:4%;border-radius:50%;border:.85cqw solid #ffde68;
+  animation:lamp-ring 1.25s ease-in-out infinite;box-shadow:0 0 1cqw #ff9c1a;
+}
+#journal .light-guide {
+  position:absolute;right:18%;top:calc(15% + min(33.7cqw,17cqh) - 3.3cqw);padding:1.15cqw 3cqw;
+  border-radius:1.8cqw;background:#15101dd9;color:#fff6d5;
+  font-size:4.15cqw;pointer-events:none;
+}
+#journal .light-guide::after {
+  content:'';position:absolute;left:99%;top:33%;
+  border:1.35cqw solid transparent;border-left:1.7cqw solid #15101dd9;
+}
+#journal .lamp-hand {position:absolute;width:75%;left:41%;top:46%;animation:lamp-tap 1.25s infinite;pointer-events:none}
+#journal .hud:not(.needs-light) :is(.lamp-hand,.light-guide,.lamp-task) {display:none}
+@keyframes lamp-ring {50% {scale:1.18;opacity:.58}}
+@keyframes lamp-tap {0%,100% {translate:0 0} 55% {translate:1cqw 2cqw}}
+@media(prefers-reduced-motion:reduce){
+ #journal .lamp-hand,#journal .needs-light .work-light button::before {animation:none}
+}

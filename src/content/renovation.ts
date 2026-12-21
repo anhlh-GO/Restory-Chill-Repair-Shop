@@ -67,7 +67,7 @@ export const UPGRADES: UpgradeDef[] = [
   u('U13', 4, 'Tool Wall', 'Bảng treo dụng cụ', 'A tool board, a tester and part bins', 'Bảng treo dụng cụ, máy kiểm tra, thùng linh kiện', 32, 11, [], 'tools', 'pop'),
   u('U14', 4, 'Side Wall Panels', 'Ốp panel tường bên', 'Blue panels behind the device icons', 'Panel xanh cho tường bên và icon thiết bị', 38, 12, ['U08'], 'panel', 'pop'),
   u('U15', 5, 'Expand the Storefront', 'Mở rộng mặt tiền', 'A side bay for drop-offs (same main shutter)', 'Thêm gian nhận đồ (cửa cuốn chính giữ nguyên)', 60, 13, ['U14'], 'annex', 'pop'),
-  u('U16', 5, 'Device Showcase', 'Tủ trưng bày thiết bị', 'Restored gadgets from your collection on show', 'Trưng bày đồ đã phục chế trong kho sưu tập', 50, 15, ['U15'], 'showcase', 'pop'),
+  u('U16', 5, 'Device Showcase', 'Tủ trưng bày thiết bị', 'Restored gadgets from your collection on show', 'Trưng bày đồ đã phục chế trong nhật ký', 50, 15, ['U15'], 'showcase', 'pop'),
   u('U17', 5, 'Advanced Repair Station', 'Bàn kiểm tra hiện đại', 'A test bench with a diagnostic screen', 'Bàn test có màn hình chẩn đoán', 48, 17, ['U13'], 'station', 'pop'),
   u('U18', 5, 'Modern Exterior Trim', 'Viền tường & mái cao cấp', 'Blue and gold trim along walls and roof', 'Viền xanh – vàng dọc tường và mái', 42, 18, ['U04'], 'trim', 'plaster'),
   u('U19', 6, 'Final Branding', 'Thương hiệu cao cấp', 'A bigger lit sign and a brand badge', 'Biển lớn có đèn và huy hiệu thương hiệu', 45, 19, ['U12'], 'sign3', 'sign'),

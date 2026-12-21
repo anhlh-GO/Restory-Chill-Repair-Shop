@@ -19,7 +19,7 @@ import { skin, nine, INSETS } from '../content/skins';
 
 type DragKind = 'rotateClean' | 'part' | 'driver' | 'tool' | 'spin' | 'none';
 const JOB_GLYPH: Partial<Record<PuzzleSpec['kind'], string>> = {
-  fault:'⚙', electronics: '🛠', service: '🛠', solder: '🔥', wire: '🔌', popit: '🫧', peel: '✨', blow: '💨', slime: '🟢', wind: '📼',
+  insulate:'🛠',fault:'⚙', electronics: '🛠', service: '🛠', solder: '🔥', wire: '🔌', popit: '🫧', peel: '✨', blow: '💨', slime: '🟢', wind: '📼',
 };
 
 type Phase = 'apart' | 'repair' | 'clean' | 'rebuild' | 'done';
@@ -63,6 +63,7 @@ export interface BenchHost {
   money(): number;
   spend(n: number): void;
   tutorial: boolean;
+  delayedAssembly?: boolean;
   onDisassembled(): void;
   needsSupplies?: boolean;
   onComplete(): void;
@@ -88,6 +89,8 @@ interface Drag {
 }
 
 export class Bench {
+  lightStarted=false;
+  lightOn=false;
   L: Level;
   host: BenchHost;
   parts: RT[];
@@ -105,6 +108,25 @@ export class Bench {
   idle = 0;
   /** Seconds left of a hint the player asked for with the bulb. */
   hintT = 0;
+  private assemblyWait=0;
+  private guidedPart?: RT;
+  private resetAssemblyGuide(){
+    this.assemblyWait=0;
+    this.guidedPart=undefined;
+    this.hintT=0;
+  }
+  private updateAssemblyGuide(dt:number){
+    if(!this.host.delayedAssembly || this.phase!=='rebuild' || this.listShown || this.driver.busy || this.mini)return;
+    this.assemblyWait+=dt;
+    if(this.guidedPart || (this.assemblyWait<7 && !this.hintT))return;
+    // A wrong drop or a camera turn never resets the seven-second clock.
+    const ready=this.parts.filter(p=>!p.anim && this.canFit(p));
+    this.guidedPart=ready.find(p=>p.def.kind!=='screw' && this.visibleOnSide(p))
+      ?? ready.find(p=>p.def.kind!=='screw') ?? ready.find(p=>this.visibleOnSide(p)) ?? ready[0];
+  }
+  private showAssemblyGuide(p:RT){
+    return !this.host.delayedAssembly || ((this.assemblyWait>=7 || this.hintT>0) && p===this.guidedPart);
+  }
   bulbPress = 0;
   power = 0;
   powerTime = 0;
@@ -171,8 +193,7 @@ export class Bench {
       };
       if (level.dirty.includes(def.id)) {
         // Both faces share one tool sequence, but each has its own dirt and foam.
-        const profile = !def.dryOnly && this.twoFaced(def) && def.tool === 'brush' && def.mat !== 'pcb'
-          ? { dust: .7, prints: 1, grime: 0 } : profileFor(def, r);
+        const profile = profileFor(def, r);
         const mk = () => makeGrime(def.shape, def.w, def.h, r, profile);
         // Detachable shells have an underside too. Keep dry-only jobs dry.
         const washBoth = this.twoFaced(def) || profile.grime > 0 || profile.prints > 0 || def.tool === 'sponge' || def.mat === 'glass';
@@ -467,7 +488,7 @@ export class Bench {
 
   lastPhase: Phase = 'apart';
 
-  update(dt: number): void {
+  update(dt: number, elapsed=dt): void {
     const easeZoom = (z: number, target: number) =>
       Math.abs(z - target) < .001 ? target : z + (target - z) * follow(18, dt);
     this.deviceZoom = easeZoom(this.deviceZoom, this.deviceTarget);
@@ -478,6 +499,7 @@ export class Bench {
     }
     if (this.phase !== this.lastPhase) {
       this.lastPhase = this.phase;
+      if(this.phase==='rebuild')this.resetAssemblyGuide();
       // the parts that need work come to the top of the pile, never buried
       for (const p of this.parts) {
         if (p.state !== 'out') continue;
@@ -488,6 +510,7 @@ export class Bench {
     this.time += dt;
     this.idle += dt;
     this.hintT = Math.max(0, this.hintT - dt);
+    this.updateAssemblyGuide(elapsed);
     const dg = this.drag;
     if (dg.kind === 'part' && dg.rt && dg.tx !== undefined && dg.ty !== undefined) {
       const k = 1 - Math.exp(-dt * 48);
@@ -694,7 +717,7 @@ export class Bench {
     this.g3.renderBack(c);
 
     // 2D overlays on top of the models
-    if (this.phase === 'rebuild' && this.dishScrews > 0 && this.parts.some((p) => p.def.kind === 'screw' && this.canFit(p))) {
+    if (this.phase === 'rebuild' && this.dishScrews > 0 && this.parts.some((p) => p.def.kind === 'screw' && this.showAssemblyGuide(p) && this.canFit(p))) {
       const dp = this.dishPos();
       c.strokeStyle = `rgba(255,236,150,${0.4 + Math.sin(this.time * 5) * 0.3})`;
       c.lineWidth = 3;
@@ -752,7 +775,7 @@ export class Bench {
 
   drawGhost(c: C): void {
     const dr = this.drag;
-    if (this.phase !== 'rebuild' || dr.kind !== 'part' || !dr.rt || dr.from !== 'tray' || !this.canFit(dr.rt)) return;
+    if (this.phase !== 'rebuild' || dr.kind !== 'part' || !dr.rt || dr.from !== 'tray' || !this.showAssemblyGuide(dr.rt) || !this.canFit(dr.rt)) return;
     const h = this.home(dr.rt);
     c.save();
     c.translate(h.x, h.y);
@@ -775,7 +798,7 @@ export class Bench {
     if (this.phase === 'rebuild') {
       // empty screw holes, wherever they are on the turned gadget
       for (const p of this.parts) {
-        if (p.def.kind !== 'screw' || p.state !== 'out' || p.anim || !this.visibleOnSide(p) || !this.canFit(p)) continue;
+        if (p.def.kind !== 'screw' || p.state !== 'out' || p.anim || !this.visibleOnSide(p) || !this.showAssemblyGuide(p) || !this.canFit(p)) continue;
         const glow = 0.5 + 0.5 * Math.sin(this.time * 5);
         const h = this.home(p);
         c.save();
@@ -796,7 +819,7 @@ export class Bench {
     const bx = s.x + Math.min(p.def.w * sc * 0.5, s.w * 0.4), by = s.y - Math.min(p.def.h * sc * 0.5, s.h * 0.42) - 8 * view.U;
     if (!p.dirt && p.broken && !p.fixed) badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
     else if (p.dirt) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
-    if (this.phase === 'rebuild' && this.canFit(p) && this.drag.rt !== p) {
+    if (this.phase === 'rebuild' && this.showAssemblyGuide(p) && this.canFit(p) && this.drag.rt !== p) {
       c.save();
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.18 + 0.14 * Math.sin(this.time * 4);
@@ -917,7 +940,7 @@ export class Bench {
     if (this.shake > 0) c.translate(Math.sin(this.time * 80) * this.shake * 3, 0);
     drawMat(c);
     drawDish(c, this.dishPos().x, this.dishPos().y, this.dishPos().r, this.dishScrews,
-      this.phase === 'rebuild' && this.dishScrews > 0 && this.parts.some((p) => p.def.kind === 'screw' && this.canFit(p)) ? 0.4 + Math.sin(this.time * 5) * 0.3 : 0);
+      this.phase === 'rebuild' && this.dishScrews > 0 && this.parts.some((p) => p.def.kind === 'screw' && this.showAssemblyGuide(p) && this.canFit(p)) ? 0.4 + Math.sin(this.time * 5) * 0.3 : 0);
 
     // tray parts (behind)
     for (const p of this.parts) if (p.state === 'out' && !p.anim && p.def.kind !== 'screw' && p !== this.focus) this.drawPartTray(c, p);
@@ -1013,7 +1036,7 @@ export class Bench {
     // empty screw holes during rebuild
     if (this.phase === 'rebuild') {
       for (const p of this.parts) {
-        if (p.def.kind !== 'screw' || p.state !== 'out' || p.anim || !this.visibleOnSide(p) || !this.canFit(p)) continue;
+        if (p.def.kind !== 'screw' || p.state !== 'out' || p.anim || !this.visibleOnSide(p) || !this.showAssemblyGuide(p) || !this.canFit(p)) continue;
         const glow = 0.5 + 0.5 * Math.sin(this.time * 5);
         c.save();
         c.translate(p.def.x * k, p.def.y * k);
@@ -1112,7 +1135,7 @@ export class Bench {
     if (!p.dirt && p.broken && !p.fixed) badge(c, bx, by, view.U, 'broken', this.time, this.jobGlyph(p));
     else if (p.dirt) badge(c, bx, by, view.U * 0.85, 'dirty', this.time);
     // fittable glow in rebuild
-    if (this.phase === 'rebuild' && this.canFit(p) && this.drag.rt !== p) {
+    if (this.phase === 'rebuild' && this.showAssemblyGuide(p) && this.canFit(p) && this.drag.rt !== p) {
       c.save();
       c.globalAlpha = 0.25 + 0.2 * Math.sin(this.time * 4);
       c.fillStyle = '#fff6c8';
@@ -1283,7 +1306,7 @@ export class Bench {
       if (b) { const s = this.trayPos(b); return { at: s, tap: s, msg: t(!b.dirt && b.broken && !b.fixed ? 'tapBroken' : 'tapDirty') }; }
     }
     if (this.phase === 'rebuild') {
-      const fit = this.parts.filter((p) => this.canFit(p));
+      const fit = this.parts.filter((p) => this.showAssemblyGuide(p) && this.canFit(p));
       const part = fit.find((p) => p.def.kind !== 'screw');
       if (part) { const s = this.trayPos(part); const h = this.home(part); return { at: s, dest: h, from: s, to: h, msg: t('dragBack') }; }
       const sc = fit.find((p) => p.def.kind === 'screw' && this.visibleOnSide(p));
@@ -1296,15 +1319,16 @@ export class Bench {
   drawHints(c: C): void {
     const wait0 = 1.6;
     if (this.focus) return;
-    const auto = this.host.tutorial && this.idle >= wait0;
+    const delayed=this.phase==='rebuild' && this.host.delayedAssembly && this.assemblyWait>=7;
+    const auto = delayed || (this.host.tutorial && this.idle >= wait0);
     if ((!auto && this.hintT <= 0) || this.drag.kind !== 'none' || this.driver.busy || this.listShown) return;
     const s = this.suggestion();
     if (!s) return;
-    const a = Math.max(auto ? Math.min(1, (this.idle - wait0) * 3) : 0, Math.min(1, this.hintT * 2));
+    const a = Math.max(auto ? Math.min(1, (delayed ? this.assemblyWait-7 : this.idle - wait0) * 3) : 0, Math.min(1, this.hintT * 2));
     c.save();
     c.globalAlpha = a;
-    // the first two customers get the teaching hand; after that the bulb only marks the spot
-    if (this.host.tutorial) this.drawTutorial(c, s);
+    // Only the timed assembly cue and the opening tutorials use the moving hand.
+    if (this.host.tutorial || delayed) this.drawTutorial(c, s);
     else this.drawTarget(c, s);
     c.restore();
   }
@@ -1390,6 +1414,7 @@ export class Bench {
   /** The bulb shows whenever there is a next step to show. */
   bulbOn(): boolean {
     if (this.mini) return this.mini.winT < 0 && !!this.mini.game.hint;
+    if(this.phase==='rebuild' && this.host.delayedAssembly)return !this.listShown && this.parts.some(p=>!p.anim && this.canFit(p));
     return !this.listShown && this.suggestion() !== null;
   }
 
@@ -1853,6 +1878,7 @@ export class Bench {
       p.seated = k;
     }, ease.linear, () => {
       p.state = 'in';
+      this.resetAssemblyGuide();
       p.anim = false;
       p.pop = 1;
       sfx.place(p.def.mat);
@@ -1955,6 +1981,7 @@ export class Bench {
             sfx.screwIn();
           });
         } else {
+          this.resetAssemblyGuide();
           sfx.clink();
           emit('spark', d.x, d.y, 3, { color: ['#fff', '#ffe3a6'], speed: 70 * view.U, size: 3 * view.U, life: 0.33 });
         }
@@ -2005,23 +2032,27 @@ export class Bench {
     sfx.whoosh();
     tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 1 }, 0.36, ease.smooth, () => {
       wait(0.15, () => {
-        this.mini = new Minigame(this.jobs.get(p.def.id) ?? this.L.puzzle, {
-          drawIron:this.g3.ok?this.g3.drawIron?.bind(this.g3):undefined,
-          title: t('traceTitle', tr(p.def.name).toLowerCase()),
-          tutorial: this.host.tutorial,
-          onWin: () => {
-            wait(0.05, () => {
-              this.mini = null;
-              p.fixed = true;
-              p.pop = 1;
-              emit('spark', f.x, f.y, 24, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 240, size: 8 });
-              toast(t('repaired'), view.W / 2, f.y + p.def.h * this.focusSc(p) * 0.5 + 30 * view.U, 16 * view.U);
-              wait(0.8, () => {
-                this.toSlot(p, () => { this.repairTransition = false; this.afterJob(); });
+        const start = (spec: PuzzleSpec, next?: PuzzleSpec) => {
+          this.mini = new Minigame(spec, {
+            drawIron:this.g3.ok?this.g3.drawIron?.bind(this.g3):undefined,
+            title: t('traceTitle', tr(p.def.name).toLowerCase()),
+            tutorial: this.host.tutorial,
+            onWin: () => {
+              wait(0.05, () => {
+                if (next) { start(next); return; }
+                this.mini = null;
+                p.fixed = true;
+                p.pop = 1;
+                emit('spark', f.x, f.y, 24, { color: ['#fff', '#c8f7a0', '#ffe28a'], speed: 240, size: 8 });
+                toast(t('repaired'), view.W / 2, f.y + p.def.h * this.focusSc(p) * 0.5 + 30 * view.U, 16 * view.U);
+                wait(0.8, () => {
+                  this.toSlot(p, () => { this.repairTransition = false; this.afterJob(); });
+                });
               });
-            });
-          },
-        });
+            },
+          });
+        };
+        start(this.jobs.get(p.def.id) ?? this.L.puzzle, this.L.finishing?.[p.def.id]);
       });
     });
   }

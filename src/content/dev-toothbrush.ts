@@ -21,7 +21,7 @@ const SANS = '"Helvetica Neue", Arial, sans-serif';
 
 const X0 = -150, X1 = 64;
 /** Half width of the handle along its length (smooth through the knots). */
-const KNOTS: [number, number][] = [[-150, 22.5], [-112, 22.5], [-62, 19.8], [-8, 21.8], [30, 21.6], [52, 18.5], [64, 15]];
+const KNOTS: [number, number][] = [[-150, 22.5], [-112, 23], [-62, 17.4], [-8, 22.8], [30, 20.1], [52, 17.5], [64, 15]];
 function hw(x: number): number {
   for (let i = 1; i < KNOTS.length; i++) {
     const [xa, ya] = KNOTS[i - 1], [xb, yb] = KNOTS[i];
@@ -57,7 +57,7 @@ const HANDLE_IN = shapeFrom(handlePts(6));
 const BTN = { x: 20, y: 0 };
 const MODE = { x: -12, y: 0 };
 const GAUGE_X = -38;
-const SCREWS: [number, number][] = [[-136, -9], [-136, 9], [50, -8], [50, 8]];
+const SCREWS: [number, number][] = [[-132, 0], [48, 0]];
 
 function font(c: C, size: number, weight = 700): void {
   c.font = `${weight} ${size}px ${SANS}`;
@@ -216,7 +216,7 @@ const motor: PartDef = {
 
 const sleeve: PartDef = {
   id: 'sleeve', name: { en: 'Handle Shell', vi: 'Thân bàn chải' }, side: 'A', z: 6, x: 0, y: 0, w: 214, h: 46, icon: '🪥',
-  shape: HANDLE, needs: ['t1', 't2', 't3', 't4', 'button'], tool: 'sponge', elev: 6, thick: 34, round: 22, body: '#e3e7ec',
+  shape: HANDLE, needs: ['t1', 't4', 'button'], tool: 'sponge', elev: 6, thick: 34, round: 22, body: '#e3e7ec',
   bumps: [
     { kind: 'box', x: MODE.x, y: MODE.y, w: 9, h: 6.5, height: 2.2, color: '#eef0f2' },
   ],
@@ -381,7 +381,7 @@ export const toothbrush: DeviceDef = {
   hasBack: false,
   parts: [
     shell, chargeCoil, battery, board, motor, sleeve, button, head,
-    ...SCREWS.map(([x, y], i) => screw(`t${i + 1}`, x, y, 'A')),
+    ...SCREWS.map(([x, y], i) => screw(i ? 't4' : 't1', x, y, 'A')),
   ],
   working(c, t, k) {
     c.save();

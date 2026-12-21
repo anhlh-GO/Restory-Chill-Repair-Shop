@@ -12,7 +12,8 @@ const circle = (x: number, y: number, r: number, fill = milk) =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
 const rect = (x: number, y: number, w: number, h: number, fill: string, r = 4) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-const repeat = (n: number, draw: (i: number) => string) => Array.from({ length: n }, (_, i) => draw(i)).join('');
+const repeat = (n: number, draw: (i: number) => string) =>
+  Array.from({ length: n }, (_, i) => draw(i)).join('');
 const tilt = (angle: number, art: string) => `<g transform="rotate(${angle} 50 50)">${art}</g>`;
 const keys = (x: number, y: number, nx: number, ny: number, w: number, h: number) =>
   `<g stroke-width="1.4">${repeat(nx * ny, (i) =>
@@ -36,18 +37,20 @@ const dial =
 const speaker = (x: number) => circle(x, 59, 16, ink) + circle(x, 59, 12, steel) + circle(x, 59, 6, ink);
 const art: Record<string, string> = {
   dryer:
-    path('M28 70Q22 94 49 83T82 86') +
-    rect(76, 81, 12, 8, ink) +
-    path('M88 83h5m-5 4h5') +
-    path('M25 40L19 74Q24 80 36 77L47 43', red) +
-    path('M38 54l-2 9') +
-    path('M65 27L91 21V49L65 44Z', ink) +
-    path('M27 14Q43 14 72 25V45L30 55Q7 55 7 34T27 14Z', red) +
-    rect(65, 25, 7, 21, gold, 2) +
-    circle(27, 34, 17) +
-    circle(27, 34, 13, steel) +
-    path('M19 26h16M16 32h22M16 38h22M20 44h14') +
-    rect(47, 31, 13, 6, gold),
+    path('M35 77Q33 93 55 90T77 80') +
+    rect(73, 73, 10, 9, ink, 2) +
+    path('M76 73v-5m5 5v-5') +
+    rect(27, 36, 16, 42, '#307484', 5) +
+    rect(28, 53, 14, 15, ink, 2) +
+    rect(25, 67, 20, 11, steel, 3) +
+    path('M28 71h14m-14 3h14') +
+    rect(32, 43, 6, 8, '#ffb078', 2) +
+    path('M69 19L92 25V36L69 41Z', ink) +
+    rect(7, 17, 10, 27, steel, 4) +
+    rect(13, 15, 59, 30, '#307484', 6) +
+    rect(66, 16, 5, 28, '#ffb078', 2) +
+    path('M20 21h38', '#9ed6da') +
+    rect(33, 29, 18, 5, '#ffb078', 2),
   handheld: tilt(
     10,
     rect(20, 9, 60, 84, ink, 10) +
@@ -137,7 +140,10 @@ const art: Record<string, string> = {
     rect(44, 58, 12, 32, mint) +
     rect(21, 83, 58, 10, mint) +
     circle(50, 41, 36, milk) +
-    repeat(3, (i) => `<g transform="rotate(${i * 120} 50 41)">${path('M50 41Q19 9 50 12Q70 15 50 41', blue)}</g>`) +
+    repeat(
+      3,
+      (i) => `<g transform="rotate(${i * 120} 50 41)">${path('M50 41Q19 9 50 12Q70 15 50 41', blue)}</g>`,
+    ) +
     path('M18 41h64M50 8v66M28 19l44 44M28 63l44-44') +
     circle(50, 41, 9, gold),
   keyboard: tilt(
@@ -223,9 +229,31 @@ import { plans } from '../content/workshop';
 import { sketch } from '../content/workshop-art';
 for (const plan of plans) art[plan.id] = sketch(plan);
 
+// Several instances of the same sticker can coexist during a page turn.
+let serial = 0;
 export function sticker(id: string) {
+  const prefix = 'gouache-' + ++serial + '-';
+  const pigments = new Map<string, string>();
+  const drawing = art[id].replace(/fill="(#[0-9a-f]{6})"/gi, (_, color: string) => {
+    if (!pigments.has(color)) pigments.set(color, prefix + pigments.size);
+    return `fill="url(#${pigments.get(color)})"`;
+  });
+  const gradients = Array.from(pigments, ([color, key]) => {
+    const shade = (target: number, amount: number) => {
+      const channels = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+      return 'rgb(' + channels.map((c) => Math.round(c + (target - c) * amount)).join(',') + ')';
+    };
+    return `<linearGradient id="${key}" x2="26%" y2="100%">
+      <stop stop-color="${shade(255, 0.42)}"/>
+      <stop offset=".17" stop-color="${shade(255, 0.13)}"/>
+      <stop offset=".52" stop-color="${color}"/>
+      <stop offset=".86" stop-color="${shade(32, 0.11)}"/>
+      <stop offset="1" stop-color="${shade(32, 0.26)}"/>
+    </linearGradient>`;
+  }).join('');
   return `<svg aria-hidden="true" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="50" cy="90" rx="35" ry="5" fill="#663b32" opacity=".14"/>
-    <g stroke="#553736" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-    ${art[id]}</g></svg>`;
+    <defs>${gradients}</defs>
+    <ellipse cx="50" cy="91" rx="33" ry="4" fill="#7a4234" opacity=".15"/>
+    <g stroke="#604034" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+    ${drawing}</g></svg>`;
 }

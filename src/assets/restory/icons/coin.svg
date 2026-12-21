@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+ <defs>
+  <linearGradient id="rim" x2=".5" y2="1"><stop stop-color="#fffdd4"/><stop offset=".34" stop-color="#ffda42"/><stop offset=".7" stop-color="#f0920b"/><stop offset="1" stop-color="#ffd547"/></linearGradient>
+  <linearGradient id="face" x2=".35" y2="1"><stop stop-color="#e67808"/><stop offset=".58" stop-color="#ffb916"/><stop offset="1" stop-color="#ffe45b"/></linearGradient>
+  <path id="tool" d="M53 42a18 18 0 0 1 22-21L64 32l2 8 8 2 11-11a18 18 0 0 1-22 22L40 77a10 10 0 0 1-14-14Z"/>
+ </defs>
+ <circle cx="50" cy="54" r="43" fill="#bd570f" stroke="#772f15" stroke-width="5"/>
+ <circle cx="50" cy="47" r="43" fill="url(#rim)" stroke="#913a12" stroke-width="4"/>
+ <circle cx="50" cy="47" r="34" fill="url(#face)" stroke="#c4620b" stroke-width="3"/>
+ <g transform="translate(3 2) scale(.88)" stroke-linejoin="round">
+  <use href="#tool" fill="#bd580c" stroke="#a84a0d" stroke-width="5" y="3"/>
+  <use href="#tool" fill="#fff3a1" stroke="#ae520a" stroke-width="3"/>
+  <circle cx="33" cy="70" r="4" fill="#ca640d"/>
+ </g>
+ <path d="M15 33Q22 14 43 10" fill="none" stroke="#fffde0" stroke-width="5" stroke-linecap="round"/>
+ <path d="m28 17 3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="white"/>
+</svg>

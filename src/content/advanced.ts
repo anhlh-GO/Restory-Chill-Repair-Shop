@@ -1,5 +1,17 @@
+import { casing, sculpt } from './casings';
 import { fitBay } from './fixtures';
-import { outlineOf, shapeFrom, rrPts, ellPts, ellPath, rrPath, slab, rrc, shade, polyPath } from '../core/draw';
+import {
+  outlineOf,
+  shapeFrom,
+  rrPts,
+  ellPts,
+  ellPath,
+  rrPath,
+  slab,
+  rrc,
+  shade,
+  polyPath,
+} from '../core/draw';
 import { screw, type PartDef, type DeviceDef } from './device';
 import { serviceTask, subassembly } from './service-parts';
 import { pcb } from './kit';
@@ -41,7 +53,17 @@ function puzzle(op: Operation, n: number, offset: number, color: string): Puzzle
 function attachment(m: Module, id: string, side: 'F' | 'B', z: number, elev: number, thick: number): PartDef {
   const [vi, kind, x, y, w, h] = m,
     body = paintFor(m),
-    a = marks(m);
+    a = [
+      'Cụm phím',
+      'Cánh đảo gió',
+      'Chổi cuốn',
+      'Loa kèn',
+      'Cần gạt',
+      'Ăng-ten chảo',
+      'Đèn định vị',
+    ].includes(vi)
+      ? []
+      : marks(m);
   const mat =
     kind === 'board'
       ? 'pcb'
@@ -56,8 +78,8 @@ function attachment(m: Module, id: string, side: 'F' | 'B', z: number, elev: num
     kind === 'rotor'
       ? polyPath(
           [
-            -0.5, -0.06, -0.36, -0.16, -0.06, -0.1, 0.33, -0.36, 0.42, -0.24, 0.1, 0.05, 0.16, 0.49, 0, 0.47, -0.1,
-            0.1,
+            -0.5, -0.06, -0.36, -0.16, -0.06, -0.1, 0.33, -0.36, 0.42, -0.24, 0.1, 0.05, 0.16, 0.49, 0, 0.47,
+            -0.1, 0.1,
           ].map((u) => u * w),
           4,
         )
@@ -194,8 +216,8 @@ function assemble(p: Plan, n: number) {
       -0.24, -0.33,
     ],
     shaver: [
-      -0.5, -0.5, 0.5, -0.5, 0.48, -0.22, 0.36, 0.03, 0.43, 0.38, 0.24, 0.5, -0.24, 0.5, -0.43, 0.38, -0.36, 0.03,
-      -0.48, -0.22,
+      -0.5, -0.5, 0.5, -0.5, 0.48, -0.22, 0.36, 0.03, 0.43, 0.38, 0.24, 0.5, -0.24, 0.5, -0.43, 0.38, -0.36,
+      0.03, -0.48, -0.22,
     ],
     drone: [-0.3, -0.5, 0.3, -0.5, 0.5, -0.31, 0.42, 0.21, 0.27, 0.5, -0.27, 0.5, -0.42, 0.21, -0.5, -0.31],
     miniarcade: [
@@ -203,19 +225,36 @@ function assemble(p: Plan, n: number) {
       -0.48, 0.1, -0.44, -0.24, -0.5, -0.33,
     ],
     creamtypewriter: [-0.42, -0.5, 0.42, -0.5, 0.5, 0.26, 0.49, 0.5, -0.49, 0.5, -0.5, 0.26],
-    microscope: [-0.44, -0.5, 0.44, -0.5, 0.5, -0.27, 0.45, 0.15, 0.5, 0.5, -0.5, 0.5, -0.45, 0.15, -0.5, -0.27],
-    robotarm: [-0.5, -0.27, -0.32, -0.5, 0.32, -0.5, 0.5, -0.27, 0.5, 0.29, 0.33, 0.5, -0.33, 0.5, -0.5, 0.29],
+    microscope: [
+      -0.44, -0.5, 0.44, -0.5, 0.5, -0.27, 0.45, 0.15, 0.5, 0.5, -0.5, 0.5, -0.45, 0.15, -0.5, -0.27,
+    ],
+    robotarm: [
+      -0.5, -0.27, -0.32, -0.5, 0.32, -0.5, 0.5, -0.27, 0.5, 0.29, 0.33, 0.5, -0.33, 0.5, -0.5, 0.29,
+    ],
   };
-  const caseShape = contour[p.id]
-    ? polyPath(
-        contour[p.id].map((q, i) => q * (i % 2 ? h : w)),
-        12,
-      )
-    : r
-      ? rrPath(0, 0, w, h, r)
-      : ellPath(0, 0, w / 2, h / 2);
+  const caseShape =
+    casing(p.id, w, h) ??
+    (contour[p.id]
+      ? polyPath(
+          contour[p.id].map((q, i) => q * (i % 2 ? h : w)),
+          12,
+        )
+      : r
+        ? rrPath(0, 0, w, h, r)
+        : ellPath(0, 0, w / 2, h / 2));
   const depths: Record<string, number> = {
     laptop: 4,
+    creamtypewriter: 24,
+    gramophone: 23,
+    toytrain: 28,
+    pinball: 25,
+    marsrover: 20,
+    robotarm: 22,
+    reelrecorder: 19,
+    steamiron: 21,
+    microscope: 17,
+    doorbell: 17,
+    shaver: 17,
     gpu: 5,
     petegg: 6,
     router: 6,
@@ -223,16 +262,16 @@ function assemble(p: Plan, n: number) {
     synth: 7,
     mixingdesk: 9,
     djcontroller: 7,
-    pixelspeaker: 34,
+    pixelspeaker: 47,
     robovac: 15,
-    tealtv: 55,
+    tealtv: 67,
     gamingpc: 48,
     miniarcade: 54,
     microwave: 49,
     redespresso: 50,
-    ricecooker: 43,
+    ricecooker: 52,
     aircon: 25,
-    projector: 25,
+    projector: 36,
     stickercamcorder: 27,
   };
   const thickness = depths[p.id] ?? 13;
@@ -246,7 +285,23 @@ function assemble(p: Plan, n: number) {
     h,
     z: 0,
     thick: thickness,
-    round: 6,
+    round: Math.min(
+      thickness,
+      (
+        {
+          tealtv: 21,
+          ricecooker: 30,
+          shaver: 14,
+          doorbell: 12,
+          pixelspeaker: 18,
+          petegg: 6,
+          redespresso: 16,
+          projector: 17,
+          aircon: 14,
+          toytrain: 15,
+        } as Record<string, number>
+      )[p.id] ?? 6,
+    ),
     body: color,
     shape: caseShape,
     needs: ['board', 'core'],
@@ -285,7 +340,14 @@ function assemble(p: Plan, n: number) {
     8,
   );
   const core = attachment(
-    [p.core[0], p.core[1], tall ? 0 : span / 2 - radius / 2, tall ? span / 2 - radius / 2 : 0, radius, radius],
+    [
+      p.core[0],
+      p.core[1],
+      tall ? 0 : span / 2 - radius / 2,
+      tall ? span / 2 - radius / 2 : 0,
+      radius,
+      radius,
+    ],
     'core',
     'B',
     1,
@@ -350,9 +412,15 @@ function assemble(p: Plan, n: number) {
   board.needs = ['insert'];
   core.needs = ['insert'];
   // A removable locking plate sits above the rear access cover.
-  const hatch = ['petegg', 'shaver', 'doorbell', 'robotarm', 'marsrover', 'drone', 'stickercamcorder'].includes(
-    p.id,
-  );
+  const hatch = [
+    'petegg',
+    'shaver',
+    'doorbell',
+    'robotarm',
+    'marsrover',
+    'drone',
+    'stickercamcorder',
+  ].includes(p.id);
   if (hatch) {
     const door = attachment(
       ['Nắp bảo trì', 'plate', core.x, core.y, radius + 6, radius + 6, undefined, shade(color, -0.27)],
@@ -405,7 +473,8 @@ function assemble(p: Plan, n: number) {
   if (p.id === 'ricecooker') support(['Đế gia nhiệt', 'coil', 0, -28, 181, 181]);
   if (p.id === 'aircon') support(['Máng thoát nước', 'bar', 0, 38, 274, 30]);
   if (p.id === 'marsrover') {
-    for (const sign of [-1, 1]) support([sign < 0 ? 'Càng trái' : 'Càng phải', 'rail', sign * 91, 0, 34, 189]);
+    for (const sign of [-1, 1])
+      support([sign < 0 ? 'Càng trái' : 'Càng phải', 'rail', sign * 91, 0, 34, 189]);
     support(['Trụ camera', 'bar', 0, -92, 28, 81]);
   }
   if (p.id === 'toytrain') support(['Giá trục bánh', 'rail', 0, 49, 225, 32]);
@@ -466,15 +535,15 @@ function assemble(p: Plan, n: number) {
     if (p.id === 'drone' && i < 2) {
       const sign = i === 0 ? -1 : 1;
       const pts = [
-        [-28, -23],
-        [10, -75],
+        [-37, -19],
+        [6, -75],
         [28, -75],
         [28, -52],
         [4, 0],
         [28, 52],
         [28, 75],
-        [10, 75],
-        [-28, 23],
+        [6, 75],
+        [-37, 19],
       ];
       part.shape = polyPath(
         pts.flatMap(([x, y]) => [x * sign, y]),
@@ -513,9 +582,13 @@ function assemble(p: Plan, n: number) {
         c.fillRect(-12, -12, 24, 24);
       };
     }
+    sculpt(p.id, i, part);
     // A module covering another must be removed first. Independent modules stay freely selectable.
     for (const under of face) {
-      if (Math.abs(under.x - part.x) * 2 >= under.w + part.w || Math.abs(under.y - part.y) * 2 >= under.h + part.h)
+      if (
+        Math.abs(under.x - part.x) * 2 >= under.w + part.w ||
+        Math.abs(under.y - part.y) * 2 >= under.h + part.h
+      )
         continue;
       under.needs!.push(id);
       part.elev = Math.max(
@@ -642,6 +715,21 @@ function assemble(p: Plan, n: number) {
       }
     parts.push(cover);
   }
+  if (p.id === 'laptop') {
+    // Lay the service bay under the keyboard. Both screen layers pivot on the same hinge.
+    for (const q of parts) {
+      if (q.side === 'B' || q === shell) q.y += 68;
+      if (q.id === 'base0' || q.id === 'front0') {
+        const tilt = 0.57,
+          offset = q.elev! - thickness;
+        q.pitch = tilt;
+        q.elev = thickness + offset * Math.cos(tilt) - q.y * Math.sin(tilt);
+        q.y = q.y * Math.cos(tilt) + offset * Math.sin(tilt);
+      }
+    }
+  }
+  if (p.id === 'toytrain') shell.form = 'boiler';
+
   const find = (id: string) => parts.find((q) => q.id === id)!;
   // Match mechanical failures to a physical action instead of rotating PCB tiles.
   for (const t of tasks) {
@@ -672,7 +760,7 @@ function assemble(p: Plan, n: number) {
     id: p.id,
     name: { vi: p.vi, en: p.en },
     w: b.w,
-    h: b.h,
+    h: p.id === 'laptop' ? 272 : b.h,
     parts,
     hasBack: true,
     working(c, t, k) {
@@ -687,7 +775,9 @@ function assemble(p: Plan, n: number) {
       c.restore();
     },
     workFx: {
-      kind: ['synth', 'reelrecorder', 'gramophone', 'mixingdesk', 'pixelspeaker', 'djcontroller'].includes(p.id)
+      kind: ['synth', 'reelrecorder', 'gramophone', 'mixingdesk', 'pixelspeaker', 'djcontroller'].includes(
+        p.id,
+      )
         ? 'note'
         : ['steamiron', 'ricecooker', 'redespresso'].includes(p.id)
           ? 'steam'

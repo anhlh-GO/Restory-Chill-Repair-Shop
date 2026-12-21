@@ -213,11 +213,11 @@ const caseDef: PartDef = {
 
 // ---------------- bells ----------------
 
-const bellPath = ellPath(0, 0, 34, 34);
+const bellPath = ellPath(0, 0, 36, 29);
 function bell(id: string, x: number, y: number, en: string, vi: string): PartDef {
   return {
-    id, name: { en, vi }, side: 'F', z: 5, x, y, w: 68, h: 68, icon: '🔔',
-    shape: bellPath, tool: 'brush', elev: -4, thick: 50, round: 34, mat: 'metal', body: '#3d434b',
+    id, name: { en, vi }, side: 'F', z: 5, x, y, w: 72, h: 58, icon: '🔔',
+    shape: bellPath, tool: 'brush', elev: -4, thick: 43, round: 27, mat: 'metal', body: '#3d434b',
     // the domed nut that holds the bell on its post
     bumps: [{ kind: 'cyl', x: 0, y: 0, w: 10, height: 5, color: '#dfe4ea', metal: true }],
     draw(c, s) {

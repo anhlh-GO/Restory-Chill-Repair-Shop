@@ -19,8 +19,8 @@ const SANS = '"Helvetica Neue", Arial, sans-serif';
 // a gently tapered stick: a little wider at the top end
 function stickPts(inset = 0) {
   return roundedPts([
-    [-52 + inset, -150 + inset, 34], [52 - inset, -150 + inset, 34],
-    [46 - inset, 150 - inset, 26], [-46 + inset, 150 - inset, 26],
+    [-53 + inset, -150 + inset, 38], [53 - inset, -150 + inset, 38],[53-inset,-36,32],[46-inset,24,32],[49-inset,100,25],
+    [46 - inset, 150 - inset, 26], [-46 + inset, 150 - inset, 26],[-49+inset,100,25],[-46+inset,24,32],[-53+inset,-36,32],
   ]);
 }
 const BODY = shapeFrom(stickPts());
@@ -75,7 +75,7 @@ const KEY_BUMPS: Bump[] = [
   ...NUM.map(([x, y]) => ({ kind: 'box' as const, x, y, w: 21, h: 12, printed: true, height: 3.6, color: KEY, view: 'F' as const })),
 ];
 
-const SCREWS: [number, number][] = [[-30, -128], [30, -128]];
+const SCREWS: [number, number][] = [[-27, -126], [27, -126]];
 
 const top: PartDef = {
   id: 'top', name: { en: 'Front Case', vi: 'Vỏ trước' }, side: 'A', z: 0, x: 0, y: 0, w: 104, h: 300, icon: '📺',
@@ -296,7 +296,7 @@ const springs: PartDef = {
 const boardPath = shapeFrom(stickPts(9));
 const board: PartDef = {
   id: 'board', name: { en: 'Main Board', vi: 'Bo mạch chính' }, side: 'B', z: 3, x: 0, y: 0, w: 86, h: 282, icon: '🟩',
-  shape: boardPath, needs: ['back', 'springs'], elev: 10.5, thick: 2, mat: 'pcb', body: '#1d4a3c',
+  shape: boardPath, needs: ['back', 'springs','r3'], elev: 10.5, thick: 2, mat: 'pcb', body: '#1d4a3c',
   bumps: [
     { kind: 'cyl', x: 0, y: -136, w: 7, height: 6, color: '#cfd8ea' },
     { kind: 'box', x: 8, y: -104, w: 22, h: 12, height: 2.2, color: '#1b1c20' },

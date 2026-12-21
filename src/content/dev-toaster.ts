@@ -80,8 +80,8 @@ function heatTint(c: C, x: number, y: number, w: number, h: number): void {
 
 // ---------------- chassis: the stainless tub ----------------
 
-const BOX = rrPath(0, 0, BW, BH, 8);
-const BOX_IN = rrPath(0, 0, BW - 10, BH - 10, 5);
+const BOX = rrPath(0, 0, BW, BH, 24);
+const BOX_IN = rrPath(0, 0, BW - 10, BH - 10, 19);
 
 const chassis: PartDef = {
   id: 'chassis', name: { en: 'Chassis', vi: 'Khung thân' }, side: 'A', z: 0, x: 0, y: 0, w: BW, h: BH, icon: '🍞',

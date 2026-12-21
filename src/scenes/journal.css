@@ -109,10 +109,6 @@ body {
     inset 0 -1.2cqw #e49249,
     0 0.6cqw 1.5cqw #60341d75;
 }
-#journal .bench-lamp {
-  background: url('../assets/bench-lamp.svg') center bottom / contain no-repeat;
-  pointer-events: none;
-}
 #journal .sheet.hud .meter {
   font-size: 4.55cqw;
   background: linear-gradient(#442418, #77452a);
@@ -134,28 +130,6 @@ body {
   background: linear-gradient(90deg, transparent, #482418ed 9% 91%, transparent);
   padding: 0 6cqw;
   text-wrap: balance;
-}
-#journal .hud .pause {
-  color: white;
-  background: linear-gradient(#74e6ff, #22adff 50%, #187deb);
-  border-radius: 3.5cqw;
-  border: 0.55cqw solid #164879;
-  box-shadow:
-    inset 0 0.65cqw 0.5cqw #ffffffd9,
-    inset 0 -0.8cqw 0.45cqw #0753c0,
-    0 0.6cqw #422616;
-  text-shadow: 0 0.45cqw #173e8e;
-  font: 900 7cqw/1 sans-serif;
-}
-#journal .hud .pause::before,
-#journal .hud .pause::after {
-  content: '';
-  margin: 0 0.7cqw;
-  width: 2cqw;
-  height: 52%;
-  background: ivory;
-  border-radius: 0.7cqw;
-  box-shadow: 0 0.2cqw 0.2cqw 0.4cqw #185bb1;
 }
 #journal .hud .zoom {
   color: #fff0c2;
@@ -353,21 +327,6 @@ body {
     transform 0.15s ease-out,
     filter 0.15s ease-out;
 }
-#journal button:active {
-  transform: scale(0.94);
-  filter: brightness(1.13);
-  background-color: #fff3;
-  border-radius: 3cqw;
-  transition-duration: 0.06s;
-}
-#journal .face {
-  pointer-events: none;
-  transition: transform 0.14s;
-  clip-path: inset(2% round 4cqw);
-}
-#journal button:active .face {
-  transform: translateY(0.6cqw);
-}
 #journal .diary {
   overflow: hidden;
 }
@@ -383,20 +342,6 @@ body {
   border-radius: 0 60% 60% 0;
   overflow: hidden;
 }
-#journal .nav-tab.back-tab {
-  left: 85.6% !important;
-  top: 58.8% !important;
-  width: 12.1% !important;
-  height: 5.95% !important;
-  border-radius: 0 55% 55% 0;
-}
-#journal .nav-tab .tab-art {
-  border-radius: 0 55% 55% 0;
-}
-#journal .nav-tab .tab-arrow {
-  transform: scaleX(-1);
-  border-radius: 0;
-}
 #journal .diary .paper .card {
   animation: none;
   color: #b75045;
@@ -404,19 +349,6 @@ body {
   border: 0.38cqw solid #e69581;
   border-radius: 0.9cqw;
   box-shadow: 0 0.55cqw 0.25cqw #ad5d505c;
-}
-#journal .paper .card::after {
-  content: '';
-  position: absolute;
-  inset: -0.5cqw;
-  pointer-events: none;
-  background:
-    linear-gradient(135deg, #ffe6dd 46%, #df8d85 50%, transparent 54%) left top,
-    linear-gradient(225deg, #ffe6dd 46%, #df8d85 50%, transparent 54%) right top,
-    linear-gradient(45deg, #ffe6dd 46%, #df8d85 50%, transparent 54%) left bottom,
-    linear-gradient(315deg, #ffe6dd 46%, #df8d85 50%, transparent 54%) right bottom;
-  background-size: 4.4cqw 4.4cqw;
-  background-repeat: no-repeat;
 }
 #journal .paper .photo {
   background: repeating-conic-gradient(#d4dcff 0 25%, #e5e5ff 0 50%) 0 0 / 3cqw 3cqw;
@@ -457,30 +389,6 @@ body {
 #journal .paper .end-mark {
   color: #e8b881;
   font-size: 8cqw;
-}
-#journal .lock {
-  background: #fff8d7;
-  border: 0.45cqw solid #59432c;
-  border-radius: 1.4cqw;
-  box-shadow: 0 1px 3px #35231644;
-}
-#journal .lock:before {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  height: 60%;
-  width: 51%;
-  border: 0.85cqw solid #fff8d7;
-  border-bottom: 0;
-  border-radius: 5cqw 5cqw 0 0;
-  box-shadow: 0 0 0 0.4cqw #59432c;
-}
-#journal .lock:after {
-  content: '';
-  height: 50%;
-  width: 24%;
-  background: #645040;
-  border-radius: 50%;
 }
 #journal .supply-shelf {
   background: linear-gradient(#ffdf98, #b96527 46%, #ffcd7a 50%, #9f501d);
@@ -653,13 +561,6 @@ body {
   color: white;
   text-shadow: 0 0.4cqw #921632;
 }
-#journal .panel-art {
-  position: absolute;
-  inset: 0;
-  background-size: 100% 100%;
-  pointer-events: none;
-  animation: bounce 0.32s ease-out;
-}
 #journal .sheet.dark {
   background-color: rgba(19, 13, 19, 0.72);
 }
@@ -671,9 +572,6 @@ body {
 }
 #journal .sheet .meter {
   font-size: 3.8cqw;
-}
-#journal .sheet .sprite {
-  border-radius: 3cqw;
 }
 #journal .dark {
   background: #150e1ebd;
@@ -777,9 +675,6 @@ body {
   border-radius: 3cqw;
   color: #398327;
   animation: bounce 0.25s;
-}
-#journal .sprite {
-  background-repeat: no-repeat;
 }
 @keyframes appear {
   from {

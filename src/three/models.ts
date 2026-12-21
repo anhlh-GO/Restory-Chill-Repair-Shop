@@ -116,7 +116,9 @@ export function computeStacks(dev: DeviceDef): Map<string, Stack> {
     const big = area(p) >= baseArea * 0.5;
     const thick = p.thick ?? (p.z === 0 ? 18 : p.kind === 'screw' ? 3 : big ? 10 : 8);
     let elev = p.elev ?? 0;
-    if (p.elev === undefined && p.z > 0) {
+    if (p.carrier) elev = out.get(p.carrier)!.top;
+    else if (p.mount && p.elev === undefined && out.has(p.mount)) elev = out.get(p.mount)!.top;
+    else if (p.elev === undefined && p.z > 0) {
       for (const q of sorted) {
         if (q.z >= p.z || q === p) continue;
         if (!(q.side === 'A' || p.side === 'A' || q.side === p.side)) continue;

@@ -8,7 +8,7 @@
 
 import { type C, shade, rrc, rrPath, ellPath, shapeFrom, roundedPts, rrPts, rng } from '../core/draw';
 import { type DeviceDef, type PartDef, type Bump, screw } from './device';
-import { pcb, boss, cylH, coil } from './kit';
+import { pcb, boss, coil } from './kit';
 
 const CAB = '#1e1e21';
 const ALU = '#c9cdd2';
@@ -20,8 +20,8 @@ const SANS = '"Helvetica Neue", Arial, sans-serif';
 
 // Body x -150..150, y -80..90; the carry handle arches above it (to y -120), moulded in.
 const SHELL = shapeFrom(roundedPts([
-  [-150, -80, 16], [-118, -80, 3], [-118, -120, 10], [118, -120, 10], [118, -80, 3], [150, -80, 16], [150, 90, 16], [-150, 90, 16],
-]), [rrPts(0, -97, 212, 26, 6)]);
+  [-150, -80, 16], [-118, -80, 3], [-116,-110,7],[-85,-128,12],[85,-128,12],[116,-110,7], [118, -80, 3], [150, -80, 16], [150, 90, 16], [-150, 90, 16],
+]), [rrPts(0, -98, 193, 31, 12)]);
 const FACE = rrPath(0, 5, 284, 154, 10);
 const FACE_IN = rrPath(0, 5, 268, 140, 8);
 
@@ -487,16 +487,10 @@ const batt: PartDef = {
   shape: rrPath(0, 0, 96, 40, 4), needs: ['back'], thick: 13, round: 3, body: '#1a1a1c',
   draw(c) {
     c.fillStyle = '#1c1c1f'; c.beginPath(); rrc(c, 0, 0, 96, 40, 4); c.fill();
-    // six C cells, three per row, alternating direction, on spring contacts
-    for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) {
-      const x = -30 + i * 30, y = -9.5 + row * 19;
-      c.save(); c.translate(x, y);
-      if ((i + row) % 2) c.rotate(Math.PI);
-      cylH(c, 27, 16, '#c2402f', '#d9dde3');
-      c.fillStyle = '#e8e2d6'; c.fillRect(-6, -8, 10, 16);
-      font(c, 4, 900); c.fillStyle = '#c2402f'; c.fillText('C', -1, 0);
-      c.restore();
-    }
+    // The six cells are independent meshes. The empty cradle only carries contacts.
+    c.fillStyle = '#2b3035';
+    for (const x of [-15,15]) c.fillRect(x-1,-18,2,36);
+    c.fillRect(-46,-1,92,2);
     c.fillStyle = '#c9ccd2';
     for (const x of [-46, 46]) for (const y of [-9.5, 9.5]) { c.beginPath(); rrc(c, x, y, 2.4, 9, 1); c.fill(); }
   },

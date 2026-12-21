@@ -31,8 +31,9 @@ export interface Step {
 }
 
 const S = {
+  detail: (): Step => ({ act:'detail', tool:'brush', mode:'rub', goal:['grime'], icon:'🖌' }),
   brush: (until?: number): Step => ({ act: 'brush', tool: 'brush', mode: 'rub', goal: ['dust'], until, icon: '🖌' }),
-  air: (): Step => ({ act: 'air', tool: 'blower', mode: 'spray', goal: ['dust'], icon: '💨' }),
+  air: (until?:number): Step => ({ act: 'air', until, tool: 'blower', mode: 'spray', goal: ['dust'], icon: '💨' }),
   foam: (): Step => ({ act: 'foam', tool: 'foamer', mode: 'spray', goal: 'foamCover', icon: '🫧' }),
   scrub: (): Step => ({ act: 'scrub', tool: 'sponge', mode: 'rub', goal: ['grime'], icon: '🧽' }),
   rinse: (): Step => ({ act: 'rinse', tool: 'hose', mode: 'spray', goal: ['foam', 'dust'], icon: '🚿' }),
@@ -45,15 +46,15 @@ const S = {
 /** How dirty a face starts, by what the part is made of and how the level meant it (its tool). */
 export function profileFor(def: PartDef, r: () => number): Profile {
   const mat = def.mat ?? 'plastic';
-  if (def.dryOnly) return { dust: 1, grime: 0, prints: 0 };
+  if (def.dryOnly || mat === 'pcb' || /battery|motor|speaker|driver|wiring|contact|element/i.test(def.id)) return { dust: 1, grime: 0, prints: 0 };
   const greasy = def.tool === 'sponge';
   switch (mat) {
-    case 'pcb': return { dust: 1, grime: 0, prints: 0 };
-    case 'glass': return { dust: r() < 0.5 ? 0.35 : 0, grime: 0, prints: 1 };
+    
+    case 'glass': return { dust: 0.62, grime: 0, prints: 1 };
     case 'metal': return { dust: 0.6, grime: greasy ? 0.9 : r() < 0.4 ? 0.5 : 0, prints: 0.6, rust: true };
     case 'rubber': return { dust: 0.9, grime: greasy ? 1 : 0, prints: 0 };
     default: return greasy
-      ? { dust: 0.5, grime: 1, prints: r() < 0.7 ? 0.8 : 0 }
+      ? { dust: 0.82, grime: 1, prints: r() < 0.7 ? 0.8 : 0 }
       : { dust: 1, grime: r() < 0.3 ? 0.5 : 0, prints: r() < 0.6 ? 0.7 : 0 };
   }
 }
@@ -62,10 +63,21 @@ export function profileFor(def: PartDef, r: () => number): Profile {
 export function recipeFor(def: PartDef, f: GrimeFace): Step[] {
   const mat = def.mat ?? 'plastic';
   const { dust, grime, prints } = f.has;
-  if (def.dryOnly || mat === 'pcb') return [S.brush(0.35), S.air()];
-  if (mat === 'glass') return [...(dust ? [S.brush()] : []), S.mist(), S.wipe(['water', 'prints'])];
+  if (def.dryOnly || mat === 'pcb' || /battery|motor|speaker|driver|wiring|contact|element/i.test(def.id)) {
+    if (/cushion|strap|foam/i.test(def.id)) return [S.air(.5), S.brush()];
+    if (/grid|guard|motor|vent|grill/i.test(def.id)) return [S.air(.6), S.brush(.25), S.air()];
+    return [S.brush(0.35), S.air()];
+  }
+  if (mat === 'glass') return [...(dust ? [S.air()] : []), S.mist(), S.polish()];
   if (grime) {
-    if (mat === 'metal') return [S.foam(), S.scrub(), S.wipe(['foam', 'water', 'prints', 'dust'])];
+    if (def.care==='grooves') return [S.air(),S.mist(),S.detail(),S.wipe(['water','prints','dust'])];
+    if (def.care==='kitchen') return [S.mist(),S.foam(),S.scrub(),S.wipe(['foam','water','dust','prints'])];
+    if (def.care==='vents') return [S.air(.45),S.brush(),S.mist(),S.detail(),S.wipe(['water','prints'])];
+    if (mat === 'metal') return [S.brush(), S.foam(), S.scrub(), S.wipe(['foam', 'water', 'prints', 'dust'])];
+    if (mat === 'rubber' || /foam|strap|sleeve|frame/i.test(def.id))
+      return [S.foam(), S.scrub(), S.wipe(['foam','dust','prints','water'])];
+    if (/grid|guard|cage|grill|panel/i.test(def.id))
+      return [S.air(), S.foam(), S.scrub(), S.rinse(), S.dry(), ...(prints ? [S.polish()] : [])];
     return [S.foam(), S.scrub(), S.rinse(), S.dry(), ...(prints ? [S.polish()] : [])];
   }
   const steps: Step[] = [];

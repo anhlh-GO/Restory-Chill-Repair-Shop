@@ -7,6 +7,8 @@ import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
 import { emit, stepHeart } from '../core/fx';
 import { t } from '../core/i18n';
+import { calibration } from './calibration';
+import { insulate } from './insulate';
 import { faultGame } from './faultGame';
 import { electronicsGame } from './electronics';
 import { serviceGame } from './service';
@@ -627,12 +629,13 @@ export class Minigame {
 
   constructor(spec: PuzzleSpec, host: MiniHost) {
     this.host = host;
-    this.game = spec.kind==='fault'?faultGame(spec.special)
+    this.game = spec.kind==='insulate'?insulate(spec.count,spec.seed)
+      :spec.kind==='fault'?faultGame(spec.special)
       :spec.kind==='electronics' ? electronicsGame(spec)
       : spec.kind === 'service' ? serviceGame(spec)
       : spec.kind === 'trace' ? traceGame(spec.layout, host.tutorial)
       : spec.kind === 'flow' ? flowGame(spec.grid)
-      : spec.kind === 'rotate' ? rotateGame(spec.size, spec.seed)
+      : spec.kind === 'rotate' ? (spec.calibration ? calibration(spec.calibration,spec.seed) : rotateGame(spec.size, spec.seed))
       : makeAsmrGame(spec, host.tutorial);
     this.game.drawIron=host.drawIron;
   }

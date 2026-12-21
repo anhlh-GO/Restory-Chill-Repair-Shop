@@ -61,7 +61,8 @@ export function marks(m: Module) {
     ring(0.87, '#929fab');
     ring(0.76, '#bec9cb');
     if (filter)
-      for (let i = 0; i < 4; i++) spokes(5 + 5 * i, w * (0.08 + i * 0.082), (x, y) => dot(x, y, w * 0.035, ink));
+      for (let i = 0; i < 4; i++)
+        spokes(5 + 5 * i, w * (0.08 + i * 0.082), (x, y) => dot(x, y, w * 0.035, ink));
     else if (dish) {
       box(0, -h * 0.16, 4, h * 0.36, ink);
       dot(0, 0, w * 0.23, brass, 3);
@@ -104,7 +105,8 @@ export function marks(m: Module) {
     dot(w * 0.23, -h * 0.16, h * 0.26, '#ffdc8e');
     for (let j = 0; j < 3; j++)
       box(0, h * (0.14 + 0.09 * j), w * 0.88, h * 0.13, ['#83b299', '#437784', '#254464'][j], 4);
-    if (label === 'Màn đèn hình') for (let j = -8; j <= 8; j++) box(0, j * h * 0.047, w * 0.86, 1, '#13273444');
+    if (label === 'Màn đèn hình')
+      for (let j = -8; j <= 8; j++) box(0, j * h * 0.047, w * 0.86, 1, '#13273444');
     else {
       box(-w * 0.15, -h * 0.06, w * 0.46, h * 0.5, '#fcf8e3');
       box(-w * 0.15, -h * 0.27, w * 0.46, h * 0.09, '#db7453');
@@ -141,10 +143,10 @@ export function marks(m: Module) {
       if (k === 'disc' || k === 'speaker') {
         for (let i = 0; i < 10; i++) ring(0.87 - i * 0.05, i % 2 ? ink : '#404258');
         ring(0.34, k === 'disc' ? rose : '#797789');
-      } else if (k === 'fan' || k === 'rotor')
-        spokes(k === 'fan' ? 8 : 3, w * 0.254, (x, y, t) =>
-          box(x, y, w * 0.17, w * 0.38, k === 'fan' ? mint : ice, w * 0.07, t + 0.36, 2),
-        );
+      } else if (k === 'fan') {
+        ring(0.8, '#202934');
+        ring(0.33, '#616e80');
+      } else if (k === 'rotor') ring(0.36, '#536174');
       else if (k === 'dial') {
         spokes(18, w * 0.39, (x, y, t) => box(x, y, 2, w * 0.07, chalk, 1, t));
         ring(0.61, paintFor(m));
@@ -164,11 +166,19 @@ export function marks(m: Module) {
     case 'field': {
       box(0, 0, w * 0.9, h * 0.82, '#16415a', 6);
       if (k === 'pixel') {
-        const heart = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
-        const u = Math.min(w / 9, h / 8);
-        heart.forEach((s, y) =>
-          [...s].forEach((p, x) => {
-            if (p === '1') box((x - 3) * u, (y - 2.5) * u, u * 0.87, u * 0.87, y < 2 ? brass : rose, 1);
+        const glyphs: Record<string,string[]> = {
+          'Ma trận LED': ['0001000','0011010','1011010','1111011','1111111','1111111'],
+          'Màn thú ảo': ['1000001','1100011','1111111','1011101','1110111','0111110'],
+          'Màn trò chơi': ['0001000','0011100','0011100','1011101','1111111','0100010'],
+          'Bảng điểm': ['111001001110111','101011001010101','101001001110101','101001001000101','111011101110111'],
+        };
+        const rows = glyphs[label];
+        const u = Math.min(w / (rows[0].length + 2), h / (rows.length + 2));
+        rows.forEach((s, y) =>
+          [...s].forEach((pixel, x) => {
+            const tint = label === 'Ma trận LED' ? (y<2?rose:y<4?brass:mint)
+              : label === 'Màn thú ảo' ? mint : y<2 ? brass : rose;
+            if (pixel === '1') box((x-(s.length-1)/2)*u,(y-(rows.length-1)/2)*u,u*.87,u*.87,tint,1);
           }),
         );
       } else
@@ -188,7 +198,13 @@ export function marks(m: Module) {
     case 'knobs':
     case 'slider': {
       const n =
-          k === 'slider' ? 3 : k === 'keys' ? (m[0] === 'Phím đàn' ? 15 : 11) : Math.max(2, Math.round(w / 32)),
+          k === 'slider'
+            ? 3
+            : k === 'keys'
+              ? m[0] === 'Phím đàn'
+                ? 15
+                : 11
+              : Math.max(2, Math.round(w / 32)),
         rows = k === 'keys' && h > 50 && m[0] !== 'Phím đàn' ? 4 : k === 'pads' && h > 60 ? 3 : 1;
       const dx = (w * 0.9) / n,
         dy = (h * 0.84) / rows;
@@ -237,7 +253,8 @@ export function marks(m: Module) {
     case 'motor':
     case 'cell':
     case 'coil':
-      for (let i = -4; i <= 4; i++) box(w * i * 0.091, 0, w * 0.055, h * 0.72, k === 'coil' ? brass : '#64738d');
+      for (let i = -4; i <= 4; i++)
+        box(w * i * 0.091, 0, w * 0.055, h * 0.72, k === 'coil' ? brass : '#64738d');
       box(0, 0, w * 0.39, h * 0.42, ink);
       box(0, 0, w * 0.18, 3, mint);
       break;

@@ -46,13 +46,15 @@ function padPts(inset = 0, mirror = false): Pts {
     const a = Math.PI - JA + ((Math.PI * 1.5 - (Math.PI - JA)) * i) / n;
     out.push([-LOBE_X + Math.cos(a) * r, Math.sin(a) * r]);
   }
+  // Extended palm rests, keeping the button wells fixed.
+  for(const pt of out){const grip=Math.max(0,pt[1]/62);pt[1]+=grip*grip*28;pt[0]+=Math.sign(pt[0])*grip*grip*14;}
   return mirror ? out.map(([x, y]) => [-x, y] as [number, number]).reverse() : out;
 }
 
 const BODY = shapeFrom(padPts());
 const BODY_IN = shapeFrom(padPts(9));
 const BACK = shapeFrom(padPts(0, true));
-const W = 280, H = 124;
+const W = 280, H = 154;
 
 // Front layout (device units). The back view mirrors x.
 const DPAD = { x: -LOBE_X, y: 2 };

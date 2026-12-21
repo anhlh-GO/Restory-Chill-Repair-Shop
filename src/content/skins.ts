@@ -9,7 +9,7 @@
 
 import type { C } from '../core/draw';
 
-const found = import.meta.glob('../assets/reskin/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const found = import.meta.glob(['../assets/reskin/*.webp', '!../assets/reskin/{bg_collection,icon_collection,icon_album_*}.webp'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const urls = new Map<string, string>();
 for (const [path, url] of Object.entries(found)) urls.set(path.slice(path.lastIndexOf('/') + 1).replace(/\.webp$/, ''), url);

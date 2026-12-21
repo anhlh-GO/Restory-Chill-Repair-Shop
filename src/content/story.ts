@@ -1,6 +1,8 @@
 // Days 1–15 introduce the tools. Days 16–45 each bring a new device.
 import {fitFault,type Fault} from './faults';
 import { tuneEarly } from './service-parts';
+import { finishDevice } from './finishing';
+import { refit } from './refit';
 import { advancedJobs } from './advanced';
 import { drillMounts, type DeviceDef } from './device';
 import type { Look, Pose, Expr } from './characters';
@@ -31,11 +33,12 @@ export interface Line { en: string; vi: string; expr?: Expr; pose?: Pose }
 export type Service = 'align' | 'ribbon' | 'contacts' | 'seal';
 export type PuzzleSpec = BaseRepair | {kind:'fault';special:Fault;stock:BaseRepair};
 type BaseRepair =
+  | {kind:'insulate';count:number;seed:number}
   | { kind: 'electronics'; mode: 'populate'|'wirecut'; label: string; count:number; seed:number }
   | { kind: 'service'; mode: Service; label: string; count: number; seed: number }
   | { kind: 'trace'; layout: number }
   | { kind: 'flow'; grid: number }
-  | { kind: 'rotate'; size: number; seed: number }
+  | { kind: 'rotate'; size: number; seed: number; calibration?: 'gears'|'phase'|'focus' }
   | AsmrSpec;
 
 /** The hands-on mechanics: ASMR, wiring, antistress. See src/scenes/asmr.ts. */
@@ -59,6 +62,7 @@ export type AsmrSpec =
 export interface Task { benchTool?: boolean; part: string; puzzle: PuzzleSpec }
 
 export interface Level {
+  finishing?:Record<string,PuzzleSpec>;
   name: string;
   tag: string;
   voice: number;
@@ -428,4 +432,9 @@ export const LEVELS: Level[] = [
 export const CHAPTER1 = 20;
 tuneEarly(LEVELS);
 LEVELS.push(...advancedJobs(LEVELS));
-for(const level of LEVELS){drillMounts(level.device);fitFault(level);}
+LEVELS.forEach((level,index)=>{
+  fitFault(level);
+  refit(level,index);
+  finishDevice(level.device);
+  drillMounts(level.device);
+});

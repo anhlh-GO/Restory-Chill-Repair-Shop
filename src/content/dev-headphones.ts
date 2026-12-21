@@ -110,21 +110,14 @@ function trace(sd: SD, x0: number, y0: number, x1: number, y1: number, step = 1)
   return { pts: loops[0], holes: loops.slice(1) };
 }
 
-const FRAME_SD: SD = (() => {
-  const parts: SD[] = [];
-  for (const sx of [-1, 1]) {
-    const cx = sx * CUP_X;
-    parts.push(ellSD(cx, CUP_Y, CRX, CRY));
-    parts.push(ellBand(cx, CUP_Y, CRX + YM, CRY + YM, YW / 2, CUP_Y));
-    for (const s of [-1, 1]) parts.push(circSD(cx + s * (CRX + YM), CUP_Y, 9.5));
-    parts.push(boxSD(cx - 4.5, A_Y - 4, cx + 4.5, YOKE_TOP + 2));
-  }
-  // the thin spring-steel band that runs inside the headband
-  parts.push(ellBand(0, A_Y, CUP_X, A_RY, 2.5, A_Y));
-  return (x, y) => { let m = Infinity; for (const f of parts) m = Math.min(m, f(x, y)); return m; };
-})();
-const FRAME_O = trace(FRAME_SD, -170, -130, 170, 120);
-const FRAME = shapeFrom(FRAME_O.pts, FRAME_O.holes);
+const bandSD=ellBand(0,A_Y,CUP_X,A_RY,3.5,A_Y);
+const FRAME_O=trace((x,y)=>Math.min(bandSD(x,y),boxSD(-5,A_Y-6,5,-16)(Math.abs(x)-100,y)),-115,-130,115,0);
+const FRAME=shapeFrom(FRAME_O.pts,FRAME_O.holes);
+const cupOutline=trace((x,y)=>Math.min(
+ ellSD(0,0,CRX,CRY)(x,y),ellBand(0,0,CRX+YM,CRY+YM,YW/2,0)(x,y),
+ circSD(CRX+YM,0,10)(Math.abs(x),y),boxSD(-6,-75,6,-62)(x,y)
+),-70,-80,70,63);
+const cupMould=shapeFrom(cupOutline.pts,cupOutline.holes);
 const cupPath = (cx: number, inset: number) => shapeFrom(ellPts(cx, CUP_Y, CRX - inset, CRY - inset, 64));
 
 /** Brushed aluminium inside the current clip, brushed along the yoke. */
@@ -163,12 +156,21 @@ const BUMPS: Bump[] = [
 ];
 
 const frame: PartDef = {
-  id: 'frame', name: { en: 'Cups & Yoke Frame', vi: 'Khung tai nghe' }, side: 'A', z: 0, x: 0, y: 0, w: 316, h: 240, icon: '🎧',
-  shape: FRAME, needs: ['driverL', 'driverR', 'board', 'battery', 'headband'], thick: 18, cavity: 8, round: 18, wall: 11, body: shade(HOUSING, -0.2),
-  bumps: BUMPS,
-  draw(c, s) {
+ id:'frame',name:{en:'Spring steel band',vi:'Gọng thép'},side:'A',z:0,x:0,y:0,w:212,h:112,
+ shape:FRAME,needs:['cupL','cupR','headband'],thick:5,round:3,body:ALU,
+ draw(c){brushed(c,-108,-126,216,116,5)}
+};
+function cup(sx:number):PartDef {
+ const cx=sx*CUP_X;
+ return {
+ id:sx<0?'cupL':'cupR',name:{en:'Swivel housing',vi:sx<0?'Khớp chụp trái':'Khớp chụp phải'},
+ side:'F',z:1,x:cx,y:CUP_Y,w:128,h:132,shape:cupMould,thick:20,elev:-10,round:7,
+ body:HOUSING,form:'hinge',needs:sx<0?['driverL','battery']:['driverR','board'],
+ bumps:sx<0?[]:BUMPS.filter(b=>b.x>0).map(b=>({...b,x:b.x-cx,y:b.y-CUP_Y})),
+ draw(c,s){
+    c.save();c.translate(-cx,-CUP_Y);
     const back = s.view === 'B' && s.inDevice;
-    c.save(); c.clip(FRAME);
+    c.save();
     // aluminium everywhere first (yokes, pivots, sliders), then the cups over it
     brushed(c, -170, -130, 340, 250, 5);
     c.restore();
@@ -239,12 +241,10 @@ const frame: PartDef = {
         });
       }
     }
-  },
-};
+    c.restore();
+  }};
+}
 
-// ---------------- headband: padded leatherette, straddling the frame's steel band ----------------
-
-/** A point on the arch at angle a (−π..0 is the top), pushed `off` along its normal. */
 function arch(a: number, off: number): [number, number] {
   const nx = Math.cos(a) / CUP_X, ny = Math.sin(a) / A_RY, l = Math.hypot(nx, ny);
   return [CUP_X * Math.cos(a) + (nx / l) * off, A_Y + A_RY * Math.sin(a) + (ny / l) * off];
@@ -254,12 +254,12 @@ function archRun(off: number, a0: number, a1: number, n = 56): Pts {
   for (let i = 0; i <= n; i++) out.push(arch(a0 + ((a1 - a0) * i) / n, off));
   return out;
 }
-const PAD_HW = 15, PAD_END = 0.1;
+const PAD_HW = 18, PAD_END = 0.17;
 const HEADBAND = shapeFrom([...archRun(PAD_HW, -Math.PI + PAD_END, -PAD_END), ...archRun(-PAD_HW, -PAD_END, -Math.PI + PAD_END)]);
 
 const headband: PartDef = {
   id: 'headband', name: { en: 'Headband', vi: 'Quai đeo' }, side: 'F', z: 6, x: 0, y: 0, w: 230, h: 120, icon: '🌈',
-  shape: HEADBAND, tool: 'sponge', elev: -11, thick: 22, round: 11, mat: 'rubber', body: shade(OAT, -0.18),
+  shape: HEADBAND, tool: 'sponge', elev: -13, thick: 26, round: 13, mat: 'rubber', body: shade(OAT, -0.18),
   draw(c, s) {
     const g = c.createLinearGradient(0, -130, 0, 0);
     g.addColorStop(0, shade(OAT, 0.12)); g.addColorStop(1, shade(OAT, -0.1));
@@ -403,7 +403,7 @@ const PLATE = shapeFrom(ellPts(0, 0, CRX - 11, CRY - 13, 56));
 function cover(id: string, x: number, en: string, vi: string, needs: string[]): PartDef {
   return {
     id, name: { en, vi }, side: 'B', z: 8, x, y: CUP_Y, w: CRX * 2 - 4, h: CRY * 2 - 4, icon: '🎵',
-    shape: CAP, needs, elev: 12, thick: 10, round: 10, body: shade(HOUSING, -0.2),
+    shape: CAP, needs, elev: 16, thick: 11, round: 10, body: shade(HOUSING, -0.2),
     draw(c) {
       softTouch(c, CAP, HOUSING, x > 0 ? 41 : 43);
       // brushed aluminium plate with circular brushing + a copper trim ring
@@ -437,7 +437,7 @@ function cover(id: string, x: number, en: string, vi: string, needs: string[]): 
 
 const board: PartDef = {
   id: 'board', name: { en: 'Bluetooth Board', vi: 'Mạch Bluetooth' }, side: 'B', z: 5, x: -CUP_X, y: CUP_Y, w: 52, h: 66, icon: '📶',
-  shape: rrPath(0, 0, 52, 66, 16), needs: ['coverR'], thick: 4, mat: 'pcb', body: '#1d4a5c',
+  shape: rrPath(0, 0, 52, 66, 16), needs: ['coverR'], elev:10, thick: 4, mat: 'pcb', body: '#1d4a5c',
   bumps: [{ kind: 'box', x: 0, y: 30, w: 12, h: 5, height: 4, color: '#c9ced6', metal: true }],
   draw(c, s) {
     pcb(c, 52, 66, 91, '#2b6f86');
@@ -462,7 +462,7 @@ const board: PartDef = {
 
 const battery: PartDef = {
   id: 'battery', name: { en: 'Battery Cell', vi: 'Pin sạc' }, side: 'B', z: 5, x: CUP_X, y: CUP_Y - 4, w: 46, h: 58, icon: '🔋',
-  shape: rrPath(0, 0, 46, 58, 8), needs: ['coverL'], thick: 6, round: 3, mat: 'metal', body: '#9aa1aa',
+  shape: rrPath(0, 0, 46, 58, 8), needs: ['coverL'], elev:10, thick: 6, round: 3, mat: 'metal', body: '#9aa1aa',
   draw(c, s) {
     // silver pouch cell with a blue wrap label and the protection board at the top
     const g = c.createLinearGradient(-23, -29, 23, 29);
@@ -513,7 +513,7 @@ export const headphones: DeviceDef = {
   w: 330, h: 250,
   hasBack: true,
   parts: [
-    frame, headband,
+    frame, headband,cup(-1),cup(1),
     cushion('cushionL', -1, 'Left Ear Pad', 'Đệm tai trái'), cushion('cushionR', 1, 'Right Ear Pad', 'Đệm tai phải'),
     driver('driverL', -1, 'Left Driver', 'Loa trái'), driver('driverR', 1, 'Right Driver', 'Loa phải'),
     // back view: the left cup sits on the right

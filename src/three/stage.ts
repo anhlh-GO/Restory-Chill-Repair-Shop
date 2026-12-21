@@ -203,6 +203,7 @@ export interface PassOpts {
   ground?: boolean;
   /** Recompute the shadow map (default). The pass of things in the hand reuses the last one. */
   shadows?: boolean;
+  workLight?: number;
 }
 
 /** Render only `objs` (children of root) and composite onto the 2D canvas. */
@@ -221,6 +222,9 @@ export function renderOnly(objs: THREE.Object3D[], opts: PassOpts = {}): HTMLCan
     o.visible = true;
   }
   const counter = opts.cam === 'counter';
+  // The shared scene also renders the diary and counter at full brightness.
+  const light=opts.workLight ?? 1;
+  sun.intensity=.24+1.81*light;
   shadowPlane.visible = opts.ground !== false;
   const S = Math.max(size.W, size.H);
   // on the bench the lamp shines from the top-right; at the counter the light comes from the shop, in front

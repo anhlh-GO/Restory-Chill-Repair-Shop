@@ -27,6 +27,7 @@ export function supplyOrder(index: number, job: Level): Supply[] {
       partId: id,
     });
     switch (puzzle.kind) {
+      case 'insulate': return make('Băng cách điện', '🛠️');
       case 'electronics': return make(part.name.vi, '⚙️');
       case 'service':
         if (puzzle.mode === 'seal') return make('Gioăng cao su', '⭕');

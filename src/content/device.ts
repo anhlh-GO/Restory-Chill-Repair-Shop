@@ -18,6 +18,7 @@ export interface DrawState {
 }
 
 export interface PartDef {
+  finish?: import('./finishing').Finish;
   id: string;
   name: Txt;
   kind?: 'screw' | 'part';
@@ -43,11 +44,19 @@ export interface PartDef {
   // ---- 3D ----
   /** Detached electrical assemblies must only see the brush and bulb blower. */
   dryOnly?: boolean;
+  care?: 'grooves' | 'kitchen' | 'vents';
   detail?: import('./workshop').Finish | 'foil' | 'window' | 'ball' | 'flex' | 'shield' | 'pack' | 'pipe' | 'belt' | 'valve' | 'gear' | 'contacts' | 'filter' | 'bracket';
   rpm?: number;
   bay?: number;
+  flushBores?: boolean;
+  sockets?: [number,number][];
   bores?: { x:number; y:number; bolt:string }[];
   mount?: string;
+  carrier?: string;
+  pitch?:number;
+  joint?: 'optics'|'left'|'right'|'tube';
+  form?: 'barrel'|'knurl'|'hinge'|'beacon'|'bell'|'brush'|'louvres'|'spool'|'typebars'|'stick'|'turret'|'dish'|'boiler';
+  hardware?: 'nichrome'|'springs'|'induction'|'antenna'|'hinge'|'pcie'|'cutter'|'cellPack';
   /** Thickness in device units (default by role). */
   thick?: number;
   /** Height it sits at inside the device (default: stacked on what is under it). */
@@ -57,7 +66,7 @@ export interface PartDef {
   /** Radius of the rounded top edges. Up to half the part's width: a half tube / dome. */
   round?: number;
   /** Horizontal barrel fittings with an elliptical cross-section. */
-  fitting?: 'nozzle' | 'intake' | 'collar';
+  fitting?: 'nozzle' | 'intake' | 'collar' | 'sleeve';
   /** Rim width of a hollow base shell (default 8). */
   wall?: number;
   /** Raised details modelled on top of the face (buttons, keys…). */
@@ -120,7 +129,7 @@ export function screw(id: string, x: number, y: number, side: Side, z = 9, needs
 export function drillMounts(device:DeviceDef){
  for(const bolt of device.parts){
   if(bolt.kind!=='screw')continue;
-  const carrier=device.id==='remote' && bolt.id==='r3'
+  const carrier=bolt.mount ? device.parts.find(p=>p.id===bolt.mount) : device.id==='remote' && bolt.id==='r3'
    ?device.parts.find(p=>p.id==='board')
    :device.parts.find(p=>p.needs?.includes(bolt.id)&&(p.side===bolt.side||p.side==='A'));
   if(!carrier)throw new Error('Missing screw carrier '+device.id+'/'+bolt.id);

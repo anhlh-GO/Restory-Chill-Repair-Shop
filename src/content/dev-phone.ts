@@ -19,8 +19,8 @@ const SANS = '"Helvetica Neue", Arial, sans-serif';
 // a soft, gently waisted bar
 function bodyPts(grow = 0) {
   return roundedPts([
-    [-58 - grow, -145 - grow, 42], [58 + grow, -145 - grow, 42], [62 + grow, 10, 70],
-    [60 + grow, 145 + grow, 36], [-60 - grow, 145 + grow, 36], [-62 - grow, 10, 70],
+    [-58 - grow, -145 - grow, 42], [58 + grow, -145 - grow, 42], [65+grow,-63,45],[59+grow,8,36],[65+grow,103,29],
+    [60 + grow, 145 + grow, 36], [-60 - grow, 145 + grow, 36], [-65-grow,103,29],[-59-grow,8,36],[-65-grow,-63,45],
   ]);
 }
 const BODY = shapeFrom(bodyPts());
@@ -39,7 +39,7 @@ const SUBS = ['', 'abc', 'def', 'ghi', 'jkl', 'mno', 'pqrs', 'tuv', 'wxyz', '+',
     KEYS.push({ x: -30 + i * 30, y: KP_Y - 46 + j * 23, w: nav ? 26 : 22, h: j === 0 ? 14 : 15, l, sub: j > 0 ? SUBS[(j - 1) * 3 + i] : '' });
   });
 });
-const SCREWS: [number, number][] = [[-40, -84], [40, -84], [-36, 99], [36, 99]];
+const SCREWS: [number, number][] = [[-36, -84], [36, -84], [-36, 96], [36, 96]];
 
 function label(c: C, s: string, x: number, y: number, size: number, color: string, weight = 700, align: CanvasTextAlign = 'center'): void {
   c.font = `${weight} ${size}px ${SANS}`;

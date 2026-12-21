@@ -16,7 +16,7 @@ import { needsSupplies } from './content/supplies';
 import { Journal } from './scenes/journal';
 import { Bench } from './scenes/bench';
 import { Settings } from './scenes/settings';
-import { Collection, markRepaired, loadCollection } from './scenes/collection';
+import { markRepaired, loadCollection } from './scenes/collection';
 import { Results, type ResultKind } from './scenes/results';
 import { Renovation } from './scenes/renovation';
 import { affordable, currentDay, byId } from './content/renovation';
@@ -84,7 +84,7 @@ let bench: Bench | null = null;
 let playing = false;
 let paused = false;
 let won = false;
-/** Money the current customer paid (repair + tip), for the result card and the collection. */
+/** Money the current customer paid (repair + tip), for the result card and the diary. */
 let levelEarned = 0;
 
 const settings = new Settings(
@@ -109,7 +109,6 @@ function clearData(): void {
   setTimeout(() => toast(t('clearDone'), view.W / 2, view.H * 0.3, 16 * view.U, 2.2), 600);
 }
 
-const collection = new Collection(LEVELS);
 
 const reno = new Renovation({
   money: () => cash,
@@ -145,7 +144,6 @@ const results = new Results({
     results.hide();
     startLevel(results.kind === 'end' ? 0 : level + 1);
   },
-  onCollection: () => collection.show(level),
   onShop: (id) => reno.show(id),
 });
 
@@ -182,7 +180,6 @@ const journal=new Journal({
   },
   lost:()=>{playing=false;events.emit('lose',{canRevive:false});},
   legacy:kind=>{
-    if(kind==='album')collection.show();
     if(kind==='settings')settings.show();
     if(kind==='reno')reno.show();
     if(kind==='results')showResults();
@@ -202,6 +199,7 @@ function goBench(): void {
     // the first two gadgets teach; after that the bulb shows the way on request
     journal: !studioRunsFlow(),
     tutorial: level < 2,
+    delayedAssembly: level >= 4,
     needsSupplies: needsSupplies(level),
     onDisassembled: () => { if (bench) journal.requestSupplies(bench); },
     cashPulse: () => pulse.v,
@@ -210,6 +208,7 @@ function goBench(): void {
   });
   scene = 'bench';
   if (!studioRunsFlow()) journal.repair(bench);
+  else journal.studioLight(bench);
 }
 
 function finishLevel(): void {
@@ -223,6 +222,7 @@ function finishLevel(): void {
   cash += levelEarned;
   saveCash();
   pulse.v = 1;
+  if(bench && !bench.host.journal)journal.root.replaceChildren();
   bench?.dispose();
   bench = null;
   const stars=journal.stars;
@@ -251,7 +251,6 @@ function startLevel(index: number): void {
   settings.shown = false;
   settings.open = 0;
   results.hide();
-  collection.shown = false;
   reno.shown = false;
   const news = [...memoryNews, ...(shopNews && studioRunsFlow() ? [shopNews] : [])];
   shopNews = null;
@@ -278,19 +277,19 @@ function frame(now: number): void {
   const dt = Math.max(0, Math.min(0.05, raw));
   last = Math.max(last, now);
   noteFrame(raw);
-  journal.syncLegacy(settings.shown||results.shown||collection.shown||reno.shown);
+  if(bench && !bench.host.journal)journal.root.hidden=paused||settings.shown||results.shown||reno.shown;
+  journal.syncLegacy(settings.shown||results.shown||reno.shown);
   if(!paused)journal.tick(Math.max(0,Math.min(raw,1)));
-  if(bench && (paused||journal.blocking)&& !settings.shown && !results.shown && !collection.shown && !reno.shown && (activePointer!==-1||fingers.size||pendingTouch||bench?.chosen)) interruptInput();
+  if(bench && (paused||journal.blocking)&& !settings.shown && !results.shown && !reno.shown && (activePointer!==-1||fingers.size||pendingTouch||bench?.chosen)) interruptInput();
   if (!paused&&!journal.blocking) {
     updateTweens(dt);
 
-    bench?.update(dt);
+    if(bench?.lightStarted)bench.update(dt,document.hidden?0:Math.max(0,Math.min(raw,1)));
     updateFx(dt);
     pulse.v = Math.max(0, pulse.v - dt * 3);
   }
   settings.update(dt);
   results.update(dt);
-  collection.update(dt);
   reno.update(dt);
   if(!journal.blocking||journal.root.hidden)render();
   requestAnimationFrame(frame);
@@ -307,7 +306,6 @@ function render(): void {
   drawToasts(ctx);
   results.draw(ctx);
   settings.draw(ctx);
-  collection.draw(ctx);
   reno.draw(ctx);
 }
 
@@ -341,8 +339,8 @@ canvas.addEventListener('lostpointercapture',e=>{
   if(activePointer===e.pointerId||fingers.has(e.pointerId))interruptInput();
 });
 function zoomable() {
-  return playing && scene === 'bench' && !paused && !journal.blocking &&
-    !settings.shown && !collection.shown && !results.shown && !reno.shown && bench?.canZoom;
+  return !!bench?.lightStarted && playing && scene === 'bench' && !paused && !journal.blocking &&
+    !settings.shown && !results.shown && !reno.shown && bench?.canZoom;
 }
 function gap() {
   const [a, b] = Array.from(fingers.values());
@@ -368,15 +366,14 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (activePointer !== -1) return;
-  if(journal.blocking && !journal.root.hidden && !settings.shown && !results.shown && !collection.shown && !reno.shown)return;
+  if(journal.blocking && !journal.root.hidden && !settings.shown && !results.shown && !reno.shown)return;
   activePointer = e.pointerId;
   canvas.setPointerCapture?.(e.pointerId);
   const [x, y] = pos(e);
   if (reno.down(x, y)) return;
-  if (collection.down(x, y)) return;
   if (settings.down(x, y)) return;
   if (results.down(x, y)) return;
-  if (!playing || paused || journal.blocking) return;
+  if (!playing || paused || journal.blocking || !bench?.lightStarted) return;
   if (e.pointerType === 'touch' && zoomable()) {
     fingers.set(e.pointerId, [x, y]);
     // Let a second finger start a pinch before committing a tap on a screw.
@@ -406,7 +403,6 @@ canvas.addEventListener('pointermove', (e) => {
     fingers.set(e.pointerId, [x, y]);
   }
   if (e.pointerId !== activePointer) return;
-  if (collection.move(x, y)) return;
   if (paused || journal.blocking) return;
   if (scene === 'bench') bench?.move(x, y);
 });
@@ -427,7 +423,6 @@ const end = (e: PointerEvent) => {
   activePointer = -1;
   const [x, y] = pos(e);
   if (reno.up(x, y)) return;
-  if (collection.up(x, y)) return;
   if (results.up(x, y)) return;
   if (paused || journal.blocking) return;
   if (scene === 'bench') bench?.up(x, y);
@@ -442,7 +437,6 @@ if (import.meta.env.DEV) {
     get bench() { return bench; },
     get scene() { return scene; },
     get results() { return results; },
-    get collection() { return collection; },
     get reno() { return reno; },
     setCash: (n: number) => { cash = n; },
     /** Step the game by hand (a hidden tab gets no animation frames): `n` frames of `ms` each. */

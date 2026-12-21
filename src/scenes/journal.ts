@@ -1,15 +1,17 @@
+import {presentSheet,dismissSheet,turnLeaf,swipeBook} from './journalMotion';
 import './journal.css';
+import {installLight} from './workLight';
 import { supplySprites } from './supplyArt';
 import { sticker } from './stickers';
 import { LEVELS, CHAPTER1 } from '../content/story';
 import { loadCollection } from './collection';
 import { showcaseThumb, turntable } from '../three/showcase3d';
+import { schedule } from '../content/pacing';
 import { supplyOrder, type Supply } from '../content/supplies';
 import { audioSettings, haptic, sfx, unlockAudio } from '../core/audio';
 import type { Bench } from './bench';
 
-const art = import.meta.glob('../assets/ui/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
-const url = (id: number) => art['../assets/ui/' + String(id).padStart(2, '0') + '.webp'];
+import {asset,paint,layer,press,cancelButtons,actionSkin} from './controls';
 type Rect = [number, number, number, number];
 type Action = () => void;
 type Host = {
@@ -18,10 +20,11 @@ type Host = {
   start: (index: number) => void;
   home: Action;
   lost: Action;
-  legacy: (kind: 'album' | 'settings' | 'reno' | 'results') => void;
+  legacy: (kind: 'settings' | 'reno' | 'results') => void;
 };
 const key = 'restory_journal_v1';
 const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, free: 0 });
+const timers=schedule(LEVELS);
 const clock = (s: number) => [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 const prices = ['25.000', '51.000', '129.000', '257.000', '515.000'];
 const coins = [50, 600, 3000, 6000, 12000, 24000];
@@ -33,37 +36,13 @@ export const storePacks = [...hintCounts.map((n) => 600 * n), ...coins.slice(1)]
   .filter(
     (p) => p.productId && p.productId !== 'remove_ads' && ids.indexOf(p.productId) === ids.lastIndexOf(p.productId),
   );
-// Mask off the example gameplay around each panel so the live scene stays underneath.
-const masks: Record<number, string> = {
-  2: 'polygon(5% 48%,10% 40%,10% 36%,18% 34%,24% 32%,40% 32%,40% 26%,61% 26%,61% 31%,84% 30%,89% 35%,92% 36%,91% 41%,95% 48%,92% 59%,76% 68%,72% 71%,28% 71%,24% 68%,9% 59%)',
-  7: 'inset(33% 7% 29% round 7cqw)',
-  9: 'polygon(8% 20%,25% 17%,36% 17%,36% 12%,64% 12%,64% 17%,89% 16%,91% 64%,98% 65%,95% 90%,5% 90%,5% 67%,9% 65%)',
-  10: 'polygon(8% 17%,35% 16%,35% 11%,64% 11%,64% 16%,91% 15%,92% 63%,98% 65%,95% 90%,4% 90%,4% 65%,9% 63%)',
-  11: 'inset(22% 8% 27% round 8cqw)',
-};
-
 function box(parent: HTMLElement, r: Rect, style = '', label = '', action?: Action) {
   const el = document.createElement(action ? 'button' : 'div');
   el.className = 'box ' + style;
   el.style.cssText = 'left:' + r[0] + '%;top:' + r[1] + '%;width:' + r[2] + '%;height:' + r[3] + '%';
   if (action) {
     el.setAttribute('aria-label', label);
-    // Give painted buttons a moving face while keeping the touch area fixed.
-    const id = Number(parent.dataset.screen);
-    if (
-      !style &&
-      ((id === 11 && r[1] >= 49) ||
-        (id === 13 && r[1] === 70) ||
-        (id === 14 && r[1] === 77) ||
-        (id === 12 && r[1] === 74) ||
-        (id === 2 && r[1] === 62) ||
-        (id === 7 && r[1] >= 58) ||
-        ((id === 9 || id === 10) && r[1] >= 50) ||
-        (id === 17 && r[1] === 57))
-    ) {
-      const face = box(el, [0, 0, 100, 100], 'face');
-      sprite(face, id, r);
-    }
+    actionSkin(el,label,style);
     el.onclick = () => {
       unlockAudio();
       sfx.tap();
@@ -71,16 +50,18 @@ function box(parent: HTMLElement, r: Rect, style = '', label = '', action?: Acti
       action();
     };
   }
-  if (!action || style.includes('pill')) el.textContent = label;
+  if (!action) el.textContent = label;
   parent.append(el);
   return el;
 }
-// Use the exact painted button as its own movable sprite.
-function sprite(el: HTMLElement, id: number, [x, y, w, h]: Rect) {
-  el.classList.add('sprite');
-  el.style.backgroundImage = 'url(' + url(id) + ')';
-  el.style.backgroundSize = 10000 / w + '% ' + 10000 / h + '%';
-  el.style.backgroundPosition = (100 * x) / (100 - w) + '% ' + (100 * y) / (100 - h) + '%';
+function shopkeeper(parent:HTMLElement,rect:Rect){
+  const holder=box(parent,rect,'cashier-holder');
+  const person=document.createElement('div');
+  person.className='cashier-person';
+  holder.append(person);
+  paint(person,'art/cashier');
+  // The two eyelids use coordinates relative to the original portrait.
+  for(const left of [40.3,54.5])box(person,[left,24.35,7.45,4.65],'cashier-eye');
 }
 function meter(parent: HTMLElement, r: Rect) {
   const bar = box(parent, r, 'meter');
@@ -102,18 +83,19 @@ export class Journal {
   private turning = false;
   private order: Supply[] = [];
   supplyCost = 0;
-  private seconds = 360;
+  private seconds = timers[0].seconds;
   private elapsed = 0;
   private revives = 0;
   get stars() {
     const b = this.bench ?? this.suspendedBench;
     const precise = !!b && (b.host.tutorial || b.mistakes <= 2);
-    return 1 + Number(this.elapsed <= 360 && !this.revives) + Number(precise);
+    return 1 + Number(this.elapsed <= timers[this.index].seconds && !this.revives) + Number(precise);
   }
   private bench: Bench | null = null;
   private quest = false;
   private suspendedBench: Bench | null = null;
   private counts = [0, 0, 0, 0];
+  private cancelStockDrag?:Action;
   private placed = new Set<number>();
   private screen = -1;
   private refresh: Action = () => {};
@@ -138,6 +120,9 @@ export class Journal {
   }
   constructor(private host: Host) {
     this.root.id = 'journal';
+    const release=()=>cancelButtons(this.root);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange',release);
     this.root.lang = 'vi';
     document.body.append(this.root);
     try {
@@ -187,8 +172,11 @@ export class Journal {
     return this.screen !== -1 || this.layers.length > 0;
   }
   private sheet(id: number, modal = false) {
+    cancelButtons(this.root);
     if(modal && !this.layers.length)this.bench?.interruptInput?.();
     if (!modal) {
+      this.cancelStockDrag?.();
+      this.cancelStockDrag=undefined;
       this.root.replaceChildren();
       this.layers = [];
       this.screen = id;
@@ -198,26 +186,40 @@ export class Journal {
     }
     const el = document.createElement('div');
     el.className = 'sheet' + (id < 0 ? ' dark' : '');
-    if (masks[id]) {
-      el.classList.add('dark');
-      const panel = document.createElement('div');
-      panel.className = 'panel-art';
-      panel.style.backgroundImage = 'url(' + url(id) + ')';
-      panel.style.clipPath = masks[id];
-      el.append(panel);
-    } else if (id >= 0) el.style.backgroundImage = 'url(' + url(id) + ')';
+    if ([2,7,9,10,11,12,13,14].includes(id))el.classList.add('dark');
+    if(id===0||id===1||id===15||id===16||id===17)paint(el,'bg/'+(id===0?'journal':id===1?'loading':id===15?'shelf':'counter'));
+    if(id>=15&&id<=17)el.classList.add('supplies');
+    if(id===16||id===17){
+      shopkeeper(el,[22,19,56,31]);
+      layer(el,'shop/register',[2,39,21,14],'contain');
+      layer(el,'shop/lamp',[83,37,15,16],'contain');
+      layer(el,'shop/basket',[15,62,70,23]);
+      if(id===17)box(el,[0,0,100,100],'dark');
+    }
+    if(!modal && [12,13,14].includes(id)){
+      paint(el,id===13?'bg/journal':'bg/counter');
+      box(el,[0,0,100,100],'dark');
+    }
     el.dataset.screen = String(id);
     if (modal) {
+      this.cancelStockDrag?.();
+      el.classList.add('modal');
       const prev = this.layers.at(-1) ?? this.root.firstElementChild;
       if (prev instanceof HTMLElement) prev.inert = true;
       this.layers.push(el);
-      sfx.pop();
+      if(id!==13)sfx.pop();
     }
     this.root.append(el);
+    if(modal||[12,13,14].includes(id))queueMicrotask(()=>presentSheet(el,id));
     return el;
   }
   private pop() {
-    this.layers.pop()?.remove();
+    const closing=this.layers.pop();
+    if(closing){
+      closing.inert=true;
+      cancelButtons(closing);
+      dismissSheet(closing);
+    }
     const prev = this.layers.at(-1) ?? this.root.firstElementChild;
     if (prev instanceof HTMLElement) prev.inert = false;
     this.refresh();
@@ -228,11 +230,6 @@ export class Journal {
     const el = (this.notice = box(this.root, [9, 76, 82, 7], 'notice', text));
     el.setAttribute('role', 'status');
     setTimeout(() => el.remove(), 2100);
-  }
-  private extra(kind: Parameters<Host['legacy']>[0]) {
-    this.legacy = true;
-    this.root.hidden = true;
-    this.host.legacy(kind);
   }
   syncLegacy(open: boolean) {
     if (this.legacy && !open) {
@@ -272,23 +269,31 @@ export class Journal {
     this.stats();
   }
   private wallet(el: HTMLElement, shop = false) {
-    const x = shop ? 2 : 0,
-      y = shop ? -2.4 : 0;
-    this.stat(el, [x + 4, y + 7.25, 5, 2.4], 'life', '#eb2947');
-    this.stat(el, [x + 10.5, y + 7.35, 13, 2.35], 'state');
-    this.stat(el, [x + 10, y + 11.55, 13.8, 2.75], 'cash');
-    box(el, [x, y + 6, 25, 4.7], '', 'Thêm trái tim', () => this.life());
-    box(el, [x, y + 10.8, 25, 4.6], '', 'Kho xu', () => {
-      if (el.dataset.screen === '6') el.querySelector('.shop')?.scrollTo({ top: 0, behavior: 'smooth' });
-      else this.shop(true);
+    const x=shop?2:1.8,y=shop?3:2.5;
+    this.balance(el,x,y,false);
+    this.balance(el,x,y+5.5,true);
+  }
+  private balance(el:HTMLElement,x:number,y:number,cash:boolean){
+    const btn=box(el,[x,y,28,5.4],'wallet',cash?'Kho xu':'Thêm trái tim',()=>{
+      if(!cash)this.life();
+      else if(el.dataset.screen==='6')el.querySelector('.shop')?.scrollTo({top:0,behavior:'smooth'});
+      else this.shop(el.dataset.screen!=='0');
     });
+    layer(btn,'hud/wallet',[9,7,91,84]);
+    layer(btn,cash?'icons/coin':'icons/heart',[0,0,39,94],'contain');
+    if(!cash)this.stat(btn,[3,13,33,62],'life','transparent');
+    layer(btn,'icons/add',[21,54,18,46],'contain');
+    this.stat(btn,[39,10,56,72],cash?'cash':'state','transparent');
   }
   boot(index: number) {
     const loading = this.sheet(1);
+    layer(loading,'art/logo',[13,17,74,25],'contain').classList.add('brand');
+    layer(loading,'hud/loading-track',[17,89.6,66,3.4]);
+    box(loading,[12,93.3,76,5],'white headline','Đang tải…');
     box(box(loading, [18.8, 90, 62.2, 2.25], 'meter'), [0, 0, 100, 100], 'fill loading');
-    const ready = [0, 1, 3, 8, 13].map((id) => {
+    const ready = ['bg/journal','bg/loading','art/logo','journal/cover','journal/card','journal/ring','journal/number','journal/photo-lilac','journal/photo-locked','icons/lock'].map((id) => {
       const img = new Image();
-      img.src = url(id);
+      img.src = asset(id);
       return img.decode().catch(() => {});
     });
     Promise.all([...ready, new Promise((r) => setTimeout(r, 1050))]).then(() => {
@@ -304,7 +309,7 @@ export class Journal {
     this.index = index;
     this.quest = false;
     this.bench = null;
-    this.seconds = 360;
+    this.seconds = timers[index].seconds;
     this.elapsed = 0;
     this.revives = 0;
     this.turning = false;
@@ -317,37 +322,46 @@ export class Journal {
     this.clear(this.index);
     this.page = page;
     const el = this.sheet(0);
+    const spread=box(el,[0,0,100,100],'book-spread');
+    layer(spread,'journal/cover',[0,18,90,68]);
+    for(let i=0;i<9;i++)layer(spread,'journal/ring',[6,30+i*5.65,11,3]).classList.add('binder-ring');
     this.wallet(el);
     el.classList.add('diary');
-    box(el, [75, 5, 11, 7], '', 'Bộ sưu tập', () => this.extra('album'));
-    box(el, [86, 5, 13, 7], '', 'Cài đặt', () => this.pause());
-    box(el, [0, 15, 19, 8], '', 'Cửa hàng', () => this.shop());
-    box(el, [1, 23, 15, 7], '', 'Gỡ quảng cáo', () => this.removeAds());
-
-    this.showPage(el, page);
+    layer(box(el,[84,3,14,8],'home-gear','Cài đặt',()=>this.pause()),'icons/settings',[12,12,76,76],'contain');
+    layer(box(el,[0,13.8,18,7.5],'home-store','Cửa hàng',()=>this.shop()),'icons/store',[9,4,82,92],'contain');
+    layer(box(el,[.5,21.8,14,7.2],'home-ads','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[4,4,92,92],'contain');
+    this.showPage(el,page);
+    swipeBook(el,back=>{
+      if(this.layers.length||this.turning||el.inert)return;
+      const target=this.page+(back?-1:1);
+      if(target<0||target>=Math.ceil(LEVELS.length/6))return;
+      unlockAudio();
+      return this.showPage(el,target,true);
+    });
   }
-  private showPage(book: HTMLElement, page: number) {
+  private showPage(book: HTMLElement, page: number, manual=false): ReturnType<typeof turnLeaf>|undefined {
     if (this.turning) return;
     const pages = Math.ceil(LEVELS.length / 6);
     const previous = book.querySelector<HTMLElement>('.paper');
     const backwards = page < this.page;
-    this.page = page;
-    const paper = box(book, [17, 21.1, 67, 57.7], 'paper');
-    const el = box(paper, [(-17 / 67) * 100, (-21.1 / 57.7) * 100, 10000 / 67, 10000 / 57.7]);
+    const paper = box(book.querySelector<HTMLElement>('.book-spread') ?? book,[11.55,18.9,73.2,63.5],'paper');
+    const el=paper;
+    box(el,[9,0,86,8],'headline paper-heading','Nhật ký sửa đồ');
+    layer(el,'journal/underline',[25,6.7,55,1.6]);
     const done = loadCollection();
     for (let k = 0; k < 6; k++) {
       const i = page * 6 + k,
         level = LEVELS[i],
-        x = k % 2 ? 52 : 18.4,
-        y = [23.2, 41.1, 59][Math.floor(k / 2)];
+        x = k % 2 ? 54 : 9.2,
+        y = [10,38.6,67.2][Math.floor(k / 2)];
       const locked = !this.data.unlockAll && i > 0 && !done[i - 1] && !done[i];
       if (!level) {
-        box(el, [x, y, 30, 16], 'end-mark', '✦');
+        box(el, [x,y,41.3,26], 'end-mark', '✦');
         continue;
       }
       const card = box(
         el,
-        [x, y, 30, 16.1],
+        [x,y,41.3,26],
         locked ? 'card sealed' : 'card',
         i + 1 + ' · ' + level.device.name.vi,
         () => {
@@ -360,64 +374,64 @@ export class Journal {
         },
       );
       this.thumbnail(card, i, locked);
-      box(card, [29, -4, 42, 17], 'num', String(i + 1));
+      box(card, [30,-3,40,16], 'num', String(i + 1));
       const name = level.device.name.vi;
-      box(card, [2, 76, 96, 23], 'caption' + (name.length > 15 ? ' long' : ''), name);
-      if (i >= CHAPTER1) box(card, [5, 11, 19, 16], 'return-icon', i >= 45 ? 'Ⅴ' : i >= 35 ? 'Ⅳ' : 'Ⅲ');
-      if (done[i]) box(card, [53, 11, 45, 16], 'picked best', done[i].stars ? '★'.repeat(done[i].stars!) : '✓');
-    }
-    box(el, [41, 75.7, 17, 3], 'page-index', page + 1 + '/' + pages);
-    book.querySelectorAll('.nav-tab').forEach((node) => node.remove());
-    const tab = (prev: boolean) => {
-      const btn = box(
-        book,
-        [85, prev ? 58.5 : 66, 14, 7],
-        'nav-tab',
-        prev ? 'Trang trước' : page === pages - 1 ? 'Trang đầu' : 'Trang sau',
-        () => {
-          this.showPage(book, prev ? page - 1 : (page + 1) % pages);
-        },
-      );
-      if (prev) {
-        btn.classList.add('back-tab');
-        sprite(box(btn, [0, 0, 100, 100], 'tab-art'), 0, [85.6, 66.45, 12.1, 5.95]);
-        sprite(box(btn, [10, 18, 65, 64], 'tab-arrow'), 0, [86.2, 67.5, 8, 3.8]);
+      box(card, [1,77.5,98,21.5], 'caption' + (name.length > 15 ? ' long' : ''), name);
+      if (i >= CHAPTER1) box(card, [3,2,16,13], 'return-icon', i >= 45 ? 'Ⅴ' : i >= 35 ? 'Ⅳ' : 'Ⅲ');
+      if(done[i]){
+        const stars=Math.min(3,Math.max(0,done[i].stars??0));
+        card.classList.add('completed');
+        box(card,[80,0,19,19],'journal-check','✓');
+        if(stars){
+          const row=box(card,[18,60,64,18],'journal-stars');
+          row.setAttribute('aria-label',stars+' trên 3 sao');
+          for(let n=0;n<stars;n++)layer(row,'icons/star',[50+(n-stars/2)*29,0,29,100],'contain');
+        }
       }
-    };
-    if (page) tab(true);
-    tab(false);
-    if (!previous) return;
-    sfx.flip();
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !paper.animate) {
-      previous.remove();
-      return;
     }
-    this.turning = true;
-    previous.inert = true;
-    paper.inert = true;
-    const leaf = backwards ? paper : previous;
-    leaf.style.zIndex = '2';
-    const flip = leaf.animate(
-      [
-        { transform: 'perspective(140cqw) rotateY(0deg)', opacity: 1 },
-        { transform: 'perspective(140cqw) rotateY(-68deg)', opacity: 0.96, offset: 0.78 },
-        { transform: 'perspective(140cqw) rotateY(-91deg)', opacity: 0 },
-      ],
-      { duration: 360, direction: backwards ? 'reverse' : 'normal', easing: 'cubic-bezier(.26,.68,.32,1)' },
-    );
-    const finish = () => {
-      previous.remove();
-      paper.inert = false;
-      paper.style.zIndex = '';
-      if (book.isConnected) this.turning = false;
+    box(el,[39,93.8,27,5.8],'page-index',page+1+'/'+pages);
+    const updateTabs=()=>{
+      this.page=page;
+      book.querySelectorAll('.nav-tab').forEach((node) => node.remove());
+      const tab = (prev: boolean) => {
+        const btn = box(
+          book,
+          [85, prev ? 58.5 : 66, 14, 7],
+          'nav-tab',
+          prev ? 'Trang trước' : page === pages - 1 ? 'Trang đầu' : 'Trang sau',
+          () => {
+            this.showPage(book, prev ? page - 1 : (page + 1) % pages);
+          },
+        );
+        layer(btn,'journal/tab');
+        layer(btn,prev?'icons/arrow-left':'icons/arrow-right',[8,18,68,64],'contain');
+      };
+      if (page) tab(true);
+      tab(false);
     };
-    flip.onfinish = finish;
-    flip.oncancel = finish;
+    if (!previous){updateTabs();return;}
+    if(!manual)sfx.pageTurn(backwards);
+    this.turning=true;
+    previous.inert=paper.inert=true;
+    return turnLeaf(backwards?paper:previous,backwards,manual,commit=>{
+      if(!book.isConnected||!paper.isConnected)return;
+      if(commit){
+        if(manual)sfx.pageTurn(backwards);
+        previous.remove();
+        paper.inert=false;
+        updateTabs();
+      }else{
+        paper.remove();
+        previous.inert=false;
+      }
+      this.turning=false;
+    });
   }
   private thumbnail(card: HTMLElement, i: number, locked: boolean) {
-    const frame = box(card, [9, 8, 82, 68], 'photo' + (locked ? ' locked' : ''));
+    const frame = box(card, [9,9,82,64], 'photo' + (locked ? ' locked' : ''));
+    frame.style.setProperty('--paper-tint',['#dadffa','#baf1d8','#f8d8e4','#c6e7f9','#ffe2b8','#ded5fc'][i%6]);
     frame.innerHTML = sticker(LEVELS[i].device.id);
-    if (locked) box(frame, [36, 44, 28, 25], 'lock');
+    if(locked) layer(frame,'icons/lock',[32,33,36,36],'contain');
   }
   private photo(parent: HTMLElement, i: number, r: Rect, locked = false) {
     const frame = box(parent, r, 'photo' + (locked ? ' locked' : ''));
@@ -431,21 +445,24 @@ export class Journal {
   }
   private intro(i: number) {
     this.index = i;
-    const el = this.sheet(13);
-    sfx.flip();
+    const fromBook=this.screen===0;
+    const overlay=this.sheet(13,fromBook);
+    const el=box(overlay,[0,0,100,100],'intro-flight');
+    layer(el,'panels/result',[13,23,74,48]);
+    sfx.photoCard();
     const level=LEVELS[i];
     const card=box(el,[24.5,27.4,51,23.6],'intro-card');
     const photo=box(card,[5,6,90,77],'intro-picture');
     photo.innerHTML=sticker(level.device.id);
     const info=box(el,[17,51.5,65,15],'intro-info');
-    box(info,[16,3,68,21],'intro-number','Màn '+(i+1));
+    box(info,[9,3,82,21],'intro-number','Màn '+(i+1)+'  ·  '+clock(timers[i].seconds));
     box(info,[1,26,98,28],'intro-name',level.device.name.vi);
     box(info,[3,56,94,44],'intro-story',level.symptom.vi);
     if (i >= CHAPTER1) box(el, [26, 22, 48, 5], 'pill', i >= 45 ? 'Bậc 5 · Chuyên gia' : i >= 35 ? 'Bậc 4 · Nâng cao' : 'Bậc 3 · Thành thạo');
     const best = loadCollection()[i]?.stars;
     this.drawStars(el, best ?? 0, 45.9);
-    box(el, [25, 70, 50, 8], '', 'Bắt đầu', () => this.play());
-    box(el, [32, 80, 36, 5], 'pill', 'Nhật ký', () => this.diary());
+    box(overlay, [25, 70, 50, 8], '', 'Bắt đầu', () => this.play());
+    box(overlay, [32, 80, 36, 5], 'pill', 'Nhật ký', () => fromBook ? this.pop() : this.diary());
   }
   private play() {
     this.regen();
@@ -557,8 +574,18 @@ export class Journal {
       return;
     }
     const el = this.sheet(2, true);
+    layer(el,'panels/ads',[5,30,90,40]);
+    layer(el,'panels/tv-aerial',[39,25,22,6]);
+    layer(el,'panels/ribbon-ads',[10,28,80,10]);
+    box(el,[16,29,68,5],'headline','Gỡ quảng cáo');
+    layer(el,'icons/ads-tv',[26,36,48,15],'contain');
+    layer(el,'panels/ads-note',[15,51,70,10.5]);
+    for(let i=0;i<2;i++){
+      layer(el,i?'icons/play':'icons/ads',[18,52+i*4.4,8,4],'contain');
+      box(el,[27,52+i*4.4,55,4],'fine',i?'Vẫn có thể xem để nhận quà':'Tắt quảng cáo bắt buộc');
+    }
     box(el, [74, 34, 15, 8], '', 'Đóng', () => this.pop());
-    box(el, [27, 62, 46, 9], '', 'Gỡ quảng cáo', () =>
+    box(el, [27, 62, 46, 9], 'price', 'Gỡ quảng cáo', () =>
       this.confirm(
         'Gỡ quảng cáo · 129.000 ₫',
         () => {
@@ -572,9 +599,13 @@ export class Journal {
   }
   private life() {
     const el = this.sheet(7, true);
-    box(el, [30, 22, 40, 6], 'pill', 'Kho xu', () => this.shop(true));
+    layer(el,'panels/life',[7,32,86,39]);
+    box(el,[15,33,65,5],'white headline','Thêm trái tim');
+    layer(el,'icons/heart',[33,39,34,14],'contain');
+    box(el,[33,40,34,10],'white headline','+1');
+    layer(el,'icons/add',[56,47,9,5],'contain');
     box(el, [77, 33, 13, 8], '', 'Đóng', () => this.pop());
-    this.stat(el, [15, 53, 70, 5], 'detail', '#fff2cf');
+    this.stat(el, [15, 53, 70, 5], 'detail', 'transparent');
     const buy = (free: boolean) => {
       if (this.infinite || this.data.lives === 5) {
         this.toast('Tim đã đầy');
@@ -587,49 +618,51 @@ export class Journal {
         } else this.data.lives++;
       });
     };
-    box(el, [14, 59, 34, 8], '', '800 xu', () => buy(false));
+    box(el, [14, 59, 34, 8], 'cost', '800 xu', () => buy(false));
     box(el, [50, 58, 36, 9], '', 'Miễn phí', () => buy(true));
   }
+  private bundle(parent:HTMLElement,i:number,r:Rect){
+    const n=hintCounts[i];
+    const card=box(parent,r,'bundle');
+    layer(card,'shop/pack-'+['mint','blue','purple','green','gold'][i],[0,11,100,79]);
+    layer(card,'shop/'+['driver','multimeter','solder-station','oscilloscope','toolbox'][i],[3,15,27,67],'contain');
+    const tag=box(card,[29,3,54,21],'bundle-title',['THỢ HỌC VIỆC','THỢ LÀNH NGHỀ','CHUYÊN GIA','GÓI ĐỘC QUYỀN','BẬC THẦY'][i]);
+    paint(tag,'shop/tag');
+    layer(card,'panels/clip',[29,3,7,17]);
+    layer(card,'shop/rewards',[31,26,63,42]);
+    ['time','hint','coin','heart-infinite'].forEach((id,k)=>{
+      layer(card,'icons/'+id,[34+k*15,31,11,19],'contain');
+      box(card,[32+k*15,51,15,14],'fine','×'+[2*n,n,n*600,60][k]);
+    });
+    layer(card,'shop/sale',[81,0,20,40]);
+    box(card,[82,6,18,26],'discount','Giảm giá\n'+[95,85,70,60,35][i]+'%');
+    const price=prices[i]+' ₫';
+    const btn=box(card,[35,69,49,29],'buy','Gói '+price,()=>this.pack(i));
+    press(btn,'lime-wide',price);
+  }
   private shop(vault = false) {
-    const el = this.sheet(vault ? 6 : 3, true);
-    this.wallet(el, true);
-    box(el, [84, 3, 15, 8], '', 'Đóng cửa hàng', () => this.pop());
-    const list = box(el, [0, vault ? 32.5 : 29.5, 100, vault ? 67.5 : 70.5], 'shop');
-    list.style.display = 'block';
-    // Scroll only the shelves. Each strip uses the original full-screen coordinates.
-    const strip = (id: number, start: number, end: number) => {
-      const row = document.createElement('div');
-      row.className = 'strip';
-      row.style.cssText =
-        'height:' +
-        (end - start) +
-        'cqh;background-image:url(' +
-        url(id) +
-        ');background-size:100% 100cqh;background-position:0 -' +
-        start +
-        'cqh';
-      list.append(row);
-      return (r: Rect, label: string, action: Action) =>
-        box(
-          row,
-          [r[0], ((r[1] - start) * 100) / (end - start), r[2], (r[3] * 100) / (end - start)],
-          '',
-          label,
-          action,
-        );
-    };
-    if (!vault) {
-      const a = strip(3, 30, 76);
-      const b = strip(4, 30, 100);
-      for (let i = 0; i < 5; i++)
-        (i < 2 ? a : b)([3, [31, 54, 31, 53, 75][i], 94, 21], 'Gói ' + prices[i] + ' ₫', () => this.pack(i));
+    const el=this.sheet(vault?6:3,true);
+    const header=box(el,[0,0,100,28],'shop-header');
+    paint(header,'bg/counter','100% 278%').style.backgroundPosition='center 30%';
+    shopkeeper(header,[17,5,66,116]);
+    paint(box(el,[24,23,52,6],'shop-sign', 'Cửa hàng'),'shop/sign');
+    this.wallet(el,true);
+    box(el,[86,3,12,7],'','Đóng cửa hàng',()=>this.pop());
+    const list=box(el,[0,27.8,100,72.2],'shop');
+    list.style.display='block';
+    paint(list,'shop/pattern','27% auto').style.backgroundRepeat='repeat';
+    if(!vault)for(let i=0;i<5;i++){
+      const row=document.createElement('div');row.className='pack-row';list.append(row);
+      this.bundle(row,i,[3,3,94,94]);
     }
-    const c = vault ? strip(6, 32.5, 100) : strip(5, 55, 100);
-    coins.forEach((amount, i) => {
-      c(
-        [1.5 + (i % 3) * 32, vault ? (i < 3 ? 44 : 68) : i < 3 ? 56 : 76, 31, vault ? 23 : 19],
-        amount + ' xu',
-        () => {
+    const grid=document.createElement('div');grid.className='coin-grid';list.append(grid);
+    paint(box(grid,[18,2,64,14],'white headline','Kho xu'),'shop/tag');
+    coins.forEach((amount,i)=>{
+      const card=box(grid,[2+(i%3)*32,18+Math.floor(i/3)*40,31,38],'coin-card');
+      layer(card,'shop/price-card');
+      layer(card,'shop/coins-'+(i+1),[16,19,68,32],'contain');
+      box(card,[3,51,94,17],'coin-label',amount.toLocaleString('vi-VN'));
+      const btn=box(card,[2,70,96,27],'coin-buy',amount+' xu',()=>{
           if (!i && this.data.free > Date.now()) {
             this.toast('Đã nhận quà hôm nay');
             return;
@@ -639,14 +672,15 @@ export class Journal {
               ' xu' +
               (i ? ' · ' + ['', '25.000', '128.000', '257.000', '515.000', '1.300.000'][i] + ' ₫' : ''),
             () => {
-              if (!i) this.data.free = Date.now() + 86400000;
+              if (!i){ this.data.free = Date.now() + 86400000; card.querySelector('.free-dot')?.remove(); }
               this.host.credit(amount);
               this.toast('+' + amount + ' xu');
             },
             i ? i + 4 : undefined,
           );
-        },
-      );
+      });
+      press(btn,'lime-pill',['Miễn phí','25.000 ₫','128.000 ₫','257.000 ₫','515.000 ₫','1.300.000 ₫'][i]);
+      if(!i&&this.data.free<=Date.now())layer(card,'icons/notice',[76,65,22,14],'contain').classList.add('free-dot');
     });
   }
   private pack(i: number) {
@@ -694,8 +728,13 @@ export class Journal {
       return;
     }
     const el = this.sheet(hint ? 9 : 10, true);
-    this.stat(el, [46, hint ? 13.7 : 12.8, 16, 3.5], 'cash');
-    box(el, [36, 11, 29, 7], '', 'Kho xu', () => this.shop(true));
+    this.balance(el,36,9,true);
+    layer(el,'panels/letter',[8,15,84,49]);
+    layer(el,'panels/polaroid',[34,19,32,16]).style.rotate='-6deg';
+    layer(el,'panels/clip',[35,17,8,6]);
+    layer(el,hint?'icons/hint':'icons/time',[40,20,20,12],'contain');
+    box(el,[16,36,68,6],'headline',hint?'Bạn cần gợi ý?':'Thêm 60 giây?');
+    box(el,[17,42,66,6],'fine',hint?'Xem thao tác tiếp theo để sửa món đồ này.':'Thêm thời gian để hoàn thành bước đang làm.');
     box(el, [75, 17, 14, 8], '', 'Đóng', () => this.pop());
     const field = hint ? 'hints' : 'time';
     const apply = () => {
@@ -704,8 +743,8 @@ export class Journal {
       else this.root.querySelector<HTMLElement>('[data-next]')?.classList.add('pulse');
     };
     const title = hint ? 'Gợi ý bước tiếp theo' : '+60 giây';
-    const y = hint ? 52 : 50;
-    box(el, [15, y, 32, 8], '', '500 xu', () => this.boost(500, false, title, apply));
+    const y=49;
+    box(el, [15, y, 32, 8], 'cost', '500 xu', () => this.boost(500, false, title, apply));
     box(el, [48, y, 36, 8], '', 'Miễn phí', () => this.boost(500, true, title, apply));
     if (this.data[field])
       box(el, [24, 59.5, 52, 5], 'pill green', 'Dùng × ' + this.data[field], () => {
@@ -715,31 +754,40 @@ export class Journal {
         this.save();
         sfx.sparkle();
       });
-    box(el, [5, 65, 90, 24], '', 'Gói thợ học việc', () => this.pack(0));
+    this.bundle(el,0,[5,65,90,22]);
   }
   private pause() {
     const el = this.sheet(11, true);
-    if (this.screen === 0) box(el, [24, 24, 52, 5], 'pill', 'Cài đặt');
-    box(el, [76, 23, 15, 9], '', 'Đóng', () => this.pop());
-    (['music', 'sound', 'haptic'] as const).forEach((key, i) => {
-      const btn = box(el, [15 + i * 24, 32, 22, 15], '', ['Âm nhạc', 'Âm thanh', 'Rung'][i], () => {
-        audioSettings.set(key, !audioSettings.get(key));
+    const home=this.screen===0;
+    const panel=box(el,[7,20,86,60],'settings-card'+(home?' home-settings':''));
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label',home?'Cài đặt':'Tạm dừng');
+    box(panel,home?[3,16,94,80]:[3,10,94,87],'settings-liner');
+    box(panel,[14,0,72,home?16:11],'settings-title',home?'Cài đặt':'Tạm dừng');
+    box(panel,[86,1,14,home?19:12],'settings-x','Đóng',()=>this.pop());
+    (['music','sound','haptic'] as const).forEach((key,i)=>{
+      const label=['Âm nhạc','Âm thanh','Rung'][i];
+      const btn=box(panel,[7+i*29,home?23:15,28,home?37:24],'settings-option',label,()=>{
+        audioSettings.set(key,!audioSettings.get(key));
         update();
-        if (key === 'haptic') haptic();
+        if(key==='haptic')haptic();
       });
-      const update = () => {
-        const on = audioSettings.get(key);
-        btn.classList.toggle('off', !on);
-        btn.textContent = on ? '' : '×';
-        btn.setAttribute('aria-pressed', String(on));
+      layer(btn,'panels/option',[10,0,80,70]);
+      layer(btn,'icons/'+key,[19,9,62,51],'contain');
+      box(btn,[0,71,100,27],'option-name',i===2?'Rung động':label);
+      const update=()=>{
+        const on=audioSettings.get(key);
+        btn.classList.toggle('off',!on);
+        btn.setAttribute('aria-pressed',String(on));
       };
       update();
     });
-    box(el, [15, 49, 70, 9], '', 'Trang chủ', () => this.diary());
-    box(el, [15, 59, 70, 9], '', 'Chơi lại', () => this.play());
-    box(el, [9, 75, 39, 6], 'pill', 'Nâng cấp tiệm', () => this.extra('reno'));
-    box(el, [51, 75, 40, 6], 'pill', 'Tùy chọn khác', () => this.extra('settings'));
-    const toggle = box(el, [12, 83, 76, 7.5], 'test-levels', 'Mở khóa tất cả màn', () => {
+    box(panel,[12,home?64:40,76,.6],'settings-rule');
+    if(!home){
+      box(panel,[9,44,82,17],'wide','Trang chủ',()=>this.diary());
+      box(panel,[9,62,82,17],'wide','Chơi lại',()=>this.play());
+    }
+    const toggle=box(panel,[10,home?70:81,80,home?17:11],'test-levels','Mở khóa tất cả màn',()=>{
       this.data.unlockAll = !this.data.unlockAll;
       this.save();
       updateToggle();
@@ -756,12 +804,18 @@ export class Journal {
     };
     updateToggle();
   }
+  studioLight(bench:Bench){
+    const el=this.sheet(-1);
+    el.className='sheet hud';
+    installLight(el,bench);
+  }
   repair(bench: Bench) {
     this.bench = bench;
     const el = this.sheet(8);
     el.classList.add('hud');
     box(el, [0, 0, 100, 26], 'workshop');
-    box(el, [70, 14, 30, 22], 'bench-lamp');
+    installLight(el,bench);
+    box(el,[9,9,82,5.8],'task-title lamp-task','Bật đèn bàn');
     const zoom = box(el, [90, 78, 9, 18], 'zoom');
     const plus = box(zoom, [0, 0, 100, 23], 'zoom-step', 'Phóng to', () => bench.setZoom(bench.zoomTarget + 0.1));
     const slider = document.createElement('input');
@@ -807,9 +861,13 @@ export class Journal {
     const repair = !!this.bench,
       receipt = this.screen === 17,
       cashier = this.screen === 16;
-    const timer = box(el, repair ? [7, 3, 21, 4.6] : [10, receipt ? 2 : cashier ? 3.8 : 5.7, 18, 3.5], 'meter');
-    if (repair) box(el, [2, 2, 10, 6.5], 'time-icon');
-    const progress = meter(el, repair ? [31, 3, 48, 4.6] : [32, receipt ? 2 : cashier ? 3.8 : 5.7, 41, 3.5]);
+    const timer=box(el,[7,3,21,4.6],'meter clock');
+    box(el, [2, 2, 10, 6.5], 'time-icon');
+    if(!repair){
+      const title=box(el,[6,9,88,6],'task-title white',receipt?'Kiểm tra hóa đơn':cashier?'Đặt từng món lên bàn':'Chọn vật tư theo phiếu');
+      title.dataset.step=receipt?'3/3':cashier?'2/3':'1/3';
+    }
+    const progress = meter(el, [31,3,48,4.6]);
     const task = repair
       ? box(el, [9, 9, 82, 5.8], 'task-title', 'Danh sách', () => {
           const b = this.bench!;
@@ -817,18 +875,18 @@ export class Journal {
           else this.toast(LEVELS[this.index].device.name.vi);
         })
       : null;
-    box(el, repair ? [85, 2, 12, 6.7] : [84, 1, 16, 10], repair ? 'pause' : '', 'Tạm dừng', () => this.pause());
+    box(el, [85, 2, 12, 6.7], 'pause-key', 'Tạm dừng', () => this.pause());
     for (let i = 0; i < 2; i++) {
       const button = box(
         el,
         repair ? [3 + i * 18.7, 89, 18, 9] : [2 + i * 17, 88, 17, 11],
-        '',
+        'boost',
         i ? 'Gợi ý' : 'Thêm giờ',
         () => this.help(!!i),
       );
       if (repair) {
         button.classList.add('booster');
-        sprite(button, 8, [3 + i * 18.7, 83.2, 18, 8.8]);
+
       }
     }
     let old = -1;
@@ -884,6 +942,7 @@ export class Journal {
       this.stats();
     }
     if ((this.screen !== 8 && !this.quest) || this.layers.length || this.legacy) return;
+    if(this.bench && !this.bench.lightStarted)return;
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
       this.refresh();
@@ -901,13 +960,14 @@ export class Journal {
   private offerRevive() {
     const el = this.sheet(-1, true);
     el.classList.add('revive');
-    const wallet = box(el, [36, 6, 28, 5], 'pill', 'Kho xu', () => this.shop(true));
-    wallet.textContent = '🪙';
-    wallet.style.justifyContent = 'flex-start';
-    wallet.style.paddingLeft = '2cqw';
-    this.stat(wallet, [29, 10, 65, 80], 'cash');
+    this.balance(el,36,6,true);
     box(el, [15, 14, 70, 6], 'revive-title', 'Hồi sinh');
-    box(el, [14, 20, 72, 6], 'white', 'Hết giờ! Bạn muốn tiếp tục sửa đồ không?');
+    const bench=this.bench;
+    const remaining=bench?.phase==='rebuild'?bench.parts.length-bench.countIn():0;
+    const close=bench && remaining>0 && bench.progress()>=.80;
+    box(el,[8,20,84,6],'white revive-note',close
+      ? 'Còn '+remaining+' chi tiết cần lắp. Tiếp tục nhé?'
+      : 'Hết giờ! Bạn muốn tiếp tục sửa đồ không?');
     box(el, [83, 14, 11, 5.5], 'pill close-revive', '×', () => this.lose()).setAttribute('aria-label', 'Đóng');
     box(el, [29, 26.5, 42, 16.5], 'hourglass');
     box(el, [30, 43, 40, 5], 'revive-title', '+30s');
@@ -915,16 +975,12 @@ export class Journal {
       this.seconds = 30;
       this.revives++;
     };
-    box(el, [13, 50, 33, 7], 'pill blue', '🪙 100', () => this.boost(100, false, '+30 giây', resume));
-    const video = box(el, [50, 50, 36, 7], 'pill green', 'Tiếp tục', () =>
-      this.boost(100, true, '+30 giây', resume),
-    );
-    box(video, [82, -17, 22, 45], 'video-tag', '▶');
-    sprite(
-      box(el, [5, 64, 90, 24], 'offer', 'Gói thợ học việc', () => this.pack(0)),
-      10,
-      [5, 65, 90, 24],
-    );
+    box(el, [13, 50, 33, 7], 'cost', '🪙 100', () => this.boost(100, false, '+30 giây', resume));
+    const reward=box(el,[49,50,39,7],'revive-video','Tiếp tục',()=>
+      this.boost(100,true,'+30 giây',resume));
+    press(reward,'lime-pill','Tiếp tục','',true);
+    reward.setAttribute('aria-description','Xem video thưởng để nhận thêm 30 giây');
+    this.bundle(el,0,[5,64,90,22]);
   }
   private lose() {
     this.host.lost();
@@ -940,11 +996,15 @@ export class Journal {
     this.quest = false;
     const el = this.sheet(14);
     sfx.error();
-    if (this.index) {
-      this.photo(el, this.index, [22, 30, 56, 22]);
-      box(el, [20, 60, 60, 5], 'cream', LEVELS[this.index].device.name.vi);
-    }
-    if (this.infinite) box(el, [32, 66, 36, 5], 'cream', '∞');
+    layer(el,'panels/result',[11,22,78,60]);
+    layer(el,'panels/ribbon-lose',[17,17,66,11]);
+    box(el,[24,18,52,6],'headline white','Hết giờ!');
+    this.photo(el,this.index,[22,30,56,22]);
+    this.drawStars(el,0,52);
+    box(el,[16,59,68,6],'',LEVELS[this.index].device.name.vi);
+    layer(el,'icons/heart',[39,65,11,6],'contain');
+    box(el,[50,65,10,6],'headline',this.infinite?'∞':'−1');
+    box(el,[20,71,60,5],'headline','Thử lại nhé!');
     box(el, [8, 77, 42, 9], '', 'Trang chủ', () => this.diary());
     box(el, [51, 77, 40, 9], '', 'Chơi lại', () => this.play());
   }
@@ -953,13 +1013,18 @@ export class Journal {
     row.setAttribute('aria-label', stars + ' trên 3 sao');
     for (let i = 0; i < 3; i++) {
       const star = box(row, [4 + i * 31, 0, 30, 100], i < stars ? 'star lit' : 'star', '★');
-      star.style.animationDelay = i * 0.11 + 's';
+      star.style.animationDelay = (265+i*74)+'ms';
     }
   }
   win(earned: number, stars = 1) {
     this.earned = earned;
     this.claimed = false;
     const el = this.sheet(12);
+    layer(el,'panels/result',[13,29,74,50]);
+    layer(el,'panels/ribbon-win',[17,21,66,12]);
+    box(el,[23,22,54,6],'headline white','Sửa xong!');
+    this.balance(el,19,14,false);
+    this.balance(el,52,14,true);
     sfx.fanfare();
     for (let i = 0; i < 18; i++) {
       const piece = box(el, [5 + ((i * 37) % 90), 22, 1.6, 1.6], 'confetti');
@@ -981,16 +1046,11 @@ export class Journal {
         el,
         [13, 5, 74, 8],
         'cream',
-        'Thêm sao khi sửa trong 6 phút, không hồi sinh và sai tối đa 2 lần.',
+        'Đạt 3 sao khi sửa trong '+clock(timers[this.index].seconds)+', không hồi sinh và sai tối đa 2 lần.',
       ).style.fontSize = '3.4cqw';
-    this.stat(el, [25, 16.4, 7, 3], 'life', '#fd4655');
-    this.stat(el, [34, 16.4, 13, 3], 'state');
-    this.stat(el, [62, 16.4, 15, 3], 'cash');
-    box(el, [2, 45, 15, 10], '', 'Nhật ký', () => this.diary());
-    box(el, [2, 55, 15, 10], '', 'Chơi lại', () => this.play());
-    box(el, [79, 45, 21, 12], '', 'Gỡ quảng cáo', () => this.removeAds());
-    box(el, [10, 15, 37, 6], '', 'Thêm tim', () => this.life());
-    box(el, [48, 15, 31, 6], '', 'Cửa hàng', () => this.shop());
+    box(el,[1,45,15,8],'side','Nhật ký',()=>this.diary());
+    box(el,[1,54,15,8],'side','Chơi lại',()=>this.play());
+    layer(box(el,[84,45,15,9],'','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[0,0,100,100],'contain');
     const reward = box(el, [10, 74, 38, 10], '', 'Nhận 200 xu', () => {
       if (!this.claimed)
         this.confirm('Nhận thêm 200 xu', () => {
@@ -1052,22 +1112,33 @@ export class Journal {
   private pickSupplies() {
     const el = this.sheet(15);
     this.controls(el);
-    const shelf = box(el, [10.8, 15, 78.4, 20.4], 'supply-shelf');
-    const bins = box(el, [1, 58.9, 98, 7.2], 'supply-shelf lower-stock');
-    const list = box(el, [59, 67, 39, 16.5], 'supply-list');
+    const shelf = box(el,[9,17,82,17.5],'supply-shelf');
+    const bins = box(el,[2,53.8,96,13.8],'supply-shelf lower-stock');
+    const list=box(el,[47,69,51,17.4],'supply-list');
+    const tally=box(list,[8,2,84,20],'ticket-heading');
+    tally.setAttribute('aria-live','polite');
+    layer(list,'panels/clip',[1,-6,10,24],'contain');
+    const totalUnits=this.goods.length;
     const missing = () => this.counts.findIndex((n, i) => n < this.order[i].count);
     const go = () => {
       if (missing() < 0) this.checkout(false);
       else this.toast('Chọn đủ vật tư trên phiếu nhé!');
     };
-    const basket = box(el, [21, 70, 38, 16], '', 'Đến quầy', go);
-    const next = box(el, [44, 88, 49, 7], 'pill green', 'Đến quầy', go);
-    const slots = this.stockSlots(box(basket, [16, -3, 81, 57]), 'stock-bin');
+    const basket = box(el, [2,71,44,15],'shopping-basket','Đến quầy', go);
+    const next = box(el, [40, 88, 56, 8], 'pill green', 'Đến quầy', go);
+    layer(basket,'shop/basket');
+    const slots = this.stockSlots(box(basket, [11,-9,79,57]), 'stock-bin');
+    layer(basket,'shop/basket-front',[7,34,86,66]);
+    const bill=box(el,[40,89,56,7],'basket-total');
+    layer(bill,'icons/coin',[4,12,20,76],'contain');
+    const amount=box(bill,[22,0,76,100],'');
     let start = 0;
     const rows = this.order.map((item, i) => {
-      const mark = box(list, [1, 2 + i * 24, 98, 24]);
-      const tick = box(mark, [2, 8, 15, 84], 'stock-tick');
-      box(mark, [18, 0, 80, 100], 'stock-name', item.label);
+      const height=Math.min(29,73/this.order.length);
+      const mark=box(list,[5,59-(this.order.length/2-i)*height,90,height],'ticket-line');
+      box(mark,[0,5,15,90],'stock-art').style.backgroundImage=supplySprites[item.label];
+      const tick=box(mark,[80,3,20,94],'stock-tick');
+      box(mark,[15,0,65,100],'stock-name',item.label);
       const units = slots.slice(start, start + item.count);
       start += item.count;
       return { mark, tick, units };
@@ -1081,12 +1152,15 @@ export class Journal {
       const pos = (index * 3 + this.index) % 8;
       const button = box(
         pos < 4 ? shelf : bins,
-        pos < 4 ? [1 + 49 * (pos % 2), 2 + 49 * Math.floor(pos / 2), 48, 47] : [0.6 + 24.8 * (pos - 4), 2, 24, 96],
+        [1+24.7*(pos%4),4,23.8,91],
         'supply',
         label,
         () => {
           const item = this.order[i];
           if (!item) {
+            if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+              button.animate?.([{translate:'0'},{translate:'-5%'},{translate:'5%'},{translate:'0'}],{duration:220});
+            sfx.error();
             this.toast(label + ' không có trong phiếu');
             return;
           }
@@ -1102,31 +1176,27 @@ export class Journal {
           sfx.clink();
           refresh();
           const slot = rows[i].units[this.counts[i] - 1];
-          const a = button.getBoundingClientRect(),
-            b = slot.getBoundingClientRect();
-          slot.animate?.(
-            [
-              {
-                transform:
-                  'translate(' +
-                  (a.left + a.width / 2 - b.left - b.width / 2) +
-                  'px,' +
-                  (a.top + a.height / 2 - b.top - b.height / 2) +
-                  'px) scale(1.6) rotate(-18deg)',
-              },
-              { transform: 'none' },
-            ],
-            { duration: 380, easing: 'cubic-bezier(.35,.05,.35,1)' },
-          );
+          if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+          const a=art.getBoundingClientRect(),b=slot.getBoundingClientRect();
+          const dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2;
+          slot.animate?.([
+            {transform:`translate(${dx}px,${dy}px) scale(1.55) rotate(-10deg)`},
+            {transform:`translate(${dx*.48}px,${dy*.75-32}px) scale(1.75) rotate(14deg)`,offset:.42},
+            {transform:'translateY(6%) scale(.9)',offset:.86},
+            {transform:'none'}
+          ],{duration:440,easing:'cubic-bezier(.3,.03,.45,1)'});
+          basket.animate?.([{scale:'1'},{scale:'1.04 .93'},{scale:'1'}],{duration:220,delay:325});
         },
       );
-      const art = box(button, [12, 25, 76, 75], 'stock-art');
+      const art = box(button,[6,4,88,59],'stock-art');
       art.style.backgroundImage = supplySprites[label];
-      box(button, [4, -1, 92, 32], 'stock-tag', label);
+      box(button,[1,63,98,36],'stock-tag',label);
       buttons.push(button as HTMLButtonElement);
     });
     const available = (label: string) => buttons.find((button) => button.getAttribute('aria-label') === label);
-    box(el, [43, 49, 15, 7], '', 'Cuộn thiếc trên kệ', () => available('Thiếc hàn')?.click());
+    if(this.order.some(item=>item.label==='Thiếc hàn'))
+      box(el,[43,49,15,5],'','Cuộn thiếc trên kệ',()=>available('Thiếc hàn')?.click());
+
     const refresh = () => {
       const pending = missing();
       for (const button of buttons) {
@@ -1140,6 +1210,10 @@ export class Journal {
         tick.textContent = n === total ? '✓' : n + '/' + total;
         units.forEach((unit, j) => (unit.style.display = j < n ? 'flex' : 'none'));
       });
+      const count=this.counts.reduce((a,b)=>a+b,0);
+      tally.textContent='Phiếu vật tư · '+count+'/'+totalUnits;
+      amount.textContent='Giỏ hàng · '+this.order.reduce((n,item,i)=>n+this.counts[i]*item.unit,0)+' xu';
+      bill.style.display=pending<0?'none':'flex';
       next.style.display = pending < 0 ? 'flex' : 'none';
       if (pending < 0) {
         next.dataset.next = '1';
@@ -1152,9 +1226,9 @@ export class Journal {
 
   private unload(el: HTMLElement) {
     const goods = this.goods;
-    const table = box(el, [35, 48.5, 46, 7.3], 'counter-mat');
-    box(el, [23, 63, 54, 10.5], 'basket-lining');
-    const message = box(el, [7, 56.7, 86, 5], 'counter-note');
+    const table = box(el, [23,45.5,60,11],'counter-mat');
+
+    const message = box(el, [11,57,78,4.5],'counter-note');
     const pay = box(el, [42, 88, 53, 7], 'pill green', 'Xem hóa đơn', () => {
       if (this.placed.size === goods.length) this.checkout(true);
     });
@@ -1174,14 +1248,33 @@ export class Journal {
       const finish = (drop: boolean) => {
         if (held !== i) return;
         held = null;
+        this.cancelStockDrag=undefined;
+        const before=node.getBoundingClientRect();
         pointer = -1;
         node.classList.remove('held');
         node.style.transform = '';
         table.classList.remove('accept');
-        if (!drop || el.inert || !el.isConnected) return;
+        if (!drop || el.inert || !el.isConnected) {
+          if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && el.isConnected){
+            const origin=node.getBoundingClientRect();
+            node.animate?.([{transform:`translate(${before.left-origin.left}px,${before.top-origin.top}px)`},{transform:'none'}],
+              {duration:220,easing:'cubic-bezier(.22,.86,.28,1.22)'});
+          }
+          return;
+        }
         this.placed.add(i);
-        sfx.clink();
         refresh();
+        if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+          const slot=slots[i],dest=slot.getBoundingClientRect();
+          slot.animate?.([
+            {transform:`translate(${before.left-dest.left+(before.width-dest.width)/2}px,${before.top-dest.top+(before.height-dest.height)/2}px) scale(1.2)`},
+            {transform:'scale(.92)',offset:.72},{transform:'none'}
+          ],{duration:240,easing:'ease-out'});
+          el.querySelector<HTMLElement>('.cashier-holder')?.animate?.([
+            {rotate:'0deg'},{rotate:'2deg',translate:'0 .48cqh',offset:.42},{rotate:'0deg'}
+          ],{duration:360,easing:'ease-out'});
+        }
+        sfx.clink();
         if (this.placed.size === goods.length) this.shopHeart(el,75,43);
       };
       node.onpointerdown = (e) => {
@@ -1191,6 +1284,7 @@ export class Journal {
         pointer = e.pointerId;
         node.setPointerCapture(pointer);
         held = i;
+        this.cancelStockDrag=()=>finish(false);
         node.classList.add('held');
         node.classList.remove('pulse');
         table.classList.add('accept');
@@ -1211,7 +1305,7 @@ export class Journal {
         const r = el.getBoundingClientRect();
         const dx = (e.clientX - r.left) / r.width,
           dy = (e.clientY - r.top) / r.height;
-        finish(dx > 0.04 && dx < 0.96 && dy > 0.46 && dy < 0.57);
+        finish(dx > 0.12 && dx < 0.94 && dy > 0.425 && dy < 0.58);
       };
       node.onlostpointercapture = node.onpointercancel = () => finish(false);
       node.onkeydown = (e) => {
@@ -1223,6 +1317,7 @@ export class Journal {
       };
       return node;
     });
+    layer(el,'shop/basket-front',[20,72,60,13]);
     const refresh = () => {
       slots.forEach((slot, i) => (slot.style.display = this.placed.has(i) ? 'flex' : 'none'));
       const pending = nodes.findIndex((_, i) => !this.placed.has(i));
@@ -1247,20 +1342,22 @@ export class Journal {
     if (!receipt) return this.unload(el);
     const price = this.order.reduce((sum, line) => sum + line.unit * line.count, 0);
     if (this.suspendedBench) {
-      const summary = box(el, [11, 30, 78, 27.2], 'invoice');
-      box(summary, [0, 1, 100, 16], 'invoice-head', 'Vật tư · ' + LEVELS[this.index].device.name.vi);
-      const goods = this.goods;
-      const h = 60 / goods.length;
-      goods.forEach((item, i) => {
-        const row = box(summary, [1, 18 + i * h, 98, h], 'receipt-unit');
-        box(row, [0, 0, 12, 100], 'stock-art').style.backgroundImage = supplySprites[item.label];
-        box(row, [13, 0, 56, 100], '', item.label);
-        box(row, [70, 0, 29, 100], '', item.unit + ' xu');
+      const summary=box(el,[7,19,86,52],'invoice');
+      layer(summary,'panels/clip',[5,-4,10,13],'contain');
+      box(summary,[13,2,74,10],'invoice-head','Phiếu thanh toán');
+      box(summary,[5,12,90,7],'invoice-device',LEVELS[this.index].device.name.vi);
+      const goods=this.goods;
+      const h=Math.min(11,54/goods.length);
+      goods.forEach((item,i)=>{
+        const row=box(summary,[5,47+(i-goods.length/2)*h,90,h],'receipt-unit');
+        box(row,[0,5,14,90],'stock-art').style.backgroundImage=supplySprites[item.label];
+        box(row,[15,0,58,100],'stock-name',item.label);
+        box(row,[74,0,26,100],'unit-price',item.unit+' xu');
       });
-      box(summary, [0, 79, 100, 20], 'invoice-total', 'Trừ vào tiền công · ' + price + ' xu');
-      box(el, [20, 70, 60, 10], 'pill', 'Tiền công còn ' + (LEVELS[this.index].pay - price) + ' xu');
+      box(summary,[6,76,88,10],'invoice-total','Chi phí vật tư · '+price+' xu');
+      box(summary,[6,86,88,10],'invoice-net','Tiền công còn '+(LEVELS[this.index].pay-price)+' xu');
     }
-    const confirm = box(el, [24, 57, 52, 7], '', 'Xác nhận', () => {
+    const confirm=box(el,[19,72,62,9],'','Xác nhận',()=>{
       if (this.suspendedBench) {
         const bench = this.suspendedBench;
         this.suspendedBench = null;
@@ -1275,6 +1372,6 @@ export class Journal {
       }
     });
     confirm.dataset.next = '1';
-    box(el, [29, 84, 42, 5], 'pill', 'Về quầy', () => this.checkout(false));
+    box(el, [39,86,54,7],'pill','Về quầy', () => this.checkout(false));
   }
 }

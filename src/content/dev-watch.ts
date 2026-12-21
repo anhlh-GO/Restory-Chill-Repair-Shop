@@ -54,11 +54,11 @@ function casePts(): Pts {
   const out: Pts = [];
   for (let i = 0; i < 144; i++) {
     const a = (i / 144) * Math.PI * 2;
-    let r = R;
+    let r = R * (1 + .049 * (1 - Math.cos(4*a)));
     for (const l of LUGS) {
       let d = Math.abs(a - l) % (Math.PI * 2);
       if (d > Math.PI) d = Math.PI * 2 - d;
-      r += 12 * Math.exp(-((d / 0.15) ** 4));
+      r += 9 * Math.exp(-((d / 0.20) ** 4));
     }
     out.push([Math.cos(a) * r, CY + Math.sin(a) * r]);
   }
@@ -319,7 +319,7 @@ function strap(id: string, tail: boolean): PartDef {
 
 // ---------------- back: optical sensor plate, battery, main board ----------------
 
-const SCREWS: [number, number][] = [[-29, CY - 29], [29, CY - 29], [-29, CY + 29], [29, CY + 29]];
+const SCREWS: [number, number][] = [[-26, CY - 26], [26, CY - 26], [-26, CY + 26], [26, CY + 26]];
 const BACK = ellPath(0, 0, 46, 46);
 const backDef: PartDef = {
   id: 'back', name: { en: 'Sensor Back', vi: 'Nắp cảm biến' }, side: 'B', z: 8, x: 0, y: CY, w: 92, h: 92, icon: '💚',

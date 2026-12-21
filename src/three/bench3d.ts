@@ -1,3 +1,4 @@
+import { mountPoint,mountAngle,mountPart } from './mount';
 import { handTool, type Wand } from './handTools';
 // Keeps the 3D models of one workbench in sync with the game state and
 // renders them in two passes (behind / in front of the 2D overlays).
@@ -5,7 +6,7 @@ import { handTool, type Wand } from './handTools';
 import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass,renderOnly, disposeObject } from './stage';
 import { animate, ease, follow } from '../core/tween';
 import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, makeBrush, makeSponge, makeCloth, type Stack } from './models';
-import { makeMat, makeLamp, makePenCup, makeFrame, makeMug, woodTexture, artTex } from './props';
+import { makeMat, makePenCup, makeFrame, makeMug, woodTexture, artTex } from './props';
 import { skin } from '../content/skins';
 import { view } from '../core/view';
 import { rng } from '../core/draw';
@@ -17,7 +18,7 @@ import { DoneFx } from './donefx';
 
 /** Workbench upgrades: cutting mat, lamp, desk wood (index = tier). */
 const MAT_COLORS = ['#389775', '#2f7a5e', '#2f7a5e', '#2a6a5a'];
-const LAMP_COLORS = [0x2c3a5c, 0x2c3a5c, 0xb8893a, 0xb8893a];
+
 const WOOD_COLORS = ['#6e4630', '#6e4630', '#6e4630', '#4a2c1e'];
 
 const v = new THREE.Vector3();
@@ -111,6 +112,9 @@ export class Bench3D {
 
   /** Free orientation of the gadget (trackball), identity = front up, as it came out of the box. */
   orient = new THREE.Quaternion();
+  private opening = 0;
+  private lightLevel=0;
+  private get swivel(){return this.opening||0;}
   /** Height of the front stack above the base bottom, and of the back stack below it. */
   private deviceBounds=new THREE.Box3();
   fTop = 0;
@@ -142,10 +146,14 @@ export class Bench3D {
       const m=this.models.get(p)!;
       const box=m.trayBox.clone();
       if(m.cordIn)box.expandByObject(m.cordIn);
-      const sign=this.mirrored(p)?-1:1;
+      if(p.def.pitch)box.applyMatrix4(new THREE.Matrix4().makeRotationX(p.def.pitch));
+        const sign=this.mirrored(p)?-1:1;
       const st=this.stack(p);
       for(const corner of [box.min,box.max]){
-        bounds.expandByPoint(v.set(sign*(p.def.x+corner.x),sign*(st.elev+corner.y),p.def.y+corner.z));
+        if(p.def.joint){
+          for(const y of [box.min.y,box.max.y])for(const open of [0,1])
+            bounds.expandByPoint(mountPoint(v.set(sign*(p.def.x+corner.x),sign*(st.elev+y),p.def.y+corner.z),p.def,open));
+        }else bounds.expandByPoint(v.set(sign*(p.def.x+corner.x),sign*(st.elev+corner.y),p.def.y+corner.z));
       }
     }
   }
@@ -210,8 +218,9 @@ export class Bench3D {
     const st = this.stack(p);
     const top = st.top + (p === this.b.screw ? this.b.screwFeed : 0);
     const backOfBase = this.b.L.device.hasBack && p.def.z === 0 && this.b.viewSide === 'B';
-    if (this.mirrored(p) || backOfBase) return out.set(-p.def.x, -top, p.def.y);
-    return out.set(p.def.x, top, p.def.y);
+    if (this.mirrored(p) || backOfBase) return mountPoint(out.set(-p.def.x, -top, p.def.y),p.def,this.swivel);
+    if(p.def.pitch)return out.set(p.def.x,st.elev+Math.cos(p.def.pitch)*st.thick,p.def.y+Math.sin(p.def.pitch)*st.thick);
+    return mountPoint(out.set(p.def.x, top, p.def.y),p.def,this.swivel);
   }
 
   /** Screen point over the middle of a part's outer face, as the gadget is posed now. */
@@ -302,8 +311,9 @@ export class Bench3D {
       m.group.rotation.set(0, -wig, Math.PI);
     } else {
       m.group.position.set(p.def.x, height, p.def.y);
-      m.group.rotation.set(0, wig, 0);
+      m.group.rotation.set(p.def.pitch??0, wig, 0);
     }
+    mountPart(m.group,p.def,this.swivel);
     if (b.L.device.id === 'fan' && p.def.id === 'rotor' && b.power > 0) {
       // Integrate the motor speed as it spins up under the fixed cage.
       const t = b.powerTime;
@@ -365,6 +375,7 @@ export class Bench3D {
     // pointer while the normal turns, including on the back of a gadget.
     if (p.seated > 0) {
       qa.copy(this.orient);
+      if(p.def.joint)qa.multiply(qb.setFromAxisAngle(Z,mountAngle(p.def,this.swivel)));
       if (this.mirrored(p)) qa.multiply(qb.setFromAxisAngle(Z, Math.PI));
       m.group.quaternion.slerp(qa, p.seated);
     }
@@ -495,7 +506,7 @@ export class Bench3D {
     if (this.b.host.journal) return;
     put(makePenCup(), 30 * U, my + 100 * U, U * 1.25, 0.6);
     put(makeFrame(), W / 2 - 40 * U, top + 40 * U, U * 1.1, -0.15);
-    put(makeLamp(LAMP_COLORS[tier]), W - 26 * U, my + 78 * U, U * 1.3, -0.55);
+
     put(makeMug(), W - 36 * U, H - 58 * U, U * 1.2, 2.2);
   }
 
@@ -506,6 +517,11 @@ export class Bench3D {
     if (!this.ok) return;
     const b = this.b;
     this.dt = Math.max(0, b.time - this.motionTime);
+    if(b.L.device.id==='headphones'&&!b.driver.busy){
+      const open=b.parts.some(p=>p.state!=='in')||b.drag.kind==='spin';
+      this.opening+=(Number(open)-this.opening)*follow(6,this.dt);
+    }
+    this.lightLevel+=(Number(b.lightOn)-this.lightLevel)*follow(11,this.dt);
     this.motionTime = b.time;
     const { W, H, U, dpr } = view;
     resizeStage(W, H, dpr);
@@ -551,7 +567,7 @@ export class Bench3D {
       || b.flying.length > 0 || b.parts.some((p) => p.anim || p.wig > 0 || p.pop > 0)
       || b.phase === 'done' || b.shake > 0;
     this.shadowTick = (this.shadowTick + 1) % 10;
-    renderPass(c, objs, W, H, { ground: false, shadows: moving || this.shadowTick === 0 });
+    renderPass(c, objs, W, H, { workLight:this.lightLevel, ground: false, shadows: moving || this.shadowTick === 0 });
   }
   shadowTick = 0;
 
@@ -577,7 +593,7 @@ export class Bench3D {
       m.group.updateMatrixWorld(true);
       if (p.dirt) this.cleanTools(p, m, objs);
     }
-    renderPass(c, objs, W, H, { shadows: false });
+    renderPass(c, objs, W, H, { workLight:this.lightLevel, shadows: false });
   }
 
   private suds?: THREE.InstancedMesh;
@@ -696,7 +712,7 @@ export class Bench3D {
     this.toolImages.set(tool,out);return out;
   }
   drawLifted(c:CanvasRenderingContext2D){
-    if(this.lifted)renderPass(c,[this.lifted],view.W,view.H,{ground:false,shadows:false});
+    if(this.lifted)renderPass(c,[this.lifted],view.W,view.H,{workLight:this.lightLevel,ground:false,shadows:false});
     this.lifted=undefined;
   }
   private wands=new Map<Wand,THREE.Group>();
@@ -715,7 +731,7 @@ export class Bench3D {
   drawIron(c:CanvasRenderingContext2D,x:number,y:number,angle:number,hot:boolean){
     const {W,H,U}=view;
     const iron=this.wand('iron',x,y,angle,18*U,U*.98,hot);
-    renderPass(c,[iron],W,H,{ground:false,shadows:false});
+    renderPass(c,[iron],W,H,{workLight:this.lightLevel,ground:false,shadows:false});
   }
 
   private cleanTools(p: RT, m: PartModel, objs: THREE.Object3D[]) {
@@ -887,7 +903,7 @@ export class Bench3D {
     let tipY = 3 * s;
     if (b.screw) {
       // Follow the actual bit axis, even when the player tipped the housing.
-      const axis = this.driverAxis.copy(UP).applyQuaternion(this.orient);
+      const axis = this.driverAxis.copy(UP).applyAxisAngle(Z,mountAngle(b.screw.def,this.swivel)).applyQuaternion(this.orient);
       if (this.mirrored(b.screw)) axis.negate();
       if (axis.dot(TO_CAMERA) < 0) axis.copy(UP);
       this.heldTip = this.topWorldY(b.screw) + (1 - d.stand) * 8 * s;

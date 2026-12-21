@@ -145,16 +145,48 @@ for (const [index, level] of LEVELS.entries()) {
       const f = profileFor(def, () => r);
       const steps = recipeFor(def, { has: { dust: f.dust > 0, grime: f.grime > 0, prints: f.prints > 0 } });
       if (def.dryOnly || def.mat === 'pcb')
-        assert.deepEqual(
-          steps.map((t) => t.act),
-          ['brush', 'air'],
-        );
-      if (f.grime > 0) assert(steps[0].act === 'foam' && steps[1].act === 'scrub');
+        assert(steps.every(s=>['brush','air'].includes(s.act)) && steps.at(-1).until===undefined);
+      if (f.grime > 0 && steps.some(s=>s.act==='detail')) {
+        assert.deepEqual(steps.slice(-3).map(s=>s.act),['mist','detail','wipe']);
+      } else if (f.grime > 0) {
+        const start=steps.findIndex(s=>s.act==='foam');
+        assert(start>=0 && steps[start+1].act==='scrub' && steps.slice(start+2).some(s=>['wipe','rinse'].includes(s.act)));
+      }
       assert(steps.length);
       tested++;
     }
   }
-  for (const spec of [level.puzzle, ...(level.tasks ?? []).map((t) => t.puzzle)]) {
+  for (const spec of [
+    level.puzzle,
+    ...(level.tasks ?? []).map((t) => t.puzzle),
+    ...Object.values(level.finishing ?? {}),
+  ]) {
+    if (spec.kind === 'insulate') {
+      for (const dir of [1, -1]) {
+        let wins = 0;
+        const mini = new Minigame(spec, { tutorial: false, onWin: () => wins++ });
+        const b = mini.board(),
+          g = mini.game;
+        g.down(0, 0, b);
+        g.up(b.w, b.h, b);
+        assert.equal(g.progress(), 0);
+        for (let i = 0; i < spec.count; i++) {
+          const x = b.x + b.w * (0.42 + ((i * 7 + spec.seed) % 5) * 0.04),
+            y = b.y + (b.h * (i + 1)) / (spec.count + 1);
+          g.down(x - dir * 0.19 * b.w, y, b);
+          g.move(x, y, b);
+          g.cancel();
+          g.up(x + dir * 0.19 * b.w, y, b);
+          assert(!g.solved());
+          g.draw(drawStub, b, 0);
+          g.down(x, y, b);
+          g.up(x + dir * 0.19 * b.w, y, b);
+          assert.equal(g.progress(), (i + 1) / spec.count);
+        }
+        for (let j = 0; j < 75; j++) mini.update(1 / 60);
+        assert.equal(wins, 1);
+      }
+    }
     if (spec.kind === 'fault') testFault(spec.special);
     if (spec.kind === 'solder') {
       solderLevels.add(index + 1);
@@ -308,3 +340,28 @@ console.log(
 console.log('PASS service controls', counts);
 
 console.log('PASS cleaning recipes', tested);
+
+// Use only hints and touch coordinates to solve the coupled controls.
+const {calibration}=load('src/scenes/calibration.ts');
+const variants=new Set();
+for(const level of LEVELS){
+  for(const spec of Object.values(level.finishing??{})){
+    if(!spec.calibration)continue;
+    variants.add(spec.calibration);
+    for(const w of [255,320,440]){
+      const b={x:14,y:180,w,h:w*.86};
+      const game=calibration(spec.calibration,spec.seed);
+      assert(!game.solved());
+      for(let i=0;i<10 && !game.solved();i++){
+        let pt;
+        game.hint({save:noop,restore:noop,beginPath:noop,stroke:noop,arc:(x,y)=>{pt=[x,y]}},b,i);
+        assert(pt);
+        game.down(...pt,b);
+        for(let frame=0;frame<30;frame++)game.update(1/60,b);
+      }
+      assert(game.solved() && game.progress()===1,spec.calibration);
+    }
+  }
+}
+assert.equal(variants.size,3);
+console.log('PASS calibration', ...variants);

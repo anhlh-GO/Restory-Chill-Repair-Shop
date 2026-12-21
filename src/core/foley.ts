@@ -41,6 +41,7 @@ function impact(a: AudioContext, surface: Surface): AudioBuffer {
 // Centre frequency, resonance, gain and how long to bridge gaps between
 // pointer events. A wet sponge is darker than bristles or an atomiser.
 const TOOLS: Record<Act, [number, number, number, number]> = {
+  detail: [1520, .94, .18, .061],
   brush: [2950, 1.05, .15, .052],
   scrub: [980, .77, .22, .057],
   wipe: [1260, .61, .14, .06],
@@ -172,7 +173,7 @@ export class Foley {
     v.motor?.stop(t + bridge + .16);
     if (t < v.detail) return;
     v.detail = t + .065 + Math.random() * .105;
-    if (act === 'foam' || act === 'scrub' || act === 'rinse') {
+    if (act === 'detail' || act === 'foam' || act === 'scrub' || act === 'rinse') {
       const f = (act === 'rinse' ? 970 : 490) * (.75 + Math.random());
       this.tone(f, .043, .045, 0, f * 1.8);
     } else if (act === 'brush') {

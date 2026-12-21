@@ -14,7 +14,7 @@ const ORANGE = '#f0782e';
 const SANS = '"Helvetica Neue", Arial, sans-serif';
 
 const BW = 200, BH = 280;
-const BODY = rrPath(0, 0, BW, BH, 20);
+const BODY = shapeFrom(roundedPts([[-100,-140,14],[100,-140,14],[100,110,20],[78,140,12],[-72,140,15],[-100,117,18]]));
 const BODY_IN = rrPath(0, 0, 182, 262, 13);
 
 // the tape sits in the upper half of the front well, the door's window over it

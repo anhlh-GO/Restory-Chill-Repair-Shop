@@ -3,7 +3,7 @@
 // sculpted keycap. Under them a brass plate full of cream switches, a black PCB
 // with hot-swap sockets, and a little USB-C daughterboard. One face.
 
-import { type C, type Pts, shade, rrc, rrPath, rng, shapeFrom } from '../core/draw';
+import { type C, type Pts, shade, rrc, rrPath, rng, roundedPts, shapeFrom } from '../core/draw';
 import { type DeviceDef, type PartDef, type Bump, screw } from './device';
 import { pcb, boss } from './kit';
 
@@ -141,7 +141,7 @@ function keyRow(id: string, name: { en: string; vi: string }, keys: Key[], extra
 // ---------------- case: oiled walnut tub ----------------
 
 const CW = 306, CH = 126;
-const CASE = rrPath(0, 0, CW, CH, 12);
+const CASE = shapeFrom(roundedPts([[-153,-63,9],[153,-63,9],[153,50,8],[133,69,11],[-133,69,11],[-153,50,8]]));
 const CASE_IN = rrPath(0, 0, CW - 24, CH - 24, 5);
 const USB_X = 96;
 

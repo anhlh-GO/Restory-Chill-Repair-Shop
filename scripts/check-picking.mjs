@@ -141,7 +141,7 @@ let rimCount = 0,
 g.trayPivot = new THREE.Vector3();
 g.ok = true;
 const bench = Object.create(bmodule.Bench.prototype);
-Object.assign(bench, { g3: g, host: { journal: true }, time: 0, trayLayout: new Map() });
+Object.assign(bench, { g3: g, host: {}, time: 0, trayLayout: new Map() });
 g.b = bench;
 for (const reverse of [false, true]) {
   bench.phase = reverse ? 'rebuild' : 'apart';

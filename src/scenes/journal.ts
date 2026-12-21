@@ -20,7 +20,6 @@ type Host = {
   start: (index: number) => void;
   home: Action;
   lost: Action;
-  legacy: (kind: 'settings' | 'reno' | 'results') => void;
 };
 const key = 'restory_journal_v1';
 const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, free: 0 });
@@ -101,7 +100,6 @@ export class Journal {
   private refresh: Action = () => {};
   private lastSecond = -1;
   private layers: HTMLElement[] = [];
-  private legacy = false;
   private earned = 0;
   private claimed = false;
   private notice?: HTMLElement;
@@ -130,7 +128,7 @@ export class Journal {
     } catch {}
     this.regen();
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || this.legacy || this.waiting) return;
+      if (e.key !== 'Escape' || this.waiting) return;
       if (this.layers.at(-1)?.classList.contains('revive')) this.lose();
       else if (this.layers.length) this.pop();
       else if (this.screen === 8 || this.quest) this.pause();
@@ -166,7 +164,7 @@ export class Journal {
     return this.data.unlimited > Date.now();
   }
   get blocking() {
-    return (this.screen !== -1 && this.screen !== 8) || this.layers.length > 0 || this.legacy;
+    return (this.screen !== -1 && this.screen !== 8) || this.layers.length > 0;
   }
   get active() {
     return this.screen !== -1 || this.layers.length > 0;
@@ -181,7 +179,6 @@ export class Journal {
       this.layers = [];
       this.screen = id;
       this.refresh = () => {};
-      this.legacy = false;
       this.root.hidden = false;
     }
     const el = document.createElement('div');
@@ -230,13 +227,6 @@ export class Journal {
     const el = (this.notice = box(this.root, [9, 76, 82, 7], 'notice', text));
     el.setAttribute('role', 'status');
     setTimeout(() => el.remove(), 2100);
-  }
-  syncLegacy(open: boolean) {
-    if (this.legacy && !open) {
-      this.legacy = false;
-      this.root.hidden = false;
-      this.stats();
-    }
   }
   private stats() {
     this.root.querySelectorAll<HTMLElement>('[data-stat]').forEach((el) => {
@@ -804,11 +794,6 @@ export class Journal {
     };
     updateToggle();
   }
-  studioLight(bench:Bench){
-    const el=this.sheet(-1);
-    el.className='sheet hud';
-    installLight(el,bench);
-  }
   repair(bench: Bench) {
     this.bench = bench;
     const el = this.sheet(8);
@@ -941,7 +926,7 @@ export class Journal {
       this.regen();
       this.stats();
     }
-    if ((this.screen !== 8 && !this.quest) || this.layers.length || this.legacy) return;
+    if ((this.screen !== 8 && !this.quest) || this.layers.length) return;
     if(this.bench && !this.bench.lightStarted)return;
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
@@ -978,7 +963,6 @@ export class Journal {
     box(el, [13, 50, 33, 7], 'cost', '🪙 100', () => this.boost(100, false, '+30 giây', resume));
     const reward=box(el,[49,50,39,7],'revive-video','Tiếp tục',()=>
       this.boost(100,true,'+30 giây',resume));
-    press(reward,'lime-pill','Tiếp tục','',true);
     reward.setAttribute('aria-description','Xem video thưởng để nhận thêm 30 giây');
     this.bundle(el,0,[5,64,90,22]);
   }
@@ -1364,8 +1348,7 @@ export class Journal {
         this.quest = false;
         this.supplyCost = price;
         for (const line of this.order) bench.materials.set(line.partId, line.label + ' × ' + line.count);
-        if (bench.host.journal) this.repair(bench);
-        else this.sheet(-1).remove();
+        this.repair(bench);
         sfx.cash();
         this.toast('Đã nhận vật tư · Tiếp tục sửa máy');
         return;

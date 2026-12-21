@@ -6,7 +6,7 @@ import { handTool, type Wand } from './handTools';
 import { THREE, TILT, initStage, resizeStage, toWorld, toScreen, rayAt, renderPass,renderOnly, disposeObject } from './stage';
 import { animate, ease, follow } from '../core/tween';
 import { PartModel, computeStacks, makeScrewdriver, makeDish, makeScrewMesh, makeBrush, makeSponge, makeCloth, type Stack } from './models';
-import { makeMat, makePenCup, makeFrame, makeMug, woodTexture, artTex } from './props';
+import { makeMat, woodTexture, artTex } from './props';
 import { skin } from '../content/skins';
 import { view } from '../core/view';
 import { rng } from '../core/draw';
@@ -480,7 +480,7 @@ export class Bench3D {
     wood.receiveShadow = true;
     g.add(wood);
     // the mat: its far edge under screen row `my`, running past the bottom of the screen
-    const my = this.b.host.journal ? H*.148 : top+58*U;
+    const my = H*.148;
     const far = toWorld(18 * U, my, 0, new THREE.Vector3());
     const near = toWorld(W / 2, H*.845, 0, new THREE.Vector3());
     const mw = Math.abs(far.x) * 2, md = near.z - far.z;
@@ -496,18 +496,6 @@ export class Bench3D {
       surface.depthWrite = false;
     }
     g.add(mat);
-    const put = (o: THREE.Object3D, sx: number, sy: number, sc: number, ry = 0) => {
-      toWorld(sx, sy, 0, v);
-      o.position.set(v.x, 0, v.z);
-      o.scale.setScalar(sc);
-      o.rotation.y = ry;
-      g.add(o);
-    };
-    if (this.b.host.journal) return;
-    put(makePenCup(), 30 * U, my + 100 * U, U * 1.25, 0.6);
-    put(makeFrame(), W / 2 - 40 * U, top + 40 * U, U * 1.1, -0.15);
-
-    put(makeMug(), W - 36 * U, H - 58 * U, U * 1.2, 2.2);
   }
 
   // ---------------- passes ----------------

@@ -9,7 +9,7 @@ import { t, tr } from '../core/i18n';
 import type { Level, PuzzleSpec } from '../content/story';
 import type { PartDef, DrawState } from '../content/device';
 import { SCREW_R } from '../content/device';
-import { drawMat, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCloth, drawCash, drawNotepad, drawGear, drawBulbBtn, badge } from './desk';
+import { drawMat, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCloth, badge } from './desk';
 import { makeGrime, apply, measure, clearAll, clearLayer, drawGrime, worstFor, type GrimeFace, type Layer } from './grime';
 import { CLEAN_GOAL, profileFor, recipeFor, stepDone, stepStart, stepProgress, stepKeys, drawSprayTool, type Step, type ToolArt } from './clean';
 import { Minigame } from './minigames';
@@ -60,16 +60,12 @@ export interface RT {
 }
 
 export interface BenchHost {
-  money(): number;
-  spend(n: number): void;
   tutorial: boolean;
   delayedAssembly?: boolean;
   onDisassembled(): void;
   needsSupplies?: boolean;
   onComplete(): void;
-  journal?: boolean;
-  openSettings(): void;
-  cashPulse(): number;
+
 }
 
 interface Drag {
@@ -127,14 +123,12 @@ export class Bench {
   private showAssemblyGuide(p:RT){
     return !this.host.delayedAssembly || ((this.assemblyWait>=7 || this.hintT>0) && p===this.guidedPart);
   }
-  bulbPress = 0;
   power = 0;
   powerTime = 0;
   doneBtn = 0;
   doneBtnDown = false;
   listOpen = 0;
   listShown = false;
-  notePulse = 0;
   dishScrews = 0;
   mini: Minigame | null = null;
 
@@ -205,7 +199,6 @@ export class Bench {
     this.resetDriver();
     this.g3 = new Bench3D(this);
     this.g3.syncDevice();
-    this.notePulse = 1;
     sfx.place(level.device.parts[0].mat);
     if (host.tutorial && level.device.hasBack) wait(0.5, () => toast(t('spinHint'), view.W / 2, view.H * 0.64, 14 * view.U, 2.4));
   }
@@ -304,7 +297,7 @@ export class Bench {
   get zoomTarget() { return this.focus ? this.cleanTarget : this.deviceTarget; }
   get zooming() { return this.deviceTarget !== this.deviceZoom; }
   get canZoom() {
-    return this.host.journal && !this.mini && !this.repairTransition && !this.listShown && this.phase !== 'done'
+    return !this.mini && !this.repairTransition && !this.listShown && this.phase !== 'done'
       && !this.driver.busy && (!this.focus || !!this.focus.dirt);
   }
   setZoom(value: number) {
@@ -350,15 +343,10 @@ export class Bench {
   get baseScale(): number {
     const { W, H, U } = view;
     const d = this.L.device;
-    if (this.host.journal) return Math.min(W * .76 / d.w, H * .35 / d.h, U * 1.4);
-    return Math.min((W * 0.84) / d.w, (H * 0.39) / d.h, U * 1.4);
+    return Math.min(W * .76 / d.w, H * .35 / d.h, U * 1.4);
   }
   get center(): { x: number; y: number } {
-    const { W, H, U } = view;
-    if (this.host.journal) return { x: W / 2, y: H * .325 };
-    const top = view.top + 92 * U;
-    const bottom = H * 0.57;
-    return { x: W / 2, y: (top + bottom) / 2 + 6 * U };
+    return { x: view.W / 2, y: view.H * .325 };
   }
   // Reserve a place for every part before the first removal. Tray coordinates
   // are relative to the canvas below the HUD, not the entire phone screen.
@@ -429,11 +417,11 @@ export class Bench {
     }
     return result;
   }
-  dishPos() { const { H, U } = view; return { x: view.W*.16, y: this.host.journal?H*.075:view.top+138*U, r: 38 * U }; }
+  dishPos() { const { H, U } = view; return { x: view.W*.16, y: H*.075, r: 38 * U }; }
   driverRest() { const { W, H, U } = view; return { x: W*.53, y: H*.915, ang: .08 }; }
   /** Where the cleaning tool waits: beside the part, clear of the dirt chips and the tool buttons. */
   toolRest() { const { W, H, U } = view; return { x: W - 58 * U, y: H * 0.69 }; }
-  focusPos() { const { W, H } = view; return { x: W / 2, y: H * (this.host.journal ? .35 : .43) }; }
+  focusPos() { const { W, H } = view; return { x: W / 2, y: H * .35 }; }
   focusSc(rt: RT) { return this.focusBase(rt) * this.cleanZoom; }
   focusBase(rt: RT): number {
     const { W, H, U } = view;
@@ -517,9 +505,7 @@ export class Bench {
       dg.rt.x += (dg.tx - dg.rt.x) * k;
       dg.rt.y += (dg.ty - dg.rt.y) * k;
     }
-    this.bulbPress = Math.max(0, this.bulbPress - dt * 5);
     this.listOpen += ((this.listShown ? 1 : 0) - this.listOpen) * follow(15, dt);
-    this.notePulse = Math.max(0, this.notePulse - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 4);
     for (const p of this.parts) {
       p.wig = Math.max(0, p.wig - dt * 3);
@@ -657,12 +643,10 @@ export class Bench {
 
   /** A repair or a cleaning just finished: move on once nothing is left (taking apart moves on by itself). */
   afterJob(): void {
-    this.notePulse = 1;
     if (this.phase === 'repair' && !this.hasWork() && !this.focus && !this.mini) this.advance();
   }
 
   advance(): void {
-    this.notePulse = 1;
     this.idle = 0;
     if (this.phase === 'apart') {
       this.phase = this.hasWork() ? 'repair' : 'rebuild';
@@ -756,7 +740,6 @@ export class Bench {
     this.drawUI(c);
     c.restore();
     if (this.mini) this.mini.draw(c);
-    this.drawBulb(c);
   }
 
   drawUI(c: C): void {
@@ -988,7 +971,6 @@ export class Bench {
     this.drawHints(c);
     c.restore();
     if (this.mini) this.mini.draw(c);
-    this.drawBulb(c);
   }
 
   /** Local device clock. The first flash and toast ejection match the
@@ -1187,17 +1169,8 @@ export class Bench {
   drawHUD(c: C): void {
     const { W, U } = view;
     const top = view.top + 12 * U;
-    if (this.host.journal) {
-      const nw=Math.min(196*U,W*.52);
-      if(this.listOpen>.02)this.drawList(c,W-nw-12*U,top+42*U,nw);
-      return;
-    }
-    drawCash(c, 14 * U, top, this.host.money(), U, this.host.cashPulse());
-    drawGear(c, 36 * U, top + 66 * U, U);
-    const lab = this.phaseLabel();
-    const nw = Math.min(196 * U, W * 0.52);
-    drawNotepad(c, W - nw - 12 * U, top - 4 * U, nw, U, tr(this.L.device.name), lab.line, lab.prog, lab.done, this.notePulse);
-    if (this.listOpen > 0.02) this.drawList(c, W - nw - 12 * U, top + 80 * U, nw);
+    const nw=Math.min(196*U,W*.52);
+    if(this.listOpen>.02)this.drawList(c,W-nw-12*U,top+42*U,nw);
   }
 
   drawList(c: C, x: number, y: number, w: number): void {
@@ -1406,11 +1379,6 @@ export class Bench {
 
   // ---------------- hint bulb ----------------
 
-  bulbPos(): { x: number; y: number } {
-    const { W, U } = view;
-    return this.mini ? { x: W - 32 * U, y: view.top + 40 * U } : { x: W - 34 * U, y: view.top + 112 * U };
-  }
-
   /** The bulb shows whenever there is a next step to show. */
   bulbOn(): boolean {
     if (this.mini) return this.mini.winT < 0 && !!this.mini.game.hint;
@@ -1418,20 +1386,9 @@ export class Bench {
     return !this.listShown && this.suggestion() !== null;
   }
 
-  drawBulb(c: C): void {
-    if (this.host.journal || !this.bulbOn()) return;
-    const p = this.bulbPos();
-    const idle = this.mini ? this.mini.idle : this.idle;
-    // after a while without progress the bulb glows, inviting a tap
-    const glow = this.host.tutorial ? 0 : clamp((idle - 8) / 2, 0, 1) * (0.6 + 0.4 * Math.sin(this.time * 4));
-    drawBulbBtn(c, p.x, p.y, view.U, glow, this.bulbPress);
-  }
-
-  /** Free hint: show the guide for the step the player is on. */
   useHint(): void {
     sfx.tap();
     haptic(10);
-    this.bulbPress = 1;
     if (this.mini) { this.mini.hintT = 4.5; this.mini.idle = 0; return; }
     if (this.focus?.dirt?.length === 2 && this.cleanSideDone) this.turnClean();
     if(this.focus)this.rackPage=Math.max(0,Math.floor(this.rack.indexOf(this.tool)/3));
@@ -1487,22 +1444,11 @@ export class Bench {
 
   down(x: number, y: number): void {
     this.idle = 0;
-    const bp = this.bulbPos();
-    if (!this.host.journal && this.bulbOn() && dist(x, y, bp.x, bp.y) < 26 * view.U) {
-      this.drag = { kind: 'none', sx: x, sy: y, ox: 0, oy: 0, px: x, py: y, moved: false, from: 'device' };
-      this.useHint();
-      return;
-    }
     if (this.mini) { this.mini.down(x, y); return; }
     if (this.repairTransition) return;
     const { W, U } = view;
     const top = view.top + 12 * U;
-    // HUD: notepad toggles the list; gear opens settings
-    const nw = Math.min(196 * U, W * 0.52);
     if (this.listShown) { this.listShown = false; sfx.tap(); return; }
-    if (!this.host.journal && x > W - nw - 16 * U && y < top + 86 * U) { this.listShown = true; sfx.tap(); return; }
-    if (!this.host.journal && dist(x, y, 36 * U, top + 66 * U) < 24 * U) { sfx.tap(); this.host.openSettings(); return; }
-
     this.drag = { kind: 'none', sx: x, sy: y, ox: 0, oy: 0, px: x, py: y, moved: false, from: 'device' };
 
     switch (this.phase) {
@@ -1811,7 +1757,6 @@ export class Bench {
       this.assemblyHeart(false,slot.x+slot.w*.4,slot.y-slot.h*.45);
       if (this.phase === 'apart' && this.countIn() === 0) this.advance();
     });
-    this.notePulse = 0.6;
   }
 
   /** Put a carried part down where it is (clamped to the mat), with a little landing. */
@@ -1886,7 +1831,6 @@ export class Bench {
       haptic(18);
       emit('ring', p.x, p.y, 1, { color: 'rgba(255,244,190,0.8)', size: 36 * view.U, life: 0.31, speed: 0 });
       emit('spark', p.x, p.y, 4, { color: ['#ffe7aa', '#ffffff'], speed: 145 * view.U, size: 4 * view.U, life: 0.45 });
-      this.notePulse = 0.6;
       if (this.phase === 'rebuild' && !this.driver.busy && this.countIn() === this.parts.length) this.advance();
     });
   }
@@ -1986,7 +1930,6 @@ export class Bench {
           emit('spark', d.x, d.y, 3, { color: ['#fff', '#ffe3a6'], speed: 70 * view.U, size: 3 * view.U, life: 0.33 });
         }
         this.assemblyHeart(true,d.x+18*view.U,d.y-16*view.U);
-        this.notePulse = 0.6;
         tween(d, { stand: 0 }, 0.12, ease.smooth, () => {
           d.busy = false;
           if (!d.held) d.rest = true;

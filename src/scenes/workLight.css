@@ -68,3 +68,23 @@
 @media(prefers-reduced-motion:reduce){
  #journal .lamp-hand,#journal .lamp-intro.needs-light .work-light button::before {animation:none}
 }
+/* Tutorial on the journal's first card. */
+#journal .first-job {z-index:3}
+#journal .first-job::after {
+  content:'';position:absolute;inset:-2.5%;border-radius:3cqw;border:.95cqw solid #ffb818;pointer-events:none;
+  box-shadow:0 0 2.4cqw #ff9c1a,inset 0 0 1.6cqw #ffd76a;animation:job-ring 1.25s ease-in-out infinite;
+}
+#journal .job-hand {
+  position:absolute;width:38%;left:58%;top:26%;z-index:2;pointer-events:none;
+  filter:drop-shadow(0 .5cqw .4cqw #3b1c1055);animation:lamp-tap 1.25s infinite;
+}
+#journal .job-guide {
+  display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none;
+  border-radius:1.8cqw;background:#15101de6;color:#fff6d5;font-size:min(3.9cqw,2.3cqh);line-height:1;white-space:nowrap;
+}
+#journal .job-guide::before {
+  content:'';position:absolute;left:50%;bottom:98%;translate:-50% 0;
+  border:1.35cqw solid transparent;border-bottom:1.6cqw solid #15101de6;
+}
+@keyframes job-ring {50% {scale:1.025;opacity:.55}}
+@media(prefers-reduced-motion:reduce){#journal .first-job::after,#journal .job-hand {animation:none}}

@@ -4,13 +4,13 @@ import { ui, wording, updateLocale } from '../core/restoryText';
 import {driverByName,driverFor,drivers} from '../content/drivers';
 import {presentSheet,dismissSheet,turnLeaf,swipeBook} from './journalMotion';
 import './journal.css';
-import {installLight} from './workLight';
+import {installLight,tapHand} from './workLight';
 import { StockScene } from '../three/stockScene';
 import { supplySprites } from './supplyArt';
 import { sticker } from './stickers';
 import { LEVELS, CHAPTER1 } from '../content/story';
 import { loadCollection } from './collection';
-import { showcaseThumb, turntable } from '../three/showcase3d';
+import { turntable } from '../three/showcase3d';
 import { schedule } from '../content/pacing';
 import { supplyOrder, type Supply } from '../content/supplies';
 import { audioSettings, haptic, sfx, unlockAudio } from '../core/audio';
@@ -121,6 +121,8 @@ export class Journal {
   private waiting = false;
   connect(sdk: Window['FalconSDK']) {
     this.sdk = sdk;
+    // In the app the real banner fills this slot; the sample promo is only for browser previews.
+    document.querySelector('#banner-slot .promo-preview')?.remove();
     sdk.iap.onGrant((pack) => {
       const item = storePacks.find((p) => p.productId === pack.productId);
       if (!item) return;
@@ -147,6 +149,16 @@ export class Journal {
         this.save();
       }
     } catch {}
+    // The SDK's shop module opens the game's own store through these hooks
+    // (rule_SHOP §1). The store sheets are screens 3 and 6.
+    const storeOpen = () => this.layers.some((l) => l.dataset.screen === '3' || l.dataset.screen === '6');
+    Object.defineProperty(window, '__shopOpen', { configurable: true, get: storeOpen });
+    Object.assign(window, {
+      openShop: () => this.shop(),
+      closeShop: () => {
+        while (storeOpen()) this.pop();
+      },
+    });
     this.regen();
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.waiting || this.hintIntro) return;
@@ -300,7 +312,6 @@ export class Journal {
   private balance(el:HTMLElement,x:number,y:number,cash:boolean){
     const btn=box(el,[x,y,28,5.4],'wallet',cash?'Kho xu':'Thêm trái tim',()=>{
       if(!cash)this.life();
-      else if(el.dataset.screen==='6')el.querySelector('.shop')?.scrollTo({top:0,behavior:'smooth'});
       else this.shop(el.dataset.screen!=='0');
     });
     layer(btn,'hud/wallet',[9,7,91,84]);
@@ -401,6 +412,12 @@ export class Journal {
       box(card, [30,-3,40,16], 'num', String(i + 1));
       const name = tr(level.device.name);
       box(card, [1,77.5,98,21.5], 'caption' + (name.length > 15 ? ' long' : ''), name);
+      if (!i && !done[0]) {
+        // A new player: show where the first repair starts.
+        card.classList.add('first-job');
+        card.insertAdjacentHTML('beforeend', tapHand('job-hand'));
+        box(card, [-7,101,114,17], 'job-guide', 'Chạm vào đây!');
+      }
       if (i >= CHAPTER1) box(card, [3,2,16,13], 'return-icon', i >= 45 ? 'Ⅴ' : i >= 35 ? 'Ⅳ' : 'Ⅲ');
       if(done[i]){
         const stars=Math.min(3,Math.max(0,done[i].stars??0));
@@ -456,16 +473,6 @@ export class Journal {
     frame.style.setProperty('--paper-tint',['#dadffa','#baf1d8','#f8d8e4','#c6e7f9','#ffe2b8','#ded5fc'][i%6]);
     frame.innerHTML = sticker(LEVELS[i].device.id);
     if(locked) layer(frame,'icons/lock',[32,33,36,36],'contain');
-  }
-  private photo(parent: HTMLElement, i: number, r: Rect, locked = false) {
-    const frame = box(parent, r, 'photo' + (locked ? ' locked' : ''));
-    requestAnimationFrame(() => {
-      if (!frame.isConnected) return;
-      const img = showcaseThumb(LEVELS[i].device, 256);
-      if (img) frame.append(img);
-      else frame.textContent = tr(LEVELS[i].device.name);
-      if (locked) box(frame, [30, 35, 40, 40], '', '🔒');
-    });
   }
   private intro(i: number) {
     this.index = i;
@@ -678,7 +685,18 @@ export class Journal {
   }
 
   private shop(vault = false) {
+    // One shop at a time: from inside it (or a sheet over it) go to the right shelf instead.
+    const open=this.layers.findIndex((l)=>l.dataset.screen==='3'||l.dataset.screen==='6');
+    if(open>=0){
+      if(this.waiting)return;
+      while(this.layers.length>open+1)this.pop();
+      const shelf=this.layers[open].querySelector<HTMLElement>('.shop');
+      const grid=shelf?.querySelector<HTMLElement>('.coin-grid');
+      shelf?.scrollTo({top:vault&&grid?grid.offsetTop:0,behavior:'smooth'});
+      return;
+    }
     const el=this.sheet(vault?6:3,true);
+    window.onShopOpen?.();
     const header=box(el,[0,0,100,28],'shop-header');
     paint(header,'bg/counter','100% 278%').style.backgroundPosition='center 30%';
     shopkeeper(header,[17,5,66,116]);
@@ -963,7 +981,6 @@ export class Journal {
     this.bench = bench;
     const el = this.sheet(8);
     el.classList.add('hud');
-    box(el, [0, 0, 100, 26], 'workshop');
     const updateLightGuide = installLight(el, bench, this.index + 1);
     const zoom = box(el, [90, 78, 9, 18], 'zoom');
     const plus = box(zoom, [0, 0, 100, 23], 'zoom-step', 'Phóng to', () => bench.setZoom(bench.zoomTarget + 0.1));
@@ -1158,7 +1175,8 @@ export class Journal {
     layer(el,'panels/result',[11,22,78,60]);
     layer(el,'panels/ribbon-lose',[17,17,66,11]);
     box(el,[24,18,52,6],'headline white','Hết giờ!');
-    this.photo(el,this.index,[22,30,56,22]);
+    // The drawn sticker, at once: building the 3D picture here froze the screen and its buttons.
+    box(el,[22,30,56,22],'photo').innerHTML=sticker(LEVELS[this.index].device.id);
     this.drawStars(el,0,52);
     box(el,[16,59,68,6],'',tr(LEVELS[this.index].device.name));
     layer(el,'icons/heart',[39,65,11,6],'contain');
@@ -1195,7 +1213,7 @@ export class Journal {
     const dev = LEVELS[this.index].device;
     frame.innerHTML = sticker(dev.id);
     requestAnimationFrame(() => {
-      if (frame.isConnected) turntable(frame, dev);
+      if (frame.isConnected) void turntable(frame, dev);
     });
     this.drawStars(el, stars, 58);
     box(card, [2, 77, 96, 11], 'win-name', tr(dev.name));

@@ -4,19 +4,26 @@
 export const canvas = document.getElementById('game') as HTMLCanvasElement;
 export const ctx = canvas.getContext('2d')!;
 
-export const view = { W: 390, H: 800, U: 1, dpr: 1, top: 0 };
+/** `over`: how far the canvas reaches above y = 0. At the bench y = 0 is the back edge of the desk;
+ *  the strip above it is transparent over the shop wall, for whatever stands up that high. */
+export const view = { W: 390, H: 800, U: 1, dpr: 1, top: 0, over: 0 };
+/** Share of the screen the shop wall takes (see #workshop in journal.css). */
+const WALL = 0.26;
 
 export function resize(): void {
   // 2x is as sharp as the eye can tell on a phone; 3x screens would paint 2.25x the pixels for nothing
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = canvas.clientWidth || window.innerWidth;
-  const H = canvas.clientHeight || window.innerHeight;
+  const full = canvas.clientHeight || window.innerHeight;
+  const repair = canvas.classList.contains('repair');
+  const over = repair ? full * WALL : 0;
+  const H = full - over;
   canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
+  canvas.height = Math.round(full * dpr);
   view.W = W;
   view.H = H;
   view.dpr = dpr;
-  const repair = canvas.classList.contains('repair');
+  view.over = over;
   view.U = Math.min(W / 390, H / (repair ? 590 : 760));
   // Safe-area top (notch): a probe element padded with env(safe-area-inset-top).
   view.top = repair ? 0 : parseFloat(getComputedStyle(probe()).paddingTop) || 0;
@@ -33,5 +40,5 @@ function probe(): HTMLDivElement {
 }
 
 export function beginFrame(): void {
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, view.over * view.dpr);
 }

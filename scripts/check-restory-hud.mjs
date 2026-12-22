@@ -70,7 +70,7 @@ async function verify(file, sdk) {
         for(let i=0;i<3;i++)window.__FALCON_GAME__.on('win',()=>{});
         window.__FALCON_PUBLISH__.startLevel(0)`);
       for (const i of [1, 19]) {
-        await until("document.querySelector('.hud .workshop') !== null");
+        await until("document.querySelector('.hud') !== null && document.querySelector('#game.repair') !== null");
         await run('window.__FALCON_PUBLISH__.startLevel(' + i + ')');
       }
       assert.deepEqual(await run('starts'), [0, 1, 19]);
@@ -81,7 +81,7 @@ async function verify(file, sdk) {
     await wait(700);
     for (const selector of [
       '#game.repair',
-      '.hud .workshop',
+      '#workshop i',
       '.hud .zoom input',
       '.hud .clock',
       '.hud .pause-key',
@@ -103,7 +103,7 @@ async function verify(file, sdk) {
     await run("document.querySelector('.pause-key').click()");
     await until("document.querySelector('.settings-card')!==null");
     await run('document.querySelector(\'.settings-card [aria-label="Chơi lại"]\').click()');
-    await until("!document.querySelector('.settings-card') && !!document.querySelector('.hud .workshop')");
+    await until("!document.querySelector('.settings-card') && !!document.querySelector('.hud')");
     if (sdk) assert.deepEqual(await run('starts'), [0, 1, 19, 19]);
     assert.deepEqual(errors, []);
     console.log('PASS', file, 'HUD, pause, retry');

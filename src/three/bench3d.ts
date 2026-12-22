@@ -195,8 +195,8 @@ export class Bench3D {
   syncDevice(): void {
     if (!this.ok) return;
     const b = this.b;
-    const { W, H, dpr } = view;
-    resizeStage(W, H, dpr);
+    const { W, H, dpr, over } = view;
+    resizeStage(W, H, dpr, over);
     const d = b.L.device;
     const s = b.k;
     // which face points at the camera?
@@ -463,6 +463,20 @@ export class Bench3D {
 
   // ---------------- the desk ----------------
 
+  /** The soft shade the wall's ledge throws on the desk. */
+  private wallShade(edge: number, S: number, U: number): THREE.Mesh {
+    const depth = 11 * U;
+    const geo = new THREE.PlaneGeometry(S * 4, depth);
+    const alpha = [0.42, 0.42, 0, 0]; // far corners, near corners
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(alpha.flatMap((a) => [1, 1, 1, a])), 4));
+    const shade = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0x60341d, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+    }));
+    shade.position.y = edge - depth / 2; // lies on the wood, in its own axes
+    shade.renderOrder = -1.5;
+    return shade;
+  }
+
   /** Wood desk, cutting mat and the props around it, laid out from screen anchors. */
   layoutDesk(): void {
     const { W, H, U, top } = view;
@@ -478,11 +492,19 @@ export class Bench3D {
     const tex = artTex('tex_bench_wood', 512, 512, 512) ?? woodTexture(512, 512, 6, WOOD_COLORS[tier]);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set((S * 4) / (140 * U), (S * 4) / (140 * U));
-    const wood = new THREE.Mesh(new THREE.PlaneGeometry(S * 4, S * 4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
+    // The desk ends at the foot of the shop wall (screen row 0); the grain keeps its place.
+    const edge = -toWorld(W / 2, 0, -3, v).z;
+    const plank = new THREE.PlaneGeometry(S * 4, S * 4);
+    for (const i of [0, 1]) {
+      plank.attributes.position.setY(i, edge);
+      plank.attributes.uv.setY(i, (edge + S * 2) / (S * 4));
+    }
+    const wood = new THREE.Mesh(plank, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
     wood.rotation.x = -Math.PI / 2;
     wood.position.y = -3;
     wood.receiveShadow = true;
     g.add(wood);
+    wood.add(this.wallShade(edge, S, U));
     // the mat: its far edge under screen row `my`, running past the bottom of the screen
     const my = H*.148;
     const far = toWorld(18 * U, my, 0, new THREE.Vector3());
@@ -504,6 +526,12 @@ export class Bench3D {
 
   // ---------------- passes ----------------
 
+  // While a part is being cleaned the bench behind it stands still under the dimmer: its picture is
+  // kept and only looked at again now and then, so the tool gets the time instead.
+  private still = document.createElement('canvas');
+  private stillKey = '';
+  private stillAge = 0;
+
   /** Everything resting on the mat: dish, driver, box, device, tray. */
   renderBack(c: CanvasRenderingContext2D): void {
     if (!this.ok) return;
@@ -515,9 +543,19 @@ export class Bench3D {
     }
     this.lightLevel+=(Number(b.lightOn)-this.lightLevel)*follow(11,this.dt);
     this.motionTime = b.time;
-    const { W, H, U, dpr } = view;
-    resizeStage(W, H, dpr);
+    const { W, H, U, dpr, over } = view;
+    resizeStage(W, H, dpr, over);
     this.layoutDesk();
+    const calm = !!b.focus?.dirt && !b.zooming && b.shake <= 0 && !b.flying.length && !b.driver.busy
+      && Math.abs(Number(b.lightOn) - this.lightLevel) < 0.01
+      && b.parts.every((p) => p === b.focus || !(p.anim || p.wig > 0 || p.pop > 0));
+    const stillKey = calm ? `${b.focus!.def.id}:${W}x${H}:${over}:${this.deskKey}` : '';
+    if (calm && stillKey === this.stillKey && ++this.stillAge < 40) {
+      c.drawImage(this.still, 0, -over, W, H + over);
+      return;
+    }
+    this.stillKey = stillKey;
+    this.stillAge = 0;
     const objs: THREE.Object3D[] = [this.desk];
 
     // dish + its screws
@@ -555,11 +593,18 @@ export class Bench3D {
     if (!b.focus && ['apart', 'rebuild', 'repair', 'clean'].includes(b.phase)) objs.push(this.placeDriver());
     // The shadow map is a whole extra render of the scene: redo it every frame only while
     // something moves; at rest a refresh now and then catches the small idle animations.
-    const moving = b.zooming || b.drag.kind !== 'none' || Math.abs(b.spinVx) + Math.abs(b.spinVy) > 0.02 || b.driver.busy || !b.driver.rest
+    const moving = calm || b.zooming || b.drag.kind !== 'none' || Math.abs(b.spinVx) + Math.abs(b.spinVy) > 0.02 || b.driver.busy || !b.driver.rest
       || b.flying.length > 0 || b.parts.some((p) => p.anim || p.wig > 0 || p.pop > 0)
       || b.phase === 'done' || b.shake > 0;
     this.shadowTick = (this.shadowTick + 1) % 10;
-    renderPass(c, objs, W, H, { workLight:this.lightLevel, ground: false, shadows: moving || this.shadowTick === 0 });
+    const cv = renderOnly(objs, { workLight:this.lightLevel, ground: false, shadows: moving || this.shadowTick === 0 });
+    if (!cv) return;
+    c.drawImage(cv, 0, -over, W, H + over);
+    if (!calm) return;
+    if (this.still.width !== cv.width || this.still.height !== cv.height) { this.still.width = cv.width; this.still.height = cv.height; }
+    const keep = this.still.getContext('2d')!;
+    keep.clearRect(0, 0, cv.width, cv.height);
+    keep.drawImage(cv, 0, 0);
   }
   shadowTick = 0;
 
@@ -687,7 +732,7 @@ export class Bench3D {
   toolImage(tool:import('../scenes/clean').ToolArt){
     const cached=this.toolImages.get(tool);
     if(cached)return cached;
-    const {W,H}=view;
+    const {W,H,over}=view;
     const model=tool==='brush'?this.brush:tool==='cloth'?this.cloth:tool==='sponge'?this.sponge:
       this.wand(tool,0,0,0,0,1,false);
     const size=Math.min(W,H)*.43;
@@ -699,8 +744,8 @@ export class Bench3D {
     const source=renderOnly([model],{ground:false,shadows:false});
     if(!source)return;
     const out=document.createElement('canvas');out.width=out.height=184;
-    const width=source.width*size/W,height=source.height*size/H;
-    out.getContext('2d')!.drawImage(source,(source.width-width)/2,(source.height-height)/2,width,height,0,0,184,184);
+    const width=source.width*size/W,height=source.height*size/(H+over);
+    out.getContext('2d')!.drawImage(source,(source.width-width)/2,source.height*(over+H/2)/(H+over)-height/2,width,height,0,0,184,184);
     this.toolImages.set(tool,out);return out;
   }
   drawLifted(c:CanvasRenderingContext2D){
@@ -726,6 +771,12 @@ export class Bench3D {
     renderPass(c,[iron],W,H,{workLight:this.lightLevel,ground:false,shadows:false});
   }
 
+  // The tool's height and tilt follow the surface smoothly, not in steps from facet to facet.
+  private toolReach = 0;
+  private toolTilt = new THREE.Quaternion();
+  private toolTime = -1;
+  private toolHeld = '';
+
   private cleanTools(p: RT, m: PartModel, objs: THREE.Object3D[]) {
     const b = this.b, tp = b.toolPos, U = view.U;
     const face = p.dirt![p.side];
@@ -734,7 +785,8 @@ export class Bench3D {
     const rub = tool === 'brush' || tool === 'sponge' || tool === 'cloth';
     if (!tp.rest && tool) {
       const x = tp.x, y = tp.y + (rub ? 14 * U : 0);
-      const hit = this.cleanPoint(p, x, y);
+      // the cleaning of this frame has just looked up the same point
+      const hit = this.hitKey === this.pointKey(p, x, y) ? this.hitLast! : this.cleanPoint(p, x, y);
       if (hit.height !== undefined) {
         this.contact.set(hit.x, hit.height, hit.y).applyMatrix4(m.group.matrixWorld);
       } else {
@@ -742,6 +794,15 @@ export class Bench3D {
         // nozzle on screen instead of projecting onto an edge-on plane.
         toWorld(x, y, m.group.position.y + m.thick*p.sc, this.contact);
       }
+      // Ease along the line of sight only: on screen the tool stays exactly where it works.
+      const fresh = this.toolHeld !== tool || b.time < this.toolTime;
+      const dt = fresh ? 0 : b.time - this.toolTime;
+      const sight = rayAt(x, y).ray;
+      const reach0 = this.contact.distanceTo(sight.origin);
+      this.toolReach = fresh ? reach0 : this.toolReach + (reach0 - this.toolReach) * follow(16, dt);
+      sight.at(this.toolReach, this.contact);
+      this.toolHeld = tool;
+      this.toolTime = b.time;
       if (rub) {
         const model = tool === 'brush' ? this.brush : tool === 'sponge' ? this.sponge : this.cloth;
         model.scale.set(U*(1+tp.scrub*.06),U*(1-tp.scrub*.2),U*(1+tp.scrub*.03));
@@ -750,6 +811,9 @@ export class Bench3D {
         if (hit.normal) model.quaternion.multiply(qb.setFromUnitVectors(UP,hit.normal));
         else if(hit.height===undefined)model.rotation.set(-.19,.2,0);
         else if (p.side) model.rotateZ(Math.PI);
+        if (fresh) this.toolTilt.copy(model.quaternion);
+        else this.toolTilt.slerp(model.quaternion, follow(12, dt));
+        model.quaternion.copy(this.toolTilt);
         model.rotateY(.15 + Math.sin(b.scrubPhase) * .055 * tp.scrub);
         if(tp.y>view.H*.59)this.lifted=model;
         else objs.push(model);
@@ -762,6 +826,7 @@ export class Bench3D {
         else objs.push(model);
       }
     }
+    else this.toolHeld = '';
     // One draw call for the jet and the bubbles attached to the rotating face.
     const beads = this.suds ??= new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 8, 6),
@@ -839,7 +904,17 @@ export class Bench3D {
   // Both masks use the original outline, including the mirrored back cap.
   private cleanRay = new THREE.Ray();
   private inversePose = new THREE.Matrix4();
+  private hitKey = '';
+  private hitLast?: ReturnType<Bench3D['findPoint']>;
+  private pointKey(p: RT, x: number, y: number) { return `${p.def.id}:${p.side}:${x}:${y}:${this.b.time}`; }
+
   cleanPoint(p: RT, x: number, y: number) {
+    this.hitLast = this.findPoint(p, x, y);
+    this.hitKey = this.pointKey(p, x, y);
+    return this.hitLast;
+  }
+
+  private findPoint(p: RT, x: number, y: number): { x: number; y: number; height?: number; normal?: THREE.Vector3 } {
     const m = this.models.get(p)!;
     const back = p.side === 1 && m.back;
     const mesh = back ? back.mesh : m.frontMesh;

@@ -194,6 +194,7 @@ function startLevel(index: number): void {
 
 let last = performance.now();
 function frame(now: number): void {
+  requestAnimationFrame(frame); // first: an error below must not stop the game for good
   const raw = (now - last) / 1000;
   // never backwards (a frame stamped before the last one would run every timer in reverse)
   const dt = Math.max(0, Math.min(0.05, raw));
@@ -213,12 +214,12 @@ function frame(now: number): void {
     updateFx(dt);
   }
   if (!journal.blocking) render();
-  requestAnimationFrame(frame);
 }
 
 function render(): void {
   beginFrame();
-  const { W, H } = view;
+  const { W, H, over } = view;
+  if (over) ctx.clearRect(0, -over, W, over);
   ctx.fillStyle = '#1b2236';
   ctx.fillRect(0, 0, W, H);
   if (bench) bench.draw(ctx);
@@ -238,7 +239,7 @@ function drawIdle(): void {
 
 function pos(e: PointerEvent): [number, number] {
   const r = canvas.getBoundingClientRect();
-  return [e.clientX - r.left, e.clientY - r.top];
+  return [e.clientX - r.left, e.clientY - r.top - view.over];
 }
 
 let activePointer = -1;

@@ -86,6 +86,9 @@ interface Drag {
   from: 'device' | 'tray';
 }
 
+/** How far above the finger a cleaning tool touches the part (design px). */
+const ABOVE_FINGER = 40;
+
 export class Bench {
   lightStarted=false;
   lightOn=false;
@@ -136,6 +139,11 @@ export class Bench {
 
   focus: RT | null = null;
   toolPos = { x: 0, y: 0, rest: true, scrub: 0 };
+  /** Where the finger wants the tool. The tool glides there, see glideTool(). */
+  private toolAt = { x: 0, y: 0 };
+  /** Finger travel not yet turned into rubbing: gliding must not make a stroke weaker. */
+  private toolTravel = 0;
+  private lastRub?: { x: number; y: number };
   mistakes = 0;
   private rack: ToolArt[] = [];
   private rackPage = 0;
@@ -543,6 +551,7 @@ export class Bench {
       this.toolPos.y += (r.y - this.toolPos.y) * settle;
     }
     this.toolPos.scrub = Math.max(0, this.toolPos.scrub - dt * 2);
+    this.glideTool(follow(40, dt));
     if (this.focus) {
       let d = this.aimTarget() - this.toolAim;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -724,7 +733,7 @@ export class Bench {
     if (this.focus) {
       const p = this.focus;
       c.fillStyle = 'rgba(11,29,40,0.44)';
-      c.fillRect(-10, -10, W + 20, H + 20);
+      c.fillRect(-10, 0, W + 20, H + 10); // the shop wall above the desk stays as it is
       // Soft contact shadow on the work mat, clear of the tool shelf.
       c.save();
       c.translate(p.x, p.y + p.def.h * p.sc * .42 + 9 * U);
@@ -1512,7 +1521,11 @@ export class Bench {
         this.wrongOnce = false;
         this.drag.kind = 'tool';
         tp.rest = false;
-        tp.x = x; tp.y = y - this.toolLift();
+        // it rises from its place in the rack to its height above the finger
+        tp.x = x; tp.y = y;
+        this.toolAt = { x, y: y - this.toolLift() };
+        this.lastRub = undefined;
+        this.toolTravel = 0;
         sfx.lift();
       }
       return;
@@ -1670,9 +1683,9 @@ export class Bench {
       return;
     }
     if (dr.kind === 'tool') {
-      const tp = this.toolPos;
-      tp.x = x; tp.y = y - this.toolLift();
-      if (this.checkTool(x,y) && this.step()?.mode === 'rub') this.scrub(Math.hypot(dx, dy), dx, dy);
+      this.toolAt = { x, y: y - this.toolLift() };
+      this.toolTravel += Math.hypot(dx, dy);
+      this.checkTool(x, y - ABOVE_FINGER * U);
     }
   }
 
@@ -1727,7 +1740,7 @@ export class Bench {
       this.screwNope = null;
       if (!this.driver.busy) this.driver.rest = true;
     }
-    if (dr.kind === 'tool') this.releaseTool();
+    if (dr.kind === 'tool') { this.glideTool(1); this.releaseTool(); }
     // Keep the inspected angle when the finger lifts.
     if (dr.kind === 'spin') {
       if (!dr.moved) { this.stopSpin(); dr.blocked?.(); }
@@ -2104,11 +2117,9 @@ export class Bench {
     const U = view.U;
     const tp = this.toolPos;
     const cy = tp.y + (this.step()?.mode === 'rub' ? 14 * U : 0);
-    let dx = tp.x - p.x, dy = cy - p.y;
-    const r = Math.hypot(dx, dy);
-    if (r < 12 * U) { dx = 0.7; dy = -0.7; } else { dx /= r; dy /= r; }
-    // out from the part's centre, tipped upward (the hand comes over the part, not from the buttons)
-    return Math.atan2(dy - 0.75, dx);
+    const r = Math.max(110 * U, Math.hypot(tp.x - p.x, cy - p.y));
+    // out from the part's centre, always leaning up: it must not swing round as it crosses the middle
+    return Math.atan2((cy - p.y) / r * 0.5 - 0.75, (tp.x - p.x) / r + 0.25);
   }
 
   /** The painted brush / sponge / cloth at the tool's spot; false if its art is not decoded. */
@@ -2141,9 +2152,23 @@ export class Bench {
     return p.recipes[Math.min(p.side, p.recipes.length - 1)][p.stepI] ?? null;
   }
 
-  /** A rubbing tool sits a little above the finger; a spray works right under it. */
+  /** How far the tool's centre is above the finger. Its working end (14 lower on a rubbing tool)
+   *  is always ABOVE_FINGER up, so the finger does not hide what is being cleaned. */
   toolLift(): number {
-    return this.step()?.mode === 'spray' ? 0 : 20 * view.U;
+    return (this.step()?.mode === 'spray' ? ABOVE_FINGER : ABOVE_FINGER + 14) * view.U;
+  }
+
+  /** Move the tool the share `k` of the way to where the finger wants it, cleaning along the way.
+   *  Once a frame, however unevenly the touches arrive. */
+  private glideTool(k: number): void {
+    const tp = this.toolPos;
+    if (this.drag.kind !== 'tool' || tp.rest || !this.focus) return;
+    const dx = (this.toolAt.x - tp.x) * k, dy = (this.toolAt.y - tp.y) * k;
+    if (Math.hypot(dx, dy) < 0.05) return;
+    tp.x += dx; tp.y += dy;
+    const work = this.toolTravel * k;
+    this.toolTravel -= work;
+    if (this.step()?.mode === 'rub') this.scrub(work, dx, dy);
   }
 
   /** Resolve the current goal without selecting a tool for the player. */
@@ -2203,12 +2228,14 @@ export class Bench {
     const cx = tp.x, cy = tp.y + 14 * U;
     if(st.act==='scrub'&&this.g3.ok)this.g3.scrubEdge(p,cx,cy,moved);
     const { x: lx, y: ly } = this.cleanPoint(p, cx, cy);
-    if (!this.withinFace(p,lx,ly)) return;
+    if (!this.withinFace(p,lx,ly)) { this.lastRub = undefined; return; }
     const R = ((st.tool === 'cloth' ? 34 : 30) * U) / p.sc;
     const face = p.dirt[p.side];
     // a fast swipe moves the finger far between two touch events: stamp the tool all along
     // the way it went, or it leaves stripes of dirt between the stamps
-    const prev = this.cleanPoint(p, cx - dx, cy - dy);
+    // (on the part itself: where the last stamp went, however the part has turned since)
+    const prev = this.lastRub ?? this.cleanPoint(p, cx - dx, cy - dy);
+    this.lastRub = { x: lx, y: ly };
     const ldx = lx - prev.x, ldy = ly - prev.y;
     const n = Math.max(1, Math.min(6, Math.ceil(Math.hypot(ldx, ldy) / (R * 0.45))));
     const got = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };

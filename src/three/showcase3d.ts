@@ -39,6 +39,21 @@ function init(): boolean {
 
 /** The repaired gadget assembled, centred on the origin and scaled to fit a unit sphere. */
 function build(dev: DeviceDef): THREE.Group {
+  const work = assemble(dev);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Lets the page draw and answer touches between two pieces of work. */
+const breathe = () => new Promise<void>((done) => {
+  if ('requestIdleCallback' in window) requestIdleCallback(() => done(), { timeout: 120 });
+  else setTimeout(done, 16);
+});
+
+/** build(), one part at a time. */
+function* assemble(dev: DeviceDef): Generator<void, THREE.Group> {
   const hit = models.get(dev.id);
   if (hit) {
     models.delete(dev.id);
@@ -63,6 +78,7 @@ function build(dev: DeviceDef): THREE.Group {
     if(def.pitch)m.group.rotation.x=def.pitch;
     mountPart(m.group,def);
     inner.add(m.group);
+    yield;
   }
   const box = new THREE.Box3().setFromObject(inner);
   const c = box.getCenter(new THREE.Vector3());
@@ -121,9 +137,21 @@ export function spinShowcase(q: THREE.Quaternion, dx: number, dy: number): void 
 }
 
 /** Front view of the restored object, spinning about its screen-vertical axis. */
-export function turntable(frame:HTMLElement,dev:DeviceDef) {
-  if(!init())return;
+export async function turntable(frame:HTMLElement,dev:DeviceDef) {
+  // The sticker stays in the frame until the model is ready, and the buttons work meanwhile.
+  await new Promise((done)=>setTimeout(done,700));
+  if(!frame.isConnected||!init())return;
   const r=renderer!;
+  const work=assemble(dev);
+  for(;;){
+    await breathe();
+    if(!frame.isConnected)return;
+    const step=work.next();
+    if(!step.done)continue;
+    await r.compileAsync(step.value,camera,scene);
+    if(!frame.isConnected)return;
+    break;
+  }
   const canvas=document.createElement('canvas');
   const size=384;
   canvas.width=canvas.height=size;

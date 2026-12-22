@@ -1,12 +1,14 @@
 // Dev-only helpers for automated play-throughs (loaded from game.ts in dev builds only).
 // In the console: await __play.toBench(); __play.open('body'); __play.sweep(); __play.state()
 
+import { view } from '../core/view';
+
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const w = window as unknown as { __chill: Any; __play: Any };
 const cv = () => document.getElementById('game') as HTMLCanvasElement;
 const ptr = (type: string, x: number, y: number) =>
-  cv().dispatchEvent(new PointerEvent(type, { clientX: cv().getBoundingClientRect().left + x, clientY: cv().getBoundingClientRect().top + y, bubbles: true, pointerId: 1, isPrimary: true }));
+  cv().dispatchEvent(new PointerEvent(type, { clientX: cv().getBoundingClientRect().left + x, clientY: cv().getBoundingClientRect().top + view.over + y, bubbles: true, pointerId: 1, isPrimary: true }));
 const run = (sec: number) => w.__chill.step(Math.round(sec * 60));
 const tap = (x: number, y: number) => { ptr('pointerdown', x, y); run(0.05); ptr('pointerup', x, y); run(0.05); };
 
@@ -44,7 +46,7 @@ w.__play = {
     w.__chill.step(1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const cc = r % 2 ? cols - 1 - c : c;
-      const lift = b.step()?.mode === 'rub' ? 20 : 0;
+      const lift = b.toolLift();
       ptr('pointermove', p.x + (cc / (cols - 1) - 0.5) * pw * 0.9, p.y + (r / (rows - 1) - 0.5) * ph * 0.9 + lift);
       w.__chill.step(perStep);
     }
@@ -55,6 +57,7 @@ w.__play = {
   hold(dx = 0, dy = 0, frames = 30): void {
     const p = w.__chill.bench.focus;
     if (!p) return;
+    dy += w.__chill.bench.toolLift();
     ptr('pointerdown', p.x + dx, p.y + dy);
     for (let i = 0; i < frames; i++) { ptr('pointermove', p.x + dx + i, p.y + dy); w.__chill.step(1); }
   },

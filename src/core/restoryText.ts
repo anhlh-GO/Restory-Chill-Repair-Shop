@@ -19,6 +19,7 @@ const us: Record<string, string> = {
   'Bậc 4 · Nâng cao': 'Tier 4 · Advanced',
   'Bậc 3 · Thành thạo': 'Tier 3 · Skilled',
   'Bắt đầu': 'Start',
+  'Chạm vào đây!': 'Tap here!',
   'Nhật ký': 'Journal',
   'Đang xử lý…': 'Processing…',
   'Giao dịch chưa hoàn tất': 'Purchase incomplete',

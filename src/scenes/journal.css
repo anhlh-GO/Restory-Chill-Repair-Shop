@@ -1,5 +1,6 @@
 body {
   background: radial-gradient(ellipse, #594035, #1c1721) !important;
+  isolation: isolate; /* keeps #workshop (z-index -1) in front of this background */
 }
 :root {
   --viewport: 100vh;
@@ -72,8 +73,23 @@ body {
   text-shadow: none;
 }
 #game.repair {
-  top: calc(var(--safe-top) + var(--play-height) * 0.26);
-  height: calc(var(--play-height) * 0.74);
+  top: var(--safe-top);
+  height: var(--play-height);
+}
+/* The shop wall, behind the canvas: a gadget turned upright or zoomed in stands in front of it. */
+#workshop {
+  position: fixed;
+  inset: var(--safe-top) 0 auto;
+  margin: 0 auto;
+  width: var(--game-width);
+  height: var(--play-height);
+  container-type: size;
+  pointer-events: none;
+  z-index: -1;
+  display: none;
+}
+#game.repair + #workshop {
+  display: block;
 }
 #journal {
   container-type: size;
@@ -100,14 +116,15 @@ body {
   pointer-events: none;
   animation: none;
 }
-#journal .workshop {
+#workshop i {
+  position: absolute;
+  inset: 0 0 74%;
+  box-sizing: border-box;
   background:
     linear-gradient(#241625a6, #2c1a2690 40%, transparent 82%),
     url('../assets/reskin/shop_interior.webp') center 52% / 100% 205% no-repeat;
   border-bottom: 0.9cqw solid #71351d;
-  box-shadow:
-    inset 0 -1.2cqw #e49249,
-    0 0.6cqw 1.5cqw #60341d75;
+  box-shadow: inset 0 -1.2cqw #e49249;
 }
 #journal .sheet.hud .meter {
   font-size: 4.55cqw;
@@ -116,7 +133,7 @@ body {
     0 0.55cqw #40221d,
     inset 0 0.65cqw 1cqw #28130f88;
 }
-#journal .hud .workshop ~ .meter:has(+ .time-icon) {
+#journal .hud .meter:has(+ .time-icon) {
   padding-left: 3cqw;
 }
 #journal .time-icon {
@@ -216,7 +233,6 @@ body {
 }
 #journal .hud .booster {
   transition: transform 0.18s;
-  clip-path: inset(0 0 1% 2% round 4cqw);
 }
 #journal .hud.focused .booster {
   transform: translateY(-71cqh);

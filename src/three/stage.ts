@@ -11,11 +11,13 @@ export const TILT = 0.5; // radians from straight-down: the front faces show, li
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene;
 let camera: THREE.PerspectiveCamera;
+/** The same view with the strip above the desk added; only for drawing (picking uses `camera`). */
+let tallCam: THREE.PerspectiveCamera;
 let counterCam: THREE.PerspectiveCamera;
 let sun: THREE.DirectionalLight;
 let shadowPlane: THREE.Mesh;
 export let root: THREE.Group;
-let size = { W: 0, H: 0, dpr: 0 };
+let size = { W: 0, H: 0, dpr: 0, over: 0 };
 const ray = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const ndc = new THREE.Vector2();
@@ -61,8 +63,9 @@ export function initStage(): boolean {
   if (renderer) return true;
   try {
     const cv = document.createElement('canvas');
-    // dense phone screens are sharp enough without MSAA; the picture is copied right after each render
-    renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
+    // MSAA on every screen: phones do it almost for free in tile memory, and without it edges crawl
+    // when the gadget is zoomed or turned. The picture is copied right after each render.
+    renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'high-performance' });
   } catch {
     renderer = null;
     return false;
@@ -80,6 +83,7 @@ export function initStage(): boolean {
   lightStudio(scene, renderer);
 
   camera = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
+  tallCam = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
   counterCam = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
 
   // the desk lamp: warm key light from the top-right, shadows fall down-left
@@ -104,28 +108,34 @@ export function initStage(): boolean {
 // ---- adaptive resolution: the 3D layer renders at most 2x, and less while frames run long ----
 
 const MAX_Q = 2;
+const MIN_Q = 1.5; // below this the picture is visibly soft on a phone
 let quality = MAX_Q;
 let ema = 1 / 60;
 let judge = 0;
+let slow = 0;
 
 /** Feed every frame's real duration; the 3D resolution steps down when the phone struggles, back up when it copes. */
 export function noteFrame(dt: number): void {
+  // a single long stop (loading, a popup, coming back to the app) says nothing about the speed
+  if (dt > 0.12) { judge = slow = 0; return; }
   ema += (Math.min(dt, 0.1) - ema) * 0.08;
   judge += dt;
   if (judge < 1.2) return;
   judge = 0;
-  if (ema > 1 / 42 && quality > 1) quality = Math.max(1, quality - 0.25);
+  slow = ema > 1 / 42 ? slow + 1 : 0;
+  if (slow > 1 && quality > MIN_Q) { slow = 0; quality = Math.max(MIN_Q, quality - 0.25); }
   else if (ema < 1 / 56 && quality < MAX_Q) quality = Math.min(MAX_Q, quality + 0.25);
 }
 
-export function resizeStage(W: number, H: number, dpr: number): void {
+/** `over`: extra height drawn above the W×H view (the canvas is then W×(H + over)). */
+export function resizeStage(W: number, H: number, dpr: number, over = 0): void {
   if (!renderer) return;
   const pr = Math.min(dpr, quality);
-  if (size.W === W && size.H === H && size.dpr === pr) return;
-  const sameView = size.W === W && size.H === H;
-  size = { W, H, dpr: pr };
+  if (size.W === W && size.H === H && size.dpr === pr && size.over === over) return;
+  const sameView = size.W === W && size.H === H && size.over === over;
+  size = { W, H, dpr: pr, over };
   renderer.setPixelRatio(pr);
-  renderer.setSize(W, H, false);
+  renderer.setSize(W, H + over, false);
   if (sameView) return; // only the resolution changed
   camera.aspect = W / H;
   camera.fov = FOV;
@@ -137,6 +147,8 @@ export function resizeStage(W: number, H: number, dpr: number): void {
   camera.far = D * 3;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(); // toWorld() may run before the first render
+  tallCam.copy(camera, false);
+  tallCam.setViewOffset(W, H, 0, -over, W, H + over);
   const S = Math.max(W, H);
   sun.position.set(S * 0.55, S * 1.4, -S * 0.45);
   sun.target.position.set(0, 0, 0);
@@ -147,6 +159,8 @@ export function resizeStage(W: number, H: number, dpr: number): void {
   sc.near = S * 0.45; sc.far = S * 2.9;
   sc.updateProjectionMatrix();
   shadowPlane.scale.set(S * 3, S * 3, 1);
+  // shadows end with the desk: none on the shop wall behind it
+  shadowPlane.position.z = over ? toWorld(W / 2, 0).z + S * 1.5 : 0;
 }
 
 const COUNTER_TILT = 0.24; // radians below the horizon: eye level, a peek at the counter top
@@ -209,7 +223,7 @@ export interface PassOpts {
 /** Render only `objs` (children of root) and composite onto the 2D canvas. */
 export function renderPass(ctx: CanvasRenderingContext2D, objs: THREE.Object3D[], W: number, H: number, opts: PassOpts = {}): void {
   const cv = renderOnly(objs, opts);
-  if (cv) ctx.drawImage(cv, 0, 0, W, H);
+  if (cv) ctx.drawImage(cv, 0, -size.over, W, H + size.over);
 }
 
 /** Render only `objs`; returns the WebGL canvas (read it right away: it is reused by the next pass). */
@@ -231,7 +245,7 @@ export function renderOnly(objs: THREE.Object3D[], opts: PassOpts = {}): HTMLCan
   if (counter) sun.position.set(S * 0.5, S * 1.3, S * 0.9);
   else sun.position.set(S * 0.84, S * 1.35, -S * 0.56);
   renderer.shadowMap.needsUpdate = opts.shadows !== false;
-  renderer.render(scene, counter ? counterCam : camera);
+  renderer.render(scene, counter ? counterCam : size.over ? tallCam : camera);
   return renderer.domElement;
 }
 

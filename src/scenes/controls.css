@@ -10,7 +10,7 @@
 #journal .rs-btn .rs-content{display:flex;align-items:center;justify-content:center;gap:3%;line-height:1;color:#fffefa;-webkit-text-stroke:.13em var(--stroke);paint-order:stroke fill;text-shadow:0 .09em var(--stroke);white-space:nowrap}
 #journal .rs-icon{display:block;width:25%;height:87%}
 #journal .rs-icon:only-child{width:90%;height:94%}
-#journal .rs-btn:is(.wide,.price,.cost,.buy),#journal [aria-label="Bắt đầu"] .rs-content{font-size:min(5.75cqw,3cqh)}
+#journal .rs-btn:is(.wide,.price,.cost,.buy),#journal :is([aria-label="Bắt đầu"],[aria-label="Start"]) .rs-content{font-size:min(5.75cqw,3cqh)}
 #journal .sheet .rs-btn.coin-buy{font-size:min(3.45cqw,2cqh)}
 #journal .sheet .rs-btn[aria-label="Hủy"],#journal .sheet .rs-btn[aria-label="Mua"],#journal .sheet .rs-btn.pill{font-size:min(4.05cqw,2.3cqh)}
 #journal .brand{animation:brandFloat 3s ease-in-out infinite}
@@ -67,9 +67,25 @@
 #journal .off>.rs-layer{filter:grayscale(1)}
 #journal .sheet[data-screen="1"] .meter{box-shadow:none;border:0}
 #journal .loading{background:url('../assets/restory/hud/loading-fill.webp') center/100% 100%}
-#journal .sheet .meter .fill:not(.loading){background:url('../assets/restory/hud/progress-fill.webp') center/100% 100%;box-shadow:none}
 #journal .sheet .meter:not(.urgent):not(:has(.loading)){background:url('../assets/restory/hud/progress-track.webp') center/100% 100%;border:0}
-#journal .meter .fill:not(.loading){inset:12% 2%;border-radius:4cqw}
+/* Clip the moving edge separately so the frame and stripe spacing stay fixed. */
+#journal .progress-meter .progress-well{
+  overflow:hidden;border-radius:6.9% / 50%;isolation:isolate;
+}
+#journal .progress-well .fill{
+  background:url('../assets/restory/hud/progress-fill.webp') center/100% 100% no-repeat;
+  box-shadow:none;clip-path:inset(0 100% 0 0 round 1.45cqw);
+  transition:clip-path .32s ease-out;
+}
+#journal .progress-well::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 .38cqw .7cqw #3e1a1059,inset 0 -.2cqw .24cqw #43241247;
+}
+#journal .progress-meter .progress-label{
+  z-index:1;paint-order:stroke fill;-webkit-text-stroke:.48cqw #542a19;
+  text-shadow:0 .36cqw .32cqw #36140999;pointer-events:none;
+}
+@media(prefers-reduced-motion:reduce){#journal .progress-well .fill{transition:none}}
 #journal .sheet .meter{font-variant-numeric:tabular-nums}
 #journal .sheet .wallet{z-index:1}
 #journal .sheet .wallet .cream{pointer-events:none}
@@ -213,7 +229,7 @@
 @media (prefers-reduced-motion:reduce){
  #journal .diary .book-spread,#journal .sheet.diary{animation:none}
 }
-#journal .sheet .settings-card.home-settings{height:min(68cqw,54cqh)!important}
+
 #journal .sheet .revive-note{font-size:min(4.25cqw,2.5cqh);text-wrap:balance}
 #journal .sheet .revive-video .rs-content{font-size:min(4.85cqw,2.65cqh)}
 #journal .sheet .intro-number{font-size:min(4.15cqw,2.52cqh);font-variant-numeric:tabular-nums}
@@ -331,3 +347,73 @@
   color:#85533c;box-shadow:0 .4cqw .38cqw #7c433a50;
 }
 #journal .supplies[data-screen="15"] .stock-scene{filter:drop-shadow(.23cqw .55cqw .38cqw #5427184d)}
+
+/* Fixed text regions leave room for the frame, close button and action row. */
+#journal .sheet .settings-card.home-settings,
+#journal .sheet .settings-card.language-card{
+  top:41%!important;width:min(83cqw,65cqh)!important;height:min(91cqw,69cqh)!important;
+  background:linear-gradient(#dc8647,#ce6b35);border-color:#9b4c2a;
+  border-radius:48% 48% 6cqw 6cqw / 6% 6% 6cqw 6cqw;
+}
+#journal .sheet .settings-card.language-card{
+  width:min(75cqw,62cqh)!important;height:min(57cqw,47cqh)!important;
+}
+#journal .home-settings .settings-liner,#journal .language-card .settings-liner{
+  background:#fffde7;border-radius:4cqw;box-shadow:inset 0 .4cqw #fce9c1;
+}
+#journal .home-settings .settings-option .option-name{font-size:min(4.4cqw,3cqh)}
+#journal .home-settings .settings-title,#journal .language-card .settings-title{font-size:min(6.9cqw,4.8cqh)}
+#journal .sheet .rs-btn.language-choice{font-size:min(6.15cqw,4.05cqh)}
+#journal .sheet .rs-btn.language-row{font-size:min(4.95cqw,3.35cqh)}
+#journal .rs-btn.language-choice .rs-content{padding-right:15%}
+#journal .rs-btn.language-row .rs-content{padding-inline:15%}
+#journal .language-bars,#journal .language-check{
+  position:absolute;right:7%;top:39%;width:13%;height:10%;
+  border-radius:1cqw;background:white;
+  box-shadow:0 0 0 .32cqw #457113,0 -2.45cqw white,0 -2.45cqw 0 .32cqw #457113,
+             0 2.45cqw white,0 2.45cqw 0 .32cqw #457113;
+}
+#journal .language-check{
+  width:13%;height:58%;top:16%;right:6%;box-shadow:none;background:none;
+  filter:drop-shadow(0 .45cqw .16cqw #497508);
+}
+#journal .language-check:before,#journal .language-check:after{
+  position:absolute;content:'';inset:0;background:#476e0a;
+  clip-path:polygon(0 49%,19% 30%,41% 53%,81% 0,100% 16%,44% 100%,35% 100%);
+}
+#journal .language-check:after{inset:10%;background:linear-gradient(#dcff59,#89cb0d)}
+#journal .sheet .home-settings .test-levels{
+  background:linear-gradient(#ffe88a,#ffda62);border-color:#ed9141;color:#a94e27;
+  font-size:min(4.12cqw,2.75cqh);
+}
+#journal .sheet:has(.home-settings):has(~ .language-sheet:not([inert])){visibility:hidden}
+#journal .sheet .rs-btn.free-coins:disabled{
+  cursor:default;filter:saturate(.42);opacity:1;
+  font-size:min(4.2cqw,2.28cqh);font-variant-numeric:tabular-nums;
+}
+@media(prefers-reduced-motion:no-preference){
+  #journal .home-settings .settings-option,
+  #journal .home-settings .language-choice,
+  #journal .home-settings .test-levels,
+  #journal .language-card .language-row{
+    animation:settings-item .29s cubic-bezier(.26,.89,.31,1.25) .16s backwards;
+  }
+  #journal .home-settings .language-choice,#journal .language-card .language-row:last-child{animation-delay:.25s}
+  #journal .home-settings .test-levels{animation-delay:.33s}
+  @keyframes settings-item{from{scale:.2;opacity:0}to{scale:1;opacity:1}}
+}
+#journal .sheet .dialog{padding:0}
+#journal .dialog-copy{
+  position:absolute;inset:18% 6% 33%;display:flex;align-items:center;justify-content:center;
+  white-space:pre-line;line-height:1.13;font-size:min(4.1cqw,2.24cqh);text-wrap:balance;
+}
+#journal .star-requirement{font-size:3.4cqw}
+#journal:lang(en) .dialog:before{content:'Confirm'}
+#journal:lang(en) .sheet .rs-btn[aria-label="Continue"]{font-size:min(4.05cqw,2.3cqh)}
+#journal:lang(en) .settings-option .option-name{font-size:min(3.9cqw,2.2cqh)}
+#journal:lang(en) .sheet .task-title{font-size:min(4.3cqw,2.44cqh);line-height:1.04;text-wrap:balance}
+#journal:lang(en) :is(.intro-story,.fine,.notice,.revive-note,.caption){text-wrap:balance}
+#journal:lang(en) .sheet .rs-btn .rs-content{letter-spacing:0}
+#journal .rs-content>span:not(.rs-icon){flex-shrink:0}
+#journal .rs-icon{flex-shrink:0}
+#journal .sheet .rs-content{box-sizing:border-box;padding-inline:2%}

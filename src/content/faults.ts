@@ -1,3 +1,4 @@
+import { faultsUS } from './faultsUS';
 // A device's main failure replaces one generic repair on its actual part.
 // Inventory still comes from that repair's original parts order.
 import type { Level, PuzzleSpec } from './story';
@@ -547,5 +548,5 @@ export function fitFault(level: Level) {
   const puzzle: PuzzleSpec = { kind: 'fault', special, stock };
   if (part === level.broken) level.puzzle = puzzle;
   else level.tasks = level.tasks!.map((t) => (t.part === part ? { ...t, puzzle } : t));
-  level.symptom = { ...level.symptom, vi: story };
+  level.symptom = { en: faultsUS[id][0], vi: story };
 }

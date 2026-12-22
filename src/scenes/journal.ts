@@ -1,3 +1,6 @@
+import { fitJournalText } from './textFit';
+import { lang, setLang, tr } from '../core/i18n';
+import { ui, wording, updateLocale } from '../core/restoryText';
 import {driverByName,driverFor,drivers} from '../content/drivers';
 import {presentSheet,dismissSheet,turnLeaf,swipeBook} from './journalMotion';
 import './journal.css';
@@ -24,7 +27,8 @@ type Host = {
   lost: Action;
 };
 const key = 'restory_journal_v1';
-const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, free: 0 });
+const freeCoinDelay = 30 * 60 * 1000;
+const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, freeCoinsAt: 0 });
 const timers=schedule(LEVELS);
 const clock = (s: number) => [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 const prices = ['25.000', '51.000', '129.000', '257.000', '515.000'];
@@ -42,7 +46,8 @@ function box(parent: HTMLElement, r: Rect, style = '', label = '', action?: Acti
   el.className = 'box ' + style;
   el.style.cssText = 'left:' + r[0] + '%;top:' + r[1] + '%;width:' + r[2] + '%;height:' + r[3] + '%';
   if (action) {
-    el.setAttribute('aria-label', label);
+    el.setAttribute('aria-label', ui(label));
+    if(label==='Đóng')el.setAttribute('data-close','');
     actionSkin(el,label,style);
     el.onclick = () => {
       unlockAudio();
@@ -51,7 +56,12 @@ function box(parent: HTMLElement, r: Rect, style = '', label = '', action?: Acti
       action();
     };
   }
-  if (!action) el.textContent = label;
+  if (!action && style === 'dialog') {
+    const copy = document.createElement('span');
+    copy.className = 'dialog-copy';
+    copy.textContent = label;
+    el.append(copy);
+  } else if (!action) el.textContent = ui(label);
   parent.append(el);
   return el;
 }
@@ -65,14 +75,14 @@ function shopkeeper(parent:HTMLElement,rect:Rect){
   for(const left of [40.3,54.5])box(person,[left,24.35,7.45,4.65],'cashier-eye');
 }
 function meter(parent: HTMLElement, r: Rect) {
-  const bar = box(parent, r, 'meter');
-  const fill = document.createElement('div');
-  fill.className = 'fill';
-  bar.append(fill);
-  const text = box(bar, [0, 0, 100, 100]);
+  const bar = box(parent, r, 'meter progress-meter');
+  const well = box(bar, [2.6, 13, 94.8, 71], 'progress-well');
+  const fill = box(well, [0, 0, 100, 100], 'fill');
+  const text = box(bar, [0, 0, 100, 97], 'progress-label');
   return (value: number) => {
-    fill.style.transform = 'scaleX(' + value + ')';
-    text.textContent = Math.round(value * 100) + '%';
+    const fraction = Math.max(0, Math.min(1, value));
+    fill.style.clipPath = 'inset(0 ' + (1 - fraction) * 100 + '% 0 0 round 1.45cqw)';
+    text.textContent = Math.round(fraction * 100) + '%';
   };
 }
 
@@ -125,10 +135,17 @@ export class Journal {
     const release=()=>{this.cancelStockDrag?.();cancelButtons(this.root)};
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange',release);
-    this.root.lang = 'vi';
+    updateLocale(this.root);
     document.body.append(this.root);
+    fitJournalText(this.root);
     try {
-      Object.assign(this.data, JSON.parse(localStorage.getItem(key) || '{}'));
+      const {free, ...saved} = JSON.parse(localStorage.getItem(key) || '{}');
+      Object.assign(this.data, saved);
+      // Older saves stored a 24-hour deadline. Preserve the actual claim time.
+      if (saved.freeCoinsAt === undefined && Number.isFinite(free) && free > 0) {
+        this.data.freeCoinsAt = Math.max(0, free - 86_400_000 + freeCoinDelay);
+        this.save();
+      }
     } catch {}
     this.regen();
     window.addEventListener('keydown', (e) => {
@@ -227,11 +244,16 @@ export class Journal {
       dismissSheet(closing);
     }
     const prev = this.layers.at(-1) ?? this.root.firstElementChild;
-    if (prev instanceof HTMLElement) prev.inert = false;
+    if (prev instanceof HTMLElement) {
+      prev.inert = false;
+      if (closing?.classList.contains('language-sheet'))
+        prev.querySelector<HTMLElement>('.language-choice')?.focus({preventScroll:true});
+    }
     this.refresh();
     this.stats();
   }
   private toast(text: string) {
+    text = ui(text);
     this.notice?.remove();
     const el = (this.notice = box(this.root, [9, 76, 82, 7], 'notice', text));
     el.setAttribute('role', 'status');
@@ -254,9 +276,9 @@ export class Journal {
           ? 'Tim vô hạn'
           : d.lives === 5
             ? 'Đã đầy 5/5 trái tim'
-            : 'Bạn còn ' + life + '/5 trái tim',
+            : wording('Bạn còn '+life+'/5 trái tim',life+' of 5 lives'),
       };
-      const value = values[el.dataset.stat!];
+      const value = ui(values[el.dataset.stat!]);
       if (el.textContent !== value) el.textContent = value;
     });
   }
@@ -362,11 +384,11 @@ export class Journal {
         el,
         [x,y,41.3,26],
         locked ? 'card sealed' : 'card',
-        i + 1 + ' · ' + level.device.name.vi,
+        i + 1 + ' · ' + tr(level.device.name),
         () => {
           if (locked) {
             sfx.error();
-            this.toast('Hãy sửa xong món đồ ở màn ' + i + ' trước nhé!');
+            this.toast(wording('Hãy sửa xong món đồ ở màn ','Finish level ') + i + wording(' trước nhé!',' first!'));
             return;
           }
           this.intro(i);
@@ -374,7 +396,7 @@ export class Journal {
       );
       this.thumbnail(card, i, locked);
       box(card, [30,-3,40,16], 'num', String(i + 1));
-      const name = level.device.name.vi;
+      const name = tr(level.device.name);
       box(card, [1,77.5,98,21.5], 'caption' + (name.length > 15 ? ' long' : ''), name);
       if (i >= CHAPTER1) box(card, [3,2,16,13], 'return-icon', i >= 45 ? 'Ⅴ' : i >= 35 ? 'Ⅳ' : 'Ⅲ');
       if(done[i]){
@@ -383,7 +405,7 @@ export class Journal {
         box(card,[80,0,19,19],'journal-check','✓');
         if(stars){
           const row=box(card,[18,60,64,18],'journal-stars');
-          row.setAttribute('aria-label',stars+' trên 3 sao');
+          row.setAttribute('aria-label',stars+wording(' trên 3 sao',' out of 3 stars'));
           for(let n=0;n<stars;n++)layer(row,'icons/star',[50+(n-stars/2)*29,0,29,100],'contain');
         }
       }
@@ -438,7 +460,7 @@ export class Journal {
       if (!frame.isConnected) return;
       const img = showcaseThumb(LEVELS[i].device, 256);
       if (img) frame.append(img);
-      else frame.textContent = LEVELS[i].device.name.vi;
+      else frame.textContent = tr(LEVELS[i].device.name);
       if (locked) box(frame, [30, 35, 40, 40], '', '🔒');
     });
   }
@@ -454,9 +476,9 @@ export class Journal {
     const photo=box(card,[5,6,90,77],'intro-picture');
     photo.innerHTML=sticker(level.device.id);
     const info=box(el,[17,51.5,65,15],'intro-info');
-    box(info,[9,3,82,21],'intro-number','Màn '+(i+1)+'  ·  '+clock(timers[i].seconds));
-    box(info,[1,26,98,28],'intro-name',level.device.name.vi);
-    box(info,[3,56,94,44],'intro-story',level.symptom.vi);
+    box(info,[9,3,82,21],'intro-number',wording('Màn ','Level ')+(i+1)+'  ·  '+clock(timers[i].seconds));
+    box(info,[1,26,98,28],'intro-name',tr(level.device.name));
+    box(info,[3,56,94,44],'intro-story',tr(level.symptom));
     if (i >= CHAPTER1) box(el, [26, 22, 48, 5], 'pill', i >= 45 ? 'Bậc 5 · Chuyên gia' : i >= 35 ? 'Bậc 4 · Nâng cao' : 'Bậc 3 · Thành thạo');
     const best = loadCollection()[i]?.stars;
     this.drawStars(el, best ?? 0, 45.9);
@@ -513,13 +535,13 @@ export class Journal {
           const label = remove
             ? 'Gỡ quảng cáo'
             : slot < 5
-              ? 'Gói dụng cụ · ' + item!.coins + ' xu'
-              : item!.coins + ' xu';
+              ? wording('Gói dụng cụ · ','Tool pack · ') + item!.coins + wording(' xu',' coins')
+              : item!.coins + wording(' xu',' coins');
           const el = box(
             modal,
             [9, 32, 82, 32],
             'dialog',
-            label + '\nGiá cửa hàng · ' + price + '\nThanh toán bằng tiền thật',
+            ui(label) + wording('\nGiá cửa hàng · ','\nStore price · ') + price + wording('\nThanh toán bằng tiền thật','\nReal money purchase'),
           );
           box(el, [6, 70, 39, 21], 'pill', 'Hủy', () => this.pop());
           box(el, [48, 70, 46, 21], 'pill green', 'Mua', () => {
@@ -556,7 +578,7 @@ export class Journal {
       modal,
       [9, 32, 82, 32],
       'dialog',
-      title + '\n' + (paid ? 'Mua thử · Không trừ tiền thật' : 'Quà thử nghiệm · Không phát quảng cáo'),
+      ui(title) + '\n' + ui(paid ? 'Mua thử · Không trừ tiền thật' : 'Quà thử nghiệm · Không phát quảng cáo'),
     );
     box(el, [6, 70, 39, 21], 'pill', 'Hủy', () => this.pop());
     box(el, [48, 70, 46, 21], 'pill green', 'Xác nhận', () => {
@@ -586,7 +608,7 @@ export class Journal {
     box(el, [74, 34, 15, 8], '', 'Đóng', () => this.pop());
     box(el, [27, 62, 46, 9], 'price', 'Gỡ quảng cáo', () =>
       this.confirm(
-        'Gỡ quảng cáo · 129.000 ₫',
+        wording('Gỡ quảng cáo · 129.000 ₫','Remove ads · 129,000 ₫'),
         () => {
           this.data.ads = true;
           this.pop();
@@ -634,11 +656,24 @@ export class Journal {
       box(card,[32+k*15,51,15,14],'fine','×'+[2*n,n,n*600,60][k]);
     });
     layer(card,'shop/sale',[81,0,20,40]);
-    box(card,[82,6,18,26],'discount','Giảm giá\n'+[95,85,70,60,35][i]+'%');
+    box(card,[82,6,18,26],'discount',wording('Giảm giá\n','Save\n')+[95,85,70,60,35][i]+'%');
     const price=prices[i]+' ₫';
-    const btn=box(card,[35,69,49,29],'buy','Gói '+price,()=>this.pack(i));
+    const btn=box(card,[35,69,49,29],'buy',wording('Gói ','Pack ')+price,()=>this.pack(i));
     press(btn,'lime-wide',price);
   }
+  private updateFreeCoins() {
+    const remaining = Math.max(0, Math.ceil((this.data.freeCoinsAt - Date.now()) / 1000));
+    this.root.querySelectorAll<HTMLElement>('.free-coins').forEach(button => {
+      const caption = button.querySelector<HTMLElement>('.rs-content > span')!;
+      const text = remaining ? clock(remaining) : ui('Miễn phí');
+      if (caption.textContent !== text) caption.textContent = text;
+      button.toggleAttribute('disabled', remaining > 0);
+      button.setAttribute('aria-label', wording('50 xu','50 coins') + ' · ' + text);
+      const dot = button.parentElement!.querySelector<HTMLElement>('.free-dot')!;
+      dot.style.display = remaining ? 'none' : '';
+    });
+  }
+
   private shop(vault = false) {
     const el=this.sheet(vault?6:3,true);
     const header=box(el,[0,0,100,28],'shop-header');
@@ -660,32 +695,38 @@ export class Journal {
       const card=box(grid,[2+(i%3)*32,18+Math.floor(i/3)*40,31,38],'coin-card');
       layer(card,'shop/price-card');
       layer(card,'shop/coins-'+(i+1),[16,19,68,32],'contain');
-      box(card,[3,51,94,17],'coin-label',amount.toLocaleString('vi-VN'));
-      const btn=box(card,[2,70,96,27],'coin-buy',amount+' xu',()=>{
-          if (!i && this.data.free > Date.now()) {
-            this.toast('Đã nhận quà hôm nay');
-            return;
-          }
+      box(card,[3,51,94,17],'coin-label',amount.toLocaleString(wording('vi-VN','en-US')));
+      const btn=box(card,[2,70,96,27],'coin-buy',amount+wording(' xu',' coins'),()=>{
+          if (!i && this.data.freeCoinsAt > Date.now()) return;
           this.confirm(
             amount +
-              ' xu' +
+              wording(' xu',' coins') +
               (i ? ' · ' + ['', '25.000', '128.000', '257.000', '515.000', '1.300.000'][i] + ' ₫' : ''),
             () => {
-              if (!i){ this.data.free = Date.now() + 86400000; card.querySelector('.free-dot')?.remove(); }
+              if (!i) {
+                const now = Date.now();
+                if (this.data.freeCoinsAt > now) return;
+                this.data.freeCoinsAt = now + freeCoinDelay;
+                this.updateFreeCoins();
+              }
               this.host.credit(amount);
-              this.toast('+' + amount + ' xu');
+              this.toast('+' + amount + wording(' xu',' coins'));
             },
             i ? i + 4 : undefined,
           );
       });
       press(btn,'lime-pill',['Miễn phí','25.000 ₫','128.000 ₫','257.000 ₫','515.000 ₫','1.300.000 ₫'][i]);
-      if(!i&&this.data.free<=Date.now())layer(card,'icons/notice',[76,65,22,14],'contain').classList.add('free-dot');
+      if (!i) {
+        btn.classList.add('free-coins');
+        layer(card,'icons/notice',[76,65,22,14],'contain').classList.add('free-dot');
+        this.updateFreeCoins();
+      }
     });
   }
   private pack(i: number) {
     const n = hintCounts[i];
     this.confirm(
-      prices[i] + ' ₫ · ' + 600 * n + ' xu\n' + n + ' gợi ý, ' + 2 * n + ' lần thêm giờ\n60 phút vô hạn tim',
+      prices[i] + ' ₫ · ' + 600 * n + wording(' xu\n',' coins\n') + n + wording(' gợi ý, ',n===1?' hint, ':' hints, ') + 2 * n + wording(' lần thêm giờ\n60 phút vô hạn tim',' time boosts\n60 min of unlimited lives'),
       () => this.grantPack(i),
       i,
     );
@@ -693,7 +734,7 @@ export class Journal {
   private grantPack(slot: number) {
     if (slot >= 5) {
       this.host.credit(coins[slot - 4]);
-      this.toast('+' + coins[slot - 4] + ' xu');
+      this.toast('+' + coins[slot - 4] + wording(' xu',' coins'));
       return;
     }
     const n = hintCounts[slot];
@@ -746,7 +787,7 @@ export class Journal {
     box(el, [15, y, 32, 8], 'cost', '500 xu', () => this.boost(500, false, title, apply));
     box(el, [48, y, 36, 8], '', 'Miễn phí', () => this.boost(500, true, title, apply));
     if (this.data[field])
-      box(el, [24, 59.5, 52, 5], 'pill green', 'Dùng × ' + this.data[field], () => {
+      box(el, [24, 59.5, 52, 5], 'pill green', wording('Dùng × ','Use × ') + this.data[field], () => {
         this.data[field]--;
         apply();
         this.pop();
@@ -755,18 +796,53 @@ export class Journal {
       });
     this.bundle(el,0,[5,65,90,22]);
   }
+  private languageMenu() {
+    const sheet=this.sheet(11,true);
+    sheet.classList.add('language-sheet');
+    const title=wording('Ngôn ngữ','Language');
+    const panel=box(sheet,[8,20,84,50],'settings-card language-card');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label',title);
+    box(panel,[3,21,94,75],'settings-liner');
+    box(panel,[14,0,72,21],'settings-title',title);
+    box(panel,[85,1,15,22],'settings-x','Đóng',()=>this.pop());
+    const choices = [['en','English (US)'],['vi','Tiếng Việt']] as const;
+    choices.forEach(([code,name],i)=>{
+      const selected=code===lang;
+      const row=box(panel,[9,29+i*31,82,27],'language-row',name,()=>{
+        if(selected){this.pop();return;}
+        setLang(code);
+        updateLocale(this.root);
+        this.diary(this.page);
+        this.pause();
+        this.layers.at(-1)?.querySelector<HTMLElement>('.language-choice')?.focus({preventScroll:true});
+      });
+      row.setAttribute('aria-pressed',String(selected));
+      row.lang=code==='en'?'en-US':'vi';
+      press(row,selected?'lime-wide':'aqua-wide',name);
+      if(selected){
+        const tick=document.createElement('span');
+        tick.className='language-check';
+        tick.setAttribute('aria-hidden','true');
+        row.querySelector('.rs-face')!.append(tick);
+        row.focus({preventScroll:true});
+      }
+    });
+  }
+
   private pause() {
     const el = this.sheet(11, true);
     const home=this.screen===0;
     const panel=box(el,[7,20,86,60],'settings-card'+(home?' home-settings':''));
     panel.setAttribute('role','dialog');
-    panel.setAttribute('aria-label',home?'Cài đặt':'Tạm dừng');
+    panel.setAttribute('aria-label',ui(home?'Cài đặt':'Tạm dừng'));
     box(panel,home?[3,16,94,80]:[3,10,94,87],'settings-liner');
-    box(panel,[14,0,72,home?16:11],'settings-title',home?'Cài đặt':'Tạm dừng');
+    box(panel,[14,0,72,home?16:11],'settings-title',ui(home?'Cài đặt':'Tạm dừng'));
     box(panel,[86,1,14,home?19:12],'settings-x','Đóng',()=>this.pop());
     (['music','sound','haptic'] as const).forEach((key,i)=>{
       const label=['Âm nhạc','Âm thanh','Rung'][i];
-      const btn=box(panel,[7+i*29,home?23:15,28,home?37:24],'settings-option',label,()=>{
+      const btn=box(panel,[7+i*29,home?20:15,28,home?27:24],'settings-option',label,()=>{
         audioSettings.set(key,!audioSettings.get(key));
         update();
         if(key==='haptic')haptic();
@@ -781,12 +857,21 @@ export class Journal {
       };
       update();
     });
-    box(panel,[12,home?64:40,76,.6],'settings-rule');
-    if(!home){
+    box(panel,[12,home?48:40,76,.6],'settings-rule');
+    if(home){
+      const language = box(panel,[9,51,82,16],'language-choice',
+        wording('Ngôn ngữ · Tiếng Việt','Language · English (US)'),()=>this.languageMenu());
+      language.setAttribute('aria-haspopup','dialog');
+      press(language,'lime-wide',wording('Tiếng Việt','English (US)'));
+      const bars=document.createElement('span');
+      bars.className='language-bars';
+      bars.setAttribute('aria-hidden','true');
+      language.querySelector('.rs-face')!.append(bars);
+    }else{
       box(panel,[9,44,82,17],'wide','Trang chủ',()=>this.diary());
       box(panel,[9,62,82,17],'wide','Chơi lại',()=>this.play());
     }
-    const toggle=box(panel,[10,home?70:81,80,home?17:11],'test-levels','Mở khóa tất cả màn',()=>{
+    const toggle=box(panel,[10,home?71:81,80,home?15:11],'test-levels','Mở khóa tất cả màn',()=>{
       this.data.unlockAll = !this.data.unlockAll;
       this.save();
       updateToggle();
@@ -799,7 +884,8 @@ export class Journal {
     });
     const updateToggle = () => {
       toggle.setAttribute('aria-pressed', String(this.data.unlockAll));
-      toggle.textContent = 'Test · Mở khóa ' + LEVELS.length + ' màn  ' + (this.data.unlockAll ? '✓ BẬT' : 'TẮT');
+      toggle.textContent = wording('Test · Mở khóa ' + LEVELS.length + ' màn  ' + (this.data.unlockAll ? '✓ BẬT' : 'TẮT'),
+        'Test · Unlock all levels ' + (this.data.unlockAll ? '✓ ON' : 'OFF'));
     };
     updateToggle();
   }
@@ -816,7 +902,7 @@ export class Journal {
     slider.min = '80';
     slider.max = '150';
     slider.step = '1';
-    slider.setAttribute('aria-label', 'Độ phóng đại');
+    slider.setAttribute('aria-label', ui('Độ phóng đại'));
     slider.setAttribute('aria-orientation', 'vertical');
     slider.oninput = () => bench.setZoom(Number(slider.value) / 100);
     zoom.append(slider);
@@ -866,7 +952,7 @@ export class Journal {
       ? box(el, [9, 9, 82, 5.8], 'task-title', 'Danh sách', () => {
           const b = this.bench!;
           if (!b.mini) b.listShown = !b.listShown;
-          else this.toast(LEVELS[this.index].device.name.vi);
+          else this.toast(tr(LEVELS[this.index].device.name));
         })
       : null;
     box(el, [85, 2, 12, 6.7], 'pause-key', 'Tạm dừng', () => this.pause());
@@ -886,13 +972,13 @@ export class Journal {
       if (task && this.bench) {
         const b = this.bench;
         el.classList.toggle('focused', !!(b.focus || b.mini));
-        const name = LEVELS[this.index].device.name.vi;
+        const name = tr(LEVELS[this.index].device.name);
         const line = b.focus
-          ? 'Làm sạch ' + b.focus.def.name.vi.toLowerCase()
+          ? wording('Làm sạch ','Clean the ') + tr(b.focus.def.name).toLowerCase()
           : b.mini
-            ? b.mini.host?.title || 'Sửa linh kiện'
+            ? b.mini.host?.title || ui('Sửa linh kiện')
             : b.phase === 'apart' && b.parts.some((p) => p.def.kind === 'screw' && p.state === 'in' && b.visibleOnSide(p) && b.canRemove(p))
-              ? 'Tháo vít ' + name.toLowerCase()
+              ? wording('Tháo vít ','Remove screws from the ') + name.toLowerCase()
               : b.phaseLabel().line;
         if (task.textContent !== line) task.textContent = line;
       }
@@ -925,6 +1011,7 @@ export class Journal {
     const sec = Math.floor(Date.now() / 1000);
     if (sec !== this.lastSecond) {
       this.lastSecond = sec;
+      if (this.layers.length) this.updateFreeCoins();
       this.regen();
       this.stats();
     }
@@ -953,9 +1040,9 @@ export class Journal {
     const remaining=bench?.phase==='rebuild'?bench.parts.length-bench.countIn():0;
     const close=bench && remaining>0 && bench.progress()>=.80;
     box(el,[8,20,84,6],'white revive-note',close
-      ? 'Còn '+remaining+' chi tiết cần lắp. Tiếp tục nhé?'
+      ? wording('Còn '+remaining+' chi tiết cần lắp. Tiếp tục nhé?',remaining+(remaining===1?' part left.':' parts left.')+' Keep going?')
       : 'Hết giờ! Bạn muốn tiếp tục sửa đồ không?');
-    box(el, [83, 14, 11, 5.5], 'pill close-revive', '×', () => this.lose()).setAttribute('aria-label', 'Đóng');
+    box(el, [83, 14, 11, 5.5], 'pill close-revive', '×', () => this.lose()).setAttribute('aria-label', ui('Đóng'));
     box(el, [29, 26.5, 42, 16.5], 'hourglass');
     box(el, [30, 43, 40, 5], 'revive-title', '+30s');
     const resume = () => {
@@ -965,7 +1052,7 @@ export class Journal {
     box(el, [13, 50, 33, 7], 'cost', '🪙 100', () => this.boost(100, false, '+30 giây', resume));
     const reward=box(el,[49,50,39,7],'revive-video','Tiếp tục',()=>
       this.boost(100,true,'+30 giây',resume));
-    reward.setAttribute('aria-description','Xem video thưởng để nhận thêm 30 giây');
+    reward.setAttribute('aria-description',ui('Xem video thưởng để nhận thêm 30 giây'));
     this.bundle(el,0,[5,64,90,22]);
   }
   private lose() {
@@ -987,7 +1074,7 @@ export class Journal {
     box(el,[24,18,52,6],'headline white','Hết giờ!');
     this.photo(el,this.index,[22,30,56,22]);
     this.drawStars(el,0,52);
-    box(el,[16,59,68,6],'',LEVELS[this.index].device.name.vi);
+    box(el,[16,59,68,6],'',tr(LEVELS[this.index].device.name));
     layer(el,'icons/heart',[39,65,11,6],'contain');
     box(el,[50,65,10,6],'headline',this.infinite?'∞':'−1');
     box(el,[20,71,60,5],'headline','Thử lại nhé!');
@@ -996,7 +1083,7 @@ export class Journal {
   }
   private drawStars(el: HTMLElement, stars: number, y: number) {
     const row = box(el, [29, y, 42, 6.6], 'rating');
-    row.setAttribute('aria-label', stars + ' trên 3 sao');
+    row.setAttribute('aria-label', stars + wording(' trên 3 sao',' out of 3 stars'));
     for (let i = 0; i < 3; i++) {
       const star = box(row, [4 + i * 31, 0, 30, 100], i < stars ? 'star lit' : 'star', '★');
       star.style.animationDelay = (265+i*74)+'ms';
@@ -1025,15 +1112,15 @@ export class Journal {
       if (frame.isConnected) turntable(frame, dev);
     });
     this.drawStars(el, stars, 58);
-    box(card, [2, 77, 96, 11], 'win-name', dev.name.vi);
-    box(card, [2, 88, 96, 11], 'win-pay', 'Đã nhận ' + this.earned + ' xu');
+    box(card, [2, 77, 96, 11], 'win-name', tr(dev.name));
+    box(card, [2, 88, 96, 11], 'win-pay', wording('Đã nhận ','Earned ') + this.earned + wording(' xu',' coins'));
     if (stars < 3)
       box(
         el,
         [13, 5, 74, 8],
-        'cream',
-        'Đạt 3 sao khi sửa trong '+clock(timers[this.index].seconds)+', không hồi sinh và sai tối đa 2 lần.',
-      ).style.fontSize = '3.4cqw';
+        'cream star-requirement',
+        wording('Đạt 3 sao khi sửa trong ','For 3 stars, finish in ')+clock(timers[this.index].seconds)+wording(', không hồi sinh và sai tối đa 2 lần.',', with no revives and at most 2 mistakes.'),
+      );
     box(el,[1,45,15,8],'side','Nhật ký',()=>this.diary());
     box(el,[1,54,15,8],'side','Chơi lại',()=>this.play());
     layer(box(el,[84,45,15,9],'','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[0,0,100,100],'contain');
@@ -1086,7 +1173,7 @@ export class Journal {
       );
       node.style.backgroundImage = supplySprites[item.label];
       node.setAttribute('role', 'img');
-      node.setAttribute('aria-label', item.label);
+      node.setAttribute('aria-label', ui(item.label));
       return node;
     });
   }
@@ -1149,7 +1236,7 @@ export class Journal {
       const i=this.order.findIndex((l,j)=>l.label===label && this.counts[j]<l.count);
       if(i<0){
         sfx.error();
-        this.toast(this.order.some(l=>l.label===label)?'Đã đủ '+label:driverByName(label)?'Chọn đúng đầu vít trên phiếu nhé!':label+' không có trong phiếu');
+        this.toast(this.order.some(l=>l.label===label)?wording('Đã đủ '+label,'You have enough of this item'):driverByName(label)?'Chọn đúng đầu vít trên phiếu nhé!':ui(label)+wording(' không có trong phiếu',' is not on the list'));
         return;
       }
       const unit=this.order.slice(0,i).reduce((n,l)=>n+l.count,0)+this.counts[i]++;
@@ -1157,7 +1244,7 @@ export class Journal {
       shelfPicked.push(id);
       const button=buttons[id];
       button.setAttribute('disabled','');
-      button.setAttribute('aria-label','Đã lấy '+label);
+      button.setAttribute('aria-label',wording('Đã lấy '+label,'Collected '+ui(label)));
       button.style.backgroundImage='none';
       sfx.clink();
       haptic(8);
@@ -1167,7 +1254,7 @@ export class Journal {
       const id=labels.push(label)-1;
       const node=box(parent,rect,'stock-unit',label,()=>{});
       buttons.push(node);
-      node.setAttribute('aria-description','Kéo vào giỏ hoặc nhấn Enter để lấy một món');
+      node.setAttribute('aria-description',ui('Kéo vào giỏ hoặc nhấn Enter để lấy một món'));
       node.onclick=null;
       node.onkeydown=e=>{
         if((e.key==='Enter'||e.key===' ')&&!e.repeat&&!this.cancelStockDrag&&!node.hasAttribute('disabled')){
@@ -1239,7 +1326,7 @@ export class Journal {
       layer(basket,'shop/basket-front',[7,34,86,66]);
       buttons.forEach((art,i)=>art.style.backgroundImage=supplySprites[labels[i]]);
     }
-    const available = (label: string) => buttons.find((button) => button.getAttribute('aria-label') === label);
+    const available = (label: string) => buttons.find((button) => button.getAttribute('aria-label') === ui(label));
     const refresh = () => {
       const pending = missing();
       for (const button of buttons) {
@@ -1255,8 +1342,8 @@ export class Journal {
 
       });
       const count=this.counts.reduce((a,b)=>a+b,0);
-      tally.textContent='Phiếu vật tư · '+count+'/'+totalUnits;
-      amount.textContent='Giỏ hàng · '+this.order.reduce((n,item,i)=>n+this.counts[i]*item.unit,0)+' xu';
+      tally.textContent=wording('Phiếu vật tư · ','Parts · ')+count+'/'+totalUnits;
+      amount.textContent=wording('Giỏ hàng · ','Basket · ')+this.order.reduce((n,item,i)=>n+this.counts[i]*item.unit,0)+wording(' xu',' coins');
       bill.style.display=pending<0?'none':'flex';
       next.style.display = pending < 0 ? 'flex' : 'none';
       if (pending < 0) {
@@ -1315,7 +1402,7 @@ export class Journal {
       const node = box(el, [x - 6.5, y - 3.5, 13, 7], 'stock-piece', item.label, () => {});
       if(!scene)node.style.backgroundImage = supplySprites[item.label];
       node.onclick = null;
-      node.setAttribute('aria-description', 'Kéo lên bàn hoặc nhấn Enter để đặt món này lên bàn');
+      node.setAttribute('aria-description', ui('Kéo lên bàn hoặc nhấn Enter để đặt món này lên bàn'));
       let pointer = -1;
       const finish = (drop: boolean) => {
         if (held !== i) return;
@@ -1415,8 +1502,8 @@ export class Journal {
       });
       message.textContent =
         pending < 0
-          ? 'Đã đặt đủ vật tư lên bàn'
-          : 'Kéo từng món lên bàn · ' + this.placed.size + '/' + goods.length;
+          ? ui('Đã đặt đủ vật tư lên bàn')
+          : wording('Kéo từng món lên bàn · ','Place items on the counter · ') + this.placed.size + '/' + goods.length;
       pay.style.display = pending < 0 ? 'flex' : 'none';
       (pending < 0 ? pay : nodes[pending]).dataset.next = '1';
       this.refresh();
@@ -1433,17 +1520,17 @@ export class Journal {
       const summary=box(el,[7,19,86,52],'invoice');
       layer(summary,'panels/clip',[5,-4,10,13],'contain');
       box(summary,[13,2,74,10],'invoice-head','Phiếu thanh toán');
-      box(summary,[5,12,90,7],'invoice-device',LEVELS[this.index].device.name.vi);
+      box(summary,[5,12,90,7],'invoice-device',tr(LEVELS[this.index].device.name));
       const goods=this.goods;
       const h=Math.min(11,54/goods.length);
       goods.forEach((item,i)=>{
         const row=box(summary,[5,47+(i-goods.length/2)*h,90,h],'receipt-unit');
         box(row,[0,5,14,90],'stock-art').style.backgroundImage=supplySprites[item.label];
         box(row,[15,0,58,100],'stock-name',item.label);
-        box(row,[74,0,26,100],'unit-price',item.unit?item.unit+' xu':'Mượn');
+        box(row,[74,0,26,100],'unit-price',item.unit?item.unit+wording(' xu',' coins'):'Mượn');
       });
-      box(summary,[6,76,88,10],'invoice-total','Chi phí vật tư · '+price+' xu');
-      box(summary,[6,86,88,10],'invoice-net','Tiền công còn '+(LEVELS[this.index].pay-price)+' xu');
+      box(summary,[6,76,88,10],'invoice-total',wording('Chi phí vật tư · ','Parts cost · ')+price+wording(' xu',' coins'));
+      box(summary,[6,86,88,10],'invoice-net',wording('Tiền công còn ','Net pay · ')+(LEVELS[this.index].pay-price)+wording(' xu',' coins'));
     }
     const confirm=box(el,[19,72,62,9],'','Xác nhận',()=>{
       if (this.suspendedBench) {

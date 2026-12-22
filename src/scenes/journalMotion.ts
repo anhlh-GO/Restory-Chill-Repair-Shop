@@ -74,7 +74,7 @@ export function presentSheet(sheet: HTMLElement, id: number) {
       continue;
     }
     if (el.matches('button')) {
-      const close = el.getAttribute('aria-label') === 'Đóng';
+      const close = el.hasAttribute('data-close');
       const delay = id === 13 ? 455 : close ? 300 : id === 7 ? 380 : id === 11 ? 205 : 265;
       reveal(el, delay + (close ? 0 : button++ * 48), 'pop');
     } else if (el.matches('.dialog,.settings-card,.win-card,.bundle,.photo')) reveal(el, 90, 'panel');

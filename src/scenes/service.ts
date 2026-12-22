@@ -1,3 +1,5 @@
+import {lang} from '../core/i18n';
+import {ui} from '../core/restoryText';
 import { type C, clamp, dist, rrc, text } from '../core/draw';
 import { sfx, haptic } from '../core/audio';
 import type { PuzzleSpec } from '../content/story';
@@ -109,8 +111,8 @@ export function serviceGame(ticket: Ticket): Game {
       }
   }
   return {
-    title: title + ' · ' + ticket.label,
-    sub,
+    title: lang==='en' ? ui(title) : title + ' · ' + ticket.label,
+    sub:ui(sub),
     skin: 'mat',
     progress,
     solved: () => progress() >= 1,

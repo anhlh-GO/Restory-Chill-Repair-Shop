@@ -1,3 +1,4 @@
+import {ui} from '../core/restoryText';
 import './workLight.css';
 import {unlockAudio,sfx,haptic} from '../core/audio';
 import type {Bench} from './bench';
@@ -15,7 +16,7 @@ export function installLight(el:HTMLElement,bench:Bench,level:number){
   const lamp=part('work-light');
   const key=document.createElement('button');
   key.type='button';
-  key.setAttribute('aria-label','Đèn bàn');
+  key.setAttribute('aria-label',ui('Đèn bàn'));
   key.innerHTML=`<span class="switch-cap"><svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M12 2V12M6 6a9 9 0 1 0 12 0"/></svg></span>
     <svg class="lamp-hand" viewBox="0 0 46 64" aria-hidden="true">
@@ -26,7 +27,7 @@ export function installLight(el:HTMLElement,bench:Bench,level:number){
   const intro = level < 3;
   if (intro) {
     el.classList.add('lamp-intro');
-    part('light-guide').textContent='Chạm nút đỏ để bật đèn';
+    part('light-guide').textContent=ui('Chạm nút đỏ để bật đèn');
   }
   // Use active level time so pauses and shopping never restart the reminder.
   const updateGuide = (elapsed:number) => {
@@ -36,7 +37,7 @@ export function installLight(el:HTMLElement,bench:Bench,level:number){
   const sync=()=>{
     el.classList.toggle('lit',bench.lightOn);
     key.setAttribute('aria-pressed',String(bench.lightOn));
-    key.title=bench.lightOn?'Tắt đèn':'Bật đèn';
+    key.title=ui(bench.lightOn?'Tắt đèn':'Bật đèn');
   };
   key.onclick=()=>{
     if(bench.phase==='done'||el.inert)return;

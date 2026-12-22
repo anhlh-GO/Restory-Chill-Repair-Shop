@@ -1,3 +1,4 @@
+import {ui} from '../core/restoryText';
 import { rrc, clamp } from '../core/draw';
 import { sfx, haptic } from '../core/audio';
 import type { Game, Board } from './minigames';
@@ -30,8 +31,8 @@ export function insulate(count: number, seed: number): Game {
   }
   return {
     skin: 'mat',
-    title: 'Bọc cách điện',
-    sub: 'Kéo băng dọc từng đoạn dây đồng hở',
+    title: ui('Bọc cách điện'),
+    sub: ui('Kéo băng dọc từng đoạn dây đồng hở'),
     progress: () => strips.reduce((n, p) => n + p.amount, 0) / count,
     solved: () => strips.every((p) => p.amount === 1),
     down(x, y, b) {

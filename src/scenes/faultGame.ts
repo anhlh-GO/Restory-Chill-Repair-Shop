@@ -1,3 +1,6 @@
+import {lang} from '../core/i18n';
+import {ui,wording} from '../core/restoryText';
+import {faultsUS} from '../content/faultsUS';
 import type { Fault } from '../content/faults';
 import type { Board, Game } from './minigames';
 import { type C, clamp, dist, rrc, text } from '../core/draw';
@@ -70,6 +73,10 @@ export function keyPos(f: Fault, i: number): Pt {
 const rail = (i: number, n: number) => (i - (n - 1) / 2) * Math.min(85, 270 / n);
 export const bayX = (i: number, n: number) => (n - 1 - 2 * ((i + 1) % n)) * 27;
 export function faultGame(f: Fault): Game {
+  if (lang === 'en') {
+    const [story,title,instruction] = faultsUS[f.id];
+    f = {...f, story, title, instruction, labels:f.labels.map(ui)};
+  }
   if (f.kind === 'load' || f.kind === 'pump' || f.kind === 'spring') return pressureTest(f);
   const { id, kind, values: v, color, labels } = f;
   const paired = ['path', 'place', 'aim', 'extract'].includes(kind);
@@ -525,7 +532,7 @@ export function faultGame(f: Fault): Game {
       bevel(c, needle * 232 - 116, y, kind === 'timing' ? 8 : 26, 29, signal ? gold : paper);
       if (kind === 'timing') {
         bevel(c, 0, 84, 172, 47, hi);
-        text(c, 'Chốt  ·  ' + label, 0, 84, 18, ink, { font: 'bold' });
+        text(c, wording('Chốt  ·  ','Lock  ·  ') + label, 0, 84, 18, ink, { font: 'bold' });
       }
     } else if (kind === 'aim') {
       rect(c, 0, -12, 280, 175, ink, 13);
@@ -771,7 +778,7 @@ function pressureTest(f: Fault): Game {
         line(c, 25, 24, 100, 24, 5, steel);
         for (const x of [-65, 65]) {
           bevel(c, x, 82, 116, 46, x < 0 ? color : flash);
-          text(c, x < 0 ? 'Bơm' : 'Mở van', x, 82, 17, ink, { font: 'bold' });
+          text(c, ui(x < 0 ? 'Bơm' : 'Mở van'), x, 82, 17, ink, { font: 'bold' });
         }
       } else if (kind === 'load') {
         const shake = Math.sin(t * 95) * value * 3;
@@ -788,7 +795,7 @@ function pressureTest(f: Fault): Game {
         for (const side of [-1, 1])
           line(c, (target() - 0.5 + side * 0.09) * 215, -28, (target() - 0.5 + side * 0.09) * 215, 28, 4, ok);
         bevel(c, 0, held ? 86 : 82, 178, 46, flash);
-        text(c, 'Thử tải  ·  ' + f.labels[Math.min(stage, 1)], 0, held ? 86 : 82, 17, ink, { font: 'bold' });
+        text(c, wording('Thử tải  ·  ','Load  ·  ') + f.labels[Math.min(stage, 1)], 0, held ? 86 : 82, 17, ink, { font: 'bold' });
       } else {
         rect(c, -37, 8, 207, 215, '#193d4c', 23);
         const pins: Pt[] = [

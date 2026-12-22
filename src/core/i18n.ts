@@ -6,6 +6,7 @@ export type Txt = { en: string; vi: string };
 function initialLang(): Lang {
   try {
     const s = localStorage.getItem('chillfix_lang');
+    if (s === 'en-US') return 'en';
     if (s === 'en' || s === 'vi') return s;
   } catch { /* storage blocked */ }
   return 'vi';

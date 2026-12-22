@@ -38,6 +38,20 @@ let joints = 0;
 const { profileFor, recipeFor } = load('src/scenes/clean.ts');
 let tested = 0;
 const { faultGame, keyPos, bayX } = load('src/scenes/faultGame.ts');
+const i18n = load('src/core/i18n.ts');
+const { faultsUS } = load('src/content/faultsUS.ts');
+for (const level of LEVELS) {
+  const [story, title, instruction] = faultsUS[level.device.id];
+  const spec = [level.puzzle, ...(level.tasks ?? []).map(t=>t.puzzle)].find(p=>p.kind==='fault');
+  i18n.setLang('en');
+  assert.equal(i18n.tr(level.symptom),story);
+  const game = faultGame(spec.special);
+  assert.equal(game.title,title);
+  assert.equal(game.sub,instruction);
+  i18n.setLang('vi');
+  assert.equal(faultGame(spec.special).title,spec.special.title);
+}
+console.log('PASS US English and Vietnamese fault text', LEVELS.length);
 const faults = new Set(),
   gestures = new Set();
 const drawStub = new Proxy(

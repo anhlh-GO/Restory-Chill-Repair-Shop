@@ -1,3 +1,4 @@
+import {ui} from '../core/restoryText';
 import './controls.css';
 const files = import.meta.glob(['../assets/restory/**/*.{png,webp,svg}', '!../assets/restory/icons/{clipboard.webp,coin.png}', '!../assets/restory/hud/title.webp', '!../assets/restory/panels/pause.webp', '!../assets/restory/shop/{invoice,list,row}.webp'], {eager:true,import:'default'}) as Record<string,string>;
 const images = new Map(Object.entries(files).map(([p,v])=>[p.split('/restory/')[1].replace(/\.[^.]+$/,''),v]));
@@ -35,7 +36,7 @@ export function press(el:HTMLElement,skin:string,label='',icon='',video=false){
    paint(glyph,'icons/'+icon,'contain');
    content.append(glyph);
  }
- if(label){const caption=document.createElement('span');caption.textContent=label;content.append(caption)}
+ if(label){const caption=document.createElement('span');caption.textContent=ui(label);content.append(caption)}
  if(video)layer(face,'icons/play',[70,-9,39,43],'contain');
  let pointer:number|null=null,deny=false;
  const show=(on:boolean)=>el.toggleAttribute('data-held',on);

@@ -1,3 +1,5 @@
+import {lang} from '../core/i18n';
+import {ui} from '../core/restoryText';
 import { type C, dist, rrc, text } from '../core/draw';
 import { sfx, haptic } from '../core/audio';
 import type { PuzzleSpec } from '../content/story';
@@ -67,8 +69,8 @@ function wirecut(spec: Order): Game {
   const target = () => to[order[step]];
   const symbol = ['●', '▲', '■', '✚', '◆', '★'];
   return {
-    title: 'Cắt dây · ' + spec.label,
-    sub: 'Lần theo số bên trái, cắt tại vòng bên phải',
+    title: lang==='en'?'Cut the wires':'Cắt dây · ' + spec.label,
+    sub: ui('Lần theo số bên trái, cắt tại vòng bên phải'),
     skin: 'mat',
     progress: () => step / order.length,
     solved: () => step === order.length,
@@ -250,8 +252,8 @@ function populate(spec: Order): Game {
     py = 99 + v - oy;
   }
   return {
-    title: 'Ghép mạch · ' + spec.label,
-    sub: 'Chạm để xoay, kéo linh kiện vào đúng cụm chân',
+    title: lang==='en'?'Fit the components':'Ghép mạch · ' + spec.label,
+    sub: ui('Chạm để xoay, kéo linh kiện vào đúng cụm chân'),
     skin: 'pcb',
     solved: () => !left(),
     progress: () => parts.filter((p) => p.done).length / parts.length,

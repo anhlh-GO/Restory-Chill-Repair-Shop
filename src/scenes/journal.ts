@@ -149,7 +149,7 @@ export class Journal {
     } catch {}
     this.regen();
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || this.waiting) return;
+      if (e.key !== 'Escape' || this.waiting || this.hintIntro) return;
       if (this.layers.at(-1)?.classList.contains('revive')) this.lose();
       else if (this.layers.length) this.pop();
       else if (this.screen === 8 || this.quest) this.pause();
@@ -184,8 +184,9 @@ export class Journal {
   private get infinite() {
     return this.data.unlimited > Date.now();
   }
+  private hintIntro?: HTMLElement;
   get blocking() {
-    return (this.screen !== -1 && this.screen !== 8) || this.layers.length > 0;
+    return !!this.hintIntro || (this.screen !== -1 && this.screen !== 8) || this.layers.length > 0;
   }
   get active() {
     return this.screen !== -1 || this.layers.length > 0;
@@ -198,6 +199,7 @@ export class Journal {
       this.cancelStockDrag=undefined;
       this.stock?.dispose();
       this.stock=undefined;
+      this.hintIntro = undefined;
       this.root.replaceChildren();
       this.layers = [];
       this.screen = id;
@@ -251,6 +253,7 @@ export class Journal {
     }
     this.refresh();
     this.stats();
+    this.closeStockedOffer();
   }
   private toast(text: string) {
     text = ui(text);
@@ -743,6 +746,13 @@ export class Journal {
     this.data.time += 2 * n;
     this.data.unlimited = Math.max(Date.now(), this.data.unlimited) + 3600000;
     this.toast('Đã nhận gói dụng cụ');
+    this.refresh();
+    this.closeStockedOffer();
+  }
+  private closeStockedOffer() {
+    const screen = this.layers.at(-1)?.dataset.screen;
+    if ((screen === '9' && this.data.hints > 0) || (screen === '10' && this.data.time > 0))
+      this.pop();
   }
   private boost(cost: number, free: boolean, title: string, apply: Action) {
     const grant = () => {
@@ -751,7 +761,7 @@ export class Journal {
       this.save();
       this.stats();
       sfx.sparkle();
-      this.toast(title);
+      if (!this.bench && !this.quest) this.toast(title);
     };
     if (free) this.confirm(title, grant);
     else if (this.host.cash() < cost) {
@@ -762,9 +772,83 @@ export class Journal {
       grant();
     }
   }
+  private addSeconds(amount: number) {
+    // Credit immediately even if the HUD is replaced during the flight.
+    this.seconds += amount;
+    const timer = this.root.querySelector<HTMLElement>('.clock');
+    if (!timer || !timer.animate) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const bounds = this.root.getBoundingClientRect();
+    const target = timer.getBoundingClientRect();
+    const source = this.layers.length ? null : this.root.querySelector('.booster')?.getBoundingClientRect();
+    const x = target.left + target.width / 2 - bounds.left;
+    const y = target.top + target.height / 2 - bounds.top;
+    const dx = (source ? source.left + source.width / 2 : bounds.left + bounds.width / 2) - bounds.left - x;
+    const dy = (source ? source.top : bounds.top + bounds.height * .46) - bounds.top - y;
+    const tag = document.createElement('span');
+    tag.className = 'bonus-time';
+    tag.textContent = '+' + amount + 's';
+    tag.style.left = x + 'px';
+    tag.style.top = y + 'px';
+    this.root.append(tag);
+    const flight = tag.animate(reduced ? [
+      {opacity:1, translate:'0 5cqh'}, {opacity:0, translate:'0 5cqh'}
+    ] : [
+      {opacity:0, translate:dx+'px '+dy+'px', scale:.55},
+      {opacity:1, translate:dx+'px '+dy*.93+'px', scale:1.16, offset:.18},
+      {opacity:1, translate:(dx*.65+bounds.width*.12)+'px '+dy*.62+'px', scale:1, offset:.55},
+      {opacity:1, translate:dx*.15+'px '+dy*.15+'px', scale:.86, offset:.88},
+      {opacity:0, translate:'0 0', scale:.45}
+    ], {duration:820, easing:'ease-in-out'});
+    flight.oncancel = () => tag.remove();
+    flight.onfinish = () => {
+      tag.remove();
+      if (!timer.isConnected) return;
+      timer.animate([{filter:'brightness(1.85)',scale:reduced?1:1.12},{filter:'brightness(1)',scale:1}],{duration:320,easing:'ease-out'});
+    };
+  }
+  private revealHint(bench: Bench) {
+    if (!this.root.animate) {
+      bench.useHint();
+      return;
+    }
+    const veil = document.createElement('div');
+    veil.className = 'hint-intro';
+    this.hintIntro = veil;
+    this.root.append(veil);
+    const bulb = layer(veil,'icons/hint',[36,41,28,18],'contain');
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const intro = bulb.animate(reduced ? [{opacity:1},{opacity:0}] : [
+      {opacity:0,scale:.22,rotate:'-16deg'},
+      {opacity:1,scale:1.16,rotate:'7deg',offset:.32},
+      {opacity:1,scale:1,rotate:'0deg',offset:.51},
+      {opacity:1,scale:1.04,rotate:'0deg',offset:.74},
+      {opacity:0,scale:.68,translate:'0 -2cqh'}
+    ], {duration:reduced?260:740,easing:'ease-in-out'});
+    intro.onfinish = intro.oncancel = () => {
+      veil.remove();
+      if (this.hintIntro !== veil) return;
+      this.hintIntro = undefined;
+      if (this.bench === bench && bench.phase !== 'done') bench.useHint();
+    };
+  }
   private help(hint: boolean) {
-    if (hint && this.bench && !this.bench.bulbOn()) {
+    if (!this.bench || this.blocking || this.bench.phase === 'done') return;
+    if (hint && !this.bench.bulbOn()) {
       this.toast('Chưa có gợi ý cho bước này');
+      return;
+    }
+    const bench = this.bench;
+    if (hint && (bench.mini?.hintT ?? bench.hintT) > 0) return;
+    if (!hint && this.root.querySelector('.bonus-time')) return;
+    const field = hint ? 'hints' : 'time';
+    const apply = () => hint ? this.revealHint(bench) : this.addSeconds(60);
+    if (this.data[field] > 0) {
+      this.data[field]--;
+      apply();
+      this.save();
+      this.refresh();
+      sfx.sparkle();
       return;
     }
     const el = this.sheet(hint ? 9 : 10, true);
@@ -776,24 +860,10 @@ export class Journal {
     box(el,[16,36,68,6],'headline',hint?'Bạn cần gợi ý?':'Thêm 60 giây?');
     box(el,[17,42,66,6],'fine',hint?'Xem thao tác tiếp theo để sửa món đồ này.':'Thêm thời gian để hoàn thành bước đang làm.');
     box(el, [75, 17, 14, 8], '', 'Đóng', () => this.pop());
-    const field = hint ? 'hints' : 'time';
-    const apply = () => {
-      if (!hint) this.seconds += 60;
-      else if (this.bench) this.bench.useHint();
-      else this.root.querySelector<HTMLElement>('[data-next]')?.classList.add('pulse');
-    };
     const title = hint ? 'Gợi ý bước tiếp theo' : '+60 giây';
     const y=49;
     box(el, [15, y, 32, 8], 'cost', '500 xu', () => this.boost(500, false, title, apply));
     box(el, [48, y, 36, 8], '', 'Miễn phí', () => this.boost(500, true, title, apply));
-    if (this.data[field])
-      box(el, [24, 59.5, 52, 5], 'pill green', wording('Dùng × ','Use × ') + this.data[field], () => {
-        this.data[field]--;
-        apply();
-        this.pop();
-        this.save();
-        sfx.sparkle();
-      });
     this.bundle(el,0,[5,65,90,22]);
   }
   private languageMenu() {
@@ -956,14 +1026,30 @@ export class Journal {
         })
       : null;
     box(el, [85, 2, 12, 6.7], 'pause-key', 'Tạm dừng', () => this.pause());
+    const syncBoosters: Action[] = [];
     if (repair) {
       for (let i = 0; i < 2; i++) {
-        box(el, [3 + i * 18.7, 89, 18, 9], 'boost', i ? 'Gợi ý' : 'Thêm giờ',
-          () => this.help(!!i)).classList.add('booster');
+        const button = box(el, [3 + i * 18.7, 89, 18, 9], 'boost', i ? 'Gợi ý' : 'Thêm giờ',
+          () => this.help(!!i));
+        button.classList.add('booster');
+        const count = layer(button.querySelector<HTMLElement>('.rs-face')!, '', [69,-9,39,43]);
+        count.classList.add('boost-count');
+        let previous = -1;
+        syncBoosters.push(() => {
+          const n = i ? this.data.hints : this.data.time;
+          if (previous === n) return;
+          previous = n;
+          button.classList.toggle('has-stock', n > 0);
+          count.textContent = n > 0 ? String(n) : '';
+          button.setAttribute('aria-description', n > 0
+            ? wording('Còn ' + n + ' lượt', n + ' remaining')
+            : wording('Dùng xu hoặc xem quảng cáo', 'Use coins or watch an ad'));
+        });
       }
     }
     let old = -1;
     this.refresh = () => {
+      for (const sync of syncBoosters) sync();
       const time = clock(Math.ceil(this.seconds));
       if (timer.textContent !== time) {
         timer.textContent = time;
@@ -1015,7 +1101,7 @@ export class Journal {
       this.regen();
       this.stats();
     }
-    if ((this.screen !== 8 && !this.quest) || this.layers.length) return;
+    if (this.hintIntro || (this.screen !== 8 && !this.quest) || this.layers.length) return;
     if(this.screen === 15 && this.root.querySelector('.ticket-veil'))return;
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
@@ -1046,7 +1132,7 @@ export class Journal {
     box(el, [29, 26.5, 42, 16.5], 'hourglass');
     box(el, [30, 43, 40, 5], 'revive-title', '+30s');
     const resume = () => {
-      this.seconds = 30;
+      this.addSeconds(30);
       this.revives++;
     };
     box(el, [13, 50, 33, 7], 'cost', '🪙 100', () => this.boost(100, false, '+30 giây', resume));

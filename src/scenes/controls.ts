@@ -37,7 +37,7 @@ export function press(el:HTMLElement,skin:string,label='',icon='',video=false){
    content.append(glyph);
  }
  if(label){const caption=document.createElement('span');caption.textContent=ui(label);content.append(caption)}
- if(video)layer(face,'icons/play',[70,-9,39,43],'contain');
+ if(video)layer(face,'icons/play',[70,-9,39,43],'contain').classList.add('rs-video');
  let pointer:number|null=null,deny=false;
  const show=(on:boolean)=>el.toggleAttribute('data-held',on);
  const inside=(e:PointerEvent)=>{const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};

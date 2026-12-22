@@ -2306,14 +2306,14 @@ export class Bench {
       this.sprayCount--;
       switch (st.act) {
         case 'foam':
-          emit('bubble', nx, ny, 2, { dir, spread: 0.35, speed: 170 * U, size: 5 * U, life: 0.35, color: ['rgba(255,255,255,0.95)', 'rgba(255,214,230,0.9)'] });
+          if (!this.g3.ok) emit('bubble', nx, ny, 2, { dir, spread: 0.35, speed: 170 * U, size: 5 * U, life: 0.35, color: ['rgba(255,255,255,0.95)', 'rgba(255,214,230,0.9)'] });
           break;
         case 'rinse':
-          emit('drop', nx, ny, 3, { dir, spread: 0.18, speed: 340 * U, size: 1.7 * U, life: 0.18, color: ['#d8efff', '#9fd2ff'] });
+          if (!this.g3.ok) emit('drop', nx, ny, 3, { dir, spread: 0.18, speed: 340 * U, size: 1.7 * U, life: 0.18, color: ['#d8efff', '#9fd2ff'] });
           if (onPart && Math.random() < 0.4) emit('bubble', cx, cy, 1, { speed: 60 * U, size: 3 * U, life: 0.4, color: 'rgba(200,230,255,0.9)' });
           break;
         case 'mist':
-          emit('drop', nx, ny, 3, { dir, spread: 0.55, speed: 150 * U, size: 1.1 * U, life: 0.35, color: ['#e8fbff', '#bfeee8'] });
+          if (!this.g3.ok) emit('drop', nx, ny, 3, { dir, spread: 0.55, speed: 150 * U, size: 1.1 * U, life: 0.35, color: ['#e8fbff', '#bfeee8'] });
           break;
         case 'dry':
           if (onPart) emit('steam', cx + (Math.random() - 0.5) * 30 * U, cy, 1, { dir: -Math.PI / 2, spread: 0.8, speed: 40 * U, size: 9 * U, life: 0.9, color: 'rgba(255,255,255,0.55)' });

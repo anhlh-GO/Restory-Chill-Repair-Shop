@@ -782,6 +782,7 @@ export function makeBrush(): THREE.Group {
   const tuft = new THREE.CylinderGeometry(2.6, 2.2, 10, 8);
   const hair = std(0xf2ece0, 'rubber');
   const bristles=new THREE.InstancedMesh(tuft,hair,27);
+  bristles.name='bristles';
   const t=new THREE.Object3D();
   for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) {
     t.position.set(-24 + i * 6, 5, -7 + j * 7);

@@ -102,6 +102,7 @@ const size = { W: 360, H: 499, U: 499 / 590 };
 const ray = new THREE.Raycaster(),
   cam = new THREE.PerspectiveCamera(32, size.W / size.H, 1, 4000);
 const stage = {
+  initStage: () => false,
   rayAt(x, y) {
     ray.setFromCamera(new THREE.Vector2((x * 2) / size.W - 1, 1 - (y * 2) / size.H), cam);
     return ray;
@@ -128,6 +129,9 @@ Function(
   'require',
   mod,
 )(exp, (n) =>
+  n === './toolContact' ? load('src/three/toolContact.ts') :
+  n === './models' ? { computeStacks } :
+  n === './handTools' ? { handTool } :
   n === '../content/drivers' ? load('src/content/drivers.ts') : n === './mount' ? load('src/three/mount.ts') : n === '../content/device'
     ? { SCREW_R: 7 }
     : n === './props'
@@ -247,6 +251,69 @@ console.log('PASS one heart after five screws, both ways');
 cam.position.set(0, 850, 350);
 cam.lookAt(0, 0, 0);
 cam.updateMatrixWorld();
+// A raised key under just one edge of the pad must lift it immediately.
+// Use the actual hand models, and rotate the workpiece under the pointer.
+{
+  const p={def:{id:'test'},side:0,sc:1,dirt:[{grid:{foam:[]}},{grid:{foam:[]}}]};
+  const group=new THREE.Group();
+  const shell=new THREE.Mesh(new THREE.BoxGeometry(136,14,90));
+  const key=new THREE.Mesh(new THREE.BoxGeometry(8,22,10));
+  key.position.set(15,14,0);
+  group.add(shell,key);
+  const part={group,thick:14};
+  const b={L:LEVELS[0],toolAim:-.7,scrubPhase:1,time:0,
+    toolPos:{x:180,y:240,rest:false,scrub:1},step:()=>({tool:b.chosen,act:'foam'})};
+  const scene=new exp.Bench3D(b);
+  scene.models.set(p,part);
+  [scene.brush,scene.cloth,scene.sponge]=tools;
+  for (const tool of tools.slice(0,3)) scene.measureTool(tool);
+  group.updateMatrixWorld(true);
+  const keyPt=stage.toScreen(new THREE.Vector3(15,25,0));
+  assert(Math.abs(scene.cleanPoint(p,keyPt.x,keyPt.y).height-25)<.001);
+  key.visible=false;
+  assert(scene.cleanPoint(p,keyPt.x,keyPt.y).height<8);
+  key.visible=true;
+  const up=new THREE.Vector3(0,1,0);
+  const pad=scene.sponge, bounds=scene.bounds.get(pad);
+  assert.equal(scene.collision.clearance(pad,bounds,group,up),25);
+  pad.position.set(0,25,0);
+  assert.equal(scene.collision.clearance(pad,bounds,group,up),0);
+  let tests=0;
+  for(const name of ['brush','cloth','sponge','mister','foamer','blower','hose','dryer']) {
+    b.chosen=name;
+    b.spraying=Number(!['brush','cloth','sponge'].includes(name));
+    for(const angle of [0,.4,1.55,2.4,Math.PI,4.7,5.2,6.28]){
+      p.side=Number(Math.cos(angle)<0);
+      group.rotation.set(.27,.09,angle);
+      group.updateMatrixWorld(true);
+      for(const x of [180,190,205,254,300,180]){
+        b.time+=1/60;
+        b.toolPos.x=x;
+        const objs=[];
+        scene.cleanTools(p,part,objs);
+        const tool=objs[0];
+        const eye=cam.position.clone().sub(tool.position).normalize();
+        const gap=scene.collision.clearance(tool,scene.bounds.get(tool),group,eye);
+        assert(gap<.001,name+' clipped '+gap+' at '+angle);
+        const pos=stage.toScreen(tool.position);
+        assert(Math.abs(pos.x-x-(b.spraying?Math.cos(b.toolAim)*30*size.U:0))<.01,name+' tip drift');
+        tests++;
+      }
+    }
+  }
+  const driver=load('src/three/models.ts').makeScrewdriver();
+  scene.measureTool(driver);
+  scene.driver=driver;
+  scene.devRoot.add(scene.devInner);
+  scene.devInner.add(group);
+  group.rotation.set(0,0,0);
+  b.parts=[];
+  b.driver={x:95,y:245,held:true,ang:0,twist:0,stand:0};
+  scene.placeDriver();
+  assert(scene.heldTip>16,'shaft must clear key even if bit is outside the part');
+  assert(Math.abs(stage.toScreen(driver.position).x-b.driver.x)<.01);
+  console.log('PASS raised key, hidden mesh, sweeping and reversing on rotating surfaces',tests);
+}
 g.desk = new THREE.Group();
 g.layoutDesk();
 assert.equal(g.desk.children.length, 2);
@@ -255,6 +322,11 @@ assert(wood.renderOrder < mat.renderOrder && mat.renderOrder < g.devRoot.renderO
 assert.equal(mat.material.length, 6);
 for (const material of [wood.material, ...mat.material]) assert.equal(material.depthWrite, false);
 console.log('PASS desk and all 6 mat faces render behind rotating models');
+const contact = new (load('src/three/toolContact.ts').ToolContact)();
+const samplePad = makeSponge();
+const sampleBounds = new THREE.Box3().setFromObject(samplePad,true);
+const towardsCamera = new THREE.Vector3(.15,1,.43).normalize();
+let contacts=0;
 let runs = 0,
   minScale = 1,
   limit = 0;
@@ -269,6 +341,20 @@ for (const level of LEVELS) {
   g.models = new Map();
   for (const p of bench.parts) {
     const m = new PartModel(p.def, g.stack(p).thick, device.hasBack && p.def.z === 0);
+    if (level.dirty.includes(p.def.id)) {
+      for(const angle of [0,1.3,Math.PI]){
+        m.group.rotation.set(.22,.11,angle);
+        m.group.updateMatrixWorld(true);
+        samplePad.position.set(0,0,0);
+        const raise=contact.clearance(samplePad,sampleBounds,m.group,towardsCamera);
+        assert(Number.isFinite(raise) && raise>=0);
+        samplePad.position.addScaledVector(towardsCamera,raise+.45);
+        const remaining=contact.clearance(samplePad,sampleBounds,m.group,towardsCamera);
+        assert(remaining<.001,device.id+' '+p.def.id+' pad clipped '+remaining);
+        contacts++;
+      }
+      m.group.rotation.set(0,0,0);
+    }
     for (const hole of p.def.bores ?? []) {
       m.group.updateMatrixWorld(true);
       holes++;
@@ -431,3 +517,5 @@ if (!process.argv[2])
   );
 console.log('PASS driver locks and axial turns',turns);
 console.log('PASS raycast removal and reverse assembly', runs, 'coated meshes', rimCount, 'bores', holes);
+
+console.log('PASS cleaning contact on real parts',contacts);

@@ -1,3 +1,4 @@
+import { drivers } from '../content/drivers';
 // Individual transparent shop sprites, shared by the shelf, basket and counter.
 const repeat = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 const art: Record<string, string> = {
@@ -48,6 +49,7 @@ for (const p of plans) {
       '</g>';
   }
 }
+for(const tool of drivers)art[tool.label]=`<g transform="rotate(45 48 36)"><path stroke="#67687b" stroke-width="6" d="M48 27v46"/><rect x="37" y="-1" width="22" height="40" rx="8" fill="#${tool.color.toString(16)}"/><path stroke="#24243a" stroke-width="5" d="M43 10v15m10-15v15m-15 7h20"/></g>`;
 const defs = Object.entries(colours)
   .map(
     ([key, colors]) =>

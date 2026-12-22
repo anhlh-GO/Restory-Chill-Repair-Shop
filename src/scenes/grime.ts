@@ -757,6 +757,33 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
   return got;
 }
 
+// Complete only the active treatment. Paint behind existing bubbles and
+// droplets so the player's spray pattern survives the final coverage pass.
+export function finishCoverage(f: GrimeFace, l: 'foam' | 'water'): void {
+  const g = ctxOf(f, l);
+  g.globalCompositeOperation = 'destination-over';
+  g.fillStyle = l === 'foam' ? 'rgba(233,246,254,.86)' : 'rgba(151,218,255,.38)';
+  g.fillRect(f.x0, f.y0, f.w, f.h);
+  g.restore();
+  f.pending.add(l);
+  measure(f);
+  f.sprayCarry = 0;
+}
+
+// Multi-pass dust removal must leave the prescribed amount for the next tool.
+export function trimLayer(f: GrimeFace, l: Layer, until: number): void {
+  if (f.left[l] <= until) return;
+  const g = ctxOf(f, l, false);
+  g.save();
+  g.globalCompositeOperation = 'destination-out';
+  g.globalAlpha = 1 - until / f.left[l];
+  g.fillStyle = '#000';
+  g.fillRect(f.x0, f.y0, f.w, f.h);
+  g.restore();
+  f.pending.add(l);
+  measure(f);
+}
+
 /** Wipe away the last traces (the finish of a face). */
 export function clearAll(f: GrimeFace): void {
   for (const l of LAYERS) clearLayer(f, l);

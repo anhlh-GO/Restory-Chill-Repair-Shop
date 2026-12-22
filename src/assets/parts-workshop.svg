@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 720" preserveAspectRatio="none">
+<defs>
+  <linearGradient id="wall" x2=".35" y2="1">
+    <stop stop-color="#ffe5e4"/><stop offset=".63" stop-color="#ffdedf"/><stop offset="1" stop-color="#f5ccca"/>
+  </linearGradient>
+  <linearGradient id="wood" x2="0" y2="1">
+    <stop stop-color="#fff0c8"/><stop offset=".14" stop-color="#f3c28c"/><stop offset=".88" stop-color="#e5a570"/><stop offset="1" stop-color="#cc8658"/>
+  </linearGradient>
+  <linearGradient id="cubby" x2="0" y2="1">
+    <stop stop-color="#ad6e50"/><stop offset=".37" stop-color="#d2926b"/><stop offset="1" stop-color="#e9b283"/>
+  </linearGradient>
+  <linearGradient id="post">
+    <stop stop-color="#be8059"/><stop offset=".08" stop-color="#f5c28e"/><stop offset=".66" stop-color="#e8a975"/><stop offset=".7" stop-color="#c18154"/><stop offset="1" stop-color="#d29261"/>
+  </linearGradient>
+  <linearGradient id="floor" x2="0" y2="1">
+    <stop stop-color="#d59868"/><stop offset="1" stop-color="#f1bd83"/>
+  </linearGradient>
+  <radialGradient id="shadow">
+    <stop stop-color="#854a39" stop-opacity=".57"/><stop offset="1" stop-color="#854a39" stop-opacity="0"/>
+  </radialGradient>
+  <g id="bay">
+    <path d="M0 0H162V70H0Z" fill="url(#cubby)"/>
+    <path d="M0 0L12 11V56L0 70Z" fill="#c98860"/>
+    <path d="M162 0L150 11V56L162 70Z" fill="#e4a475"/>
+    <path d="M0 0H162L150 11H12Z" fill="#935b46" opacity=".46"/>
+    <path d="M0 70L12 56H150L162 70Z" fill="#f8ce99"/>
+    <path d="M0 0L12 11V56L0 70M162 0L150 11V56L162 70M12 56H150" fill="none" stroke="#985e40" opacity=".5"/>
+  </g>
+  <g id="leg">
+    <ellipse cx="17" cy="139" rx="39" ry="8" fill="url(#shadow)"/>
+    <path d="M0 0H27L24 135L17 140H3Z" fill="url(#post)" stroke="#ad724b" stroke-width="1.6"/>
+    <path d="M7 32L8 115M14 24L13 68" stroke="#f9d6a3" opacity=".6"/>
+  </g>
+  <g id="tray">
+    <path d="M0 55L10 6H173L183 55Z" fill="#ffe0aa" stroke="#ad6f48" stroke-width="2"/>
+    <path d="M7 50L15 11H168L176 50Z" fill="#f3bd87"/>
+    <path d="M7 50L15 11H168L176 50L164 22H21Z" fill="#c28558"/>
+    <path d="M0 55H183V64H0Z" fill="url(#wood)" stroke="#af724b" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="400" height="720" fill="url(#wall)"/>
+<!-- Four inset compartments with visible reveals and a projecting sill. -->
+<rect x="32" y="150" width="344" height="165" rx="7" fill="#ad6558" opacity=".13"/>
+<path d="M26 297H374L362 310H38Z" fill="#c4865e" stroke="#af724d" stroke-width="2"/>
+<rect x="26" y="141" width="348" height="160" rx="4" fill="url(#wood)" stroke="#b77b54" stroke-width="2"/>
+<use xlink:href="#bay" x="34" y="148"/><use xlink:href="#bay" x="204" y="148"/>
+<use xlink:href="#bay" x="34" y="224"/><use xlink:href="#bay" x="204" y="224"/>
+<path d="M30 145H370M30 220H370M30 296H370" stroke="#ffdfae" stroke-width="2"/>
+<rect x="-4" y="328" width="408" height="24" fill="#a06452" opacity=".18"/>
+<rect x="-4" y="324" width="408" height="24" fill="url(#wood)" stroke="#ca8758" stroke-width="1.5"/>
+<!-- Two sets of legs, converging floor seams and a sunlit table top. -->
+<rect y="579" width="400" height="141" fill="url(#floor)"/>
+<path d="M68 579L-38 720M120 579L51 720M173 579L150 720M227 579L250 720M280 579L349 720M332 579L438 720" stroke="#bd8055" fill="none" opacity=".55" stroke-width="1.5"/>
+<rect y="571" width="400" height="17" fill="url(#wood)" stroke="#ba7f52" stroke-width="1.4"/>
+<path d="M0 588H370L400 645H10Z" fill="#996140" opacity=".24"/>
+<use xlink:href="#leg" transform="translate(51 491) scale(.81)"/>
+<use xlink:href="#leg" transform="translate(327 491) scale(.81)"/>
+<use xlink:href="#leg" x="13" y="506"/>
+<use xlink:href="#leg" x="-387" y="506" transform="scale(-1 1)"/>
+<rect x="16" y="489" width="368" height="46" rx="3" fill="url(#wood)" stroke="#b5774e" stroke-width="2"/>
+<path d="M49 524Q106 519 155 525T261 521M35 517H137" stroke="#c3855a" fill="none" opacity=".5"/>
+<path d="M3 498L32 436H368L397 498Z" fill="#ffe0a8" stroke="#bb7c54" stroke-width="2"/>
+<rect x="3" y="496" width="394" height="17" rx="2" fill="url(#wood)" stroke="#ac704a" stroke-width="1.6"/>
+<use xlink:href="#tray" x="11" y="425"/><use xlink:href="#tray" x="206" y="425"/>
+<ellipse cx="165" cy="616" rx="99" ry="16" fill="url(#shadow)"/>
+</svg>

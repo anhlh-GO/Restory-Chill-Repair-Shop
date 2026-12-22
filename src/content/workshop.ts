@@ -430,9 +430,9 @@ export const plans: Plan[] = [
       ['Mái tàu', 'bar', 70, -114, 116, 19],
       ['Ống khói', 'bar', -74, -74, 39, 68],
       ['Đèn tàu', 'lamp', -116, -18, 45, 45, 'wire'],
-      ['Bánh trước', 'wheel', -84, 54, 67, 67],
+      ['Bánh trước', 'wheel', -84, 64.5, 67, 67],
       ['Bánh sau', 'wheel', 65, 54, 88, 88, 'slime'],
-      ['Thanh truyền', 'bar', -12, 58, 158, 13, undefined, gold],
+      ['Thanh truyền', 'bar', -12, 66, 158, 13, undefined, gold],
     ],
   },
   {

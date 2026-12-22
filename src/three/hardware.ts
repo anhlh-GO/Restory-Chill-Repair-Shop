@@ -1,3 +1,4 @@
+import { sculpt } from './sculpt';
 import { THREE } from './stage';
 import { outlineOf } from '../core/draw';
 import type { PartDef } from '../content/device';
@@ -11,7 +12,8 @@ type MaterialFactory = (
 // All positions are local to the removable part, including its tray pose.
 export function hardware(group: THREE.Group, p: PartDef, top: number, material: MaterialFactory) {
   const { w, h, detail: k } = p;
-  if (!k && !p.bay && !p.bores && !p.hardware && !p.form && !p.sockets && !p.finish) return;
+  if (p.kind === 'screw') return;
+  if (!p.appliance && !k && !p.bay && !p.bores && !p.hardware && !p.form && !p.sockets && !p.finish) return;
   const batches = new Map<string, { pos: number[]; norm: number[]; kind: string }>();
   function add(g: THREE.BufferGeometry, color: string, kind = 'metal') {
     if (!batches.has(color)) batches.set(color, { pos: [], norm: [], kind });
@@ -747,6 +749,7 @@ export function hardware(group: THREE.Group, p: PartDef, top: number, material: 
         for (const s of [-1, 1]) boss(1.55, 0.68, steel, s * (w * 0.5 - 6), h * 0.5 - 6);
       break;
   }
+  sculpt(p, top, add);
   for (const [color, { pos, norm, kind }] of batches) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

@@ -49,7 +49,7 @@ Tính cả tháo, lắp, vệ sinh, minigame và mua vật tư. Bật đèn đ�
 | 39 | Máy đánh chữ | 6 | 3 | 6 | 4 | 7:01 | 6:41 | Thử thách |
 | 40 | Tủ game mini | 5 | 2 | 7 | 0 | 6:40 | 6:52 | Thường |
 | 41 | Máy quay băng | 8 | 3 | 6 | 0 | 6:40 | 6:53 | Thường |
-| 42 | Tàu hỏa đồ chơi | 9 | 5 | 7 | 8 | 8:48 | 8:28 | Thử thách |
+| 42 | Tàu hỏa đồ chơi | 9 | 5 | 7 | 8 | 9:01 | 8:41 | Thử thách |
 | 43 | Bàn DJ | 7 | 4 | 7 | 0 | 7:23 | 7:35 | Thường |
 | 44 | Máy bắn bi | 7 | 4 | 6 | 0 | 7:36 | 7:48 | Thường |
 | 45 | Máy tính chơi game | 11 | 5 | 8 | 8 | 9:09 | 8:49 | Thử thách |

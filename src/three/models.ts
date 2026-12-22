@@ -2,6 +2,7 @@
 // the face is a live canvas texture painted by the part's own draw function
 // (so PCB traces, labels and dirt stay), plus raised details as real geometry.
 
+import { driverFor } from '../content/drivers';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { THREE } from './stage';
 import { shapeBounds as bbox, outlineOf, shapeFrom, paintMode, rng, type Pts } from '../core/draw';
@@ -328,7 +329,7 @@ export class PartModel {
   }
 
   buildScrew(): void {
-    this.group.add(makeScrewMesh());
+    this.group.add(makeScrewMesh(this.def.appliance));
   }
 
   buildCord(): void {
@@ -559,15 +560,18 @@ function bumpMesh(b: Bump): THREE.Object3D {
 // ---------------- tools & props ----------------
 
 /** Screwdriver along +X from the tip at the origin. */
-export function makeScrewdriver(): THREE.Group {
+export function makeScrewdriver(device=''): THREE.Group {
+  const spec=driverFor(device);
   const g = new THREE.Group();
   const steel = std(0xd9dde3, 'metal', { roughness: 0.22, metalness: 0.85 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 54, 16), steel);
   shaft.rotation.z = -Math.PI / 2;
   shaft.position.x = 29;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 4), steel);
-  tip.rotation.z = Math.PI / 2;
-  tip.position.x = 1;
+  const tip=new THREE.Group();
+  const bit = spec.bit==='hex' ? new THREE.CylinderGeometry(2.6,2.6,6,6).rotateZ(Math.PI/2)
+    : new THREE.BoxGeometry(6,1.35,spec.bit==='small'?5:7);
+  tip.add(new THREE.Mesh(bit.translate(3,0,0),steel));
+  if(spec.bit==='cross'||spec.bit==='small')tip.add(new THREE.Mesh(new THREE.BoxGeometry(6,spec.bit==='small'?5:7,1.35).translate(3,0,0),steel));
   const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 10, 20), std(0x22242a, 'rubber'));
   ferrule.rotation.z = -Math.PI / 2;
   ferrule.position.x = 60;
@@ -577,10 +581,21 @@ export function makeScrewdriver(): THREE.Group {
     const t = i / 16;
     prof.push(new THREE.Vector2(7 + Math.sin(t * Math.PI) * 3.5 + (t > 0.9 ? -(t - 0.9) * 30 : 0), t * L));
   }
-  const handle = new THREE.Mesh(new THREE.LatheGeometry(prof, 24), std(0xffc62e, 'plastic', { roughness: 0.35 }));
+  const handle = new THREE.Mesh(new THREE.LatheGeometry(prof, 24), std(spec.color, 'plastic', { roughness: 0.35 }));
   handle.rotation.z = -Math.PI / 2;
   handle.position.x = 64;
   g.add(shaft, tip, ferrule, handle);
+  // Asymmetric longitudinal inlays and a radial end-cap index make the
+  // axial motion visible even when looking straight down the spindle.
+  const grip=std(0x222433,'rubber'), index=std(0xfff0b9,'plastic');
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5;
+    const rib=new THREE.Mesh(new RoundedBoxGeometry(22,2.1,i?3:4,2,.85),i?grip:index);
+    rib.position.set(96,10*Math.cos(a),10*Math.sin(a));
+    rib.rotation.x=a;g.add(rib);
+  }
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(6,6,2,28).rotateZ(Math.PI/2).translate(130,0,0),grip));
+  g.add(new THREE.Mesh(new RoundedBoxGeometry(1.1,5.4,2.2,1,.5).translate(131,2.3,0),index));
   for (const [x, w] of [[74, 11], [108, 9]]) {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(10.4, 10.4, w, 24), std(0x1e1f24, 'rubber'));
     band.rotation.z = -Math.PI / 2;
@@ -601,7 +616,8 @@ export function makeDish(): THREE.Group {
   return shadowed(g);
 }
 
-export function makeScrewMesh(): THREE.Group {
+export function makeScrewMesh(device=''): THREE.Group {
+  const {bit}=driverFor(device);
   const g = new THREE.Group();
   const steel = std(0xbcc2ca, 'metal', { roughness: 0.42 });
   const r = SCREW_R;
@@ -611,7 +627,10 @@ export function makeScrewMesh(): THREE.Group {
   // A dark cross with a bevel stays readable as the driver turns.
   const cross = new THREE.Shape();
   const pts = [[-1,-4.6],[1,-4.6],[1,-1],[4.6,-1],[4.6,1],[1,1],[1,4.6],[-1,4.6],[-1,1],[-4.6,1],[-4.6,-1],[-1,-1]];
-  pts.forEach(([x,y], i) => i ? cross.lineTo(x,y) : cross.moveTo(x,y));
+  const outline=bit==='slot'?[[-5,-1.2],[5,-1.2],[5,1.2],[-5,1.2]]:bit==='hex'?
+    Array.from({length:6},(_,i)=>[3.55*Math.cos(i*Math.PI/3),3.55*Math.sin(i*Math.PI/3)]):pts;
+  const scale=bit==='small'?.8:1;
+  outline.forEach(([x,y], i) => i ? cross.lineTo(x*scale,y*scale) : cross.moveTo(x*scale,y*scale));
   const recess = new THREE.Mesh(new THREE.ExtrudeGeometry(cross, { depth: 0.1, bevelThickness: 0.12, bevelSize: 0.22, bevelSegments: 1 }), std(0x24252b, 'metal', { metalness: 0.3 }));
   recess.rotation.x = -Math.PI / 2;
   recess.position.y = 2.99;

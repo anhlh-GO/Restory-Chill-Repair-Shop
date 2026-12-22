@@ -209,7 +209,7 @@ function frame(now: number): void {
   if (!paused && !journal.blocking) {
     updateTweens(dt);
 
-    if (bench?.lightStarted) bench.update(dt, document.hidden ? 0 : Math.max(0, Math.min(raw, 1)));
+    if (bench) bench.update(dt, document.hidden ? 0 : Math.max(0, Math.min(raw, 1)));
     updateFx(dt);
   }
   if (!journal.blocking) render();
@@ -263,7 +263,7 @@ canvas.addEventListener('lostpointercapture', (e) => {
 });
 function zoomable() {
   return (
-    !!bench?.lightStarted && playing && scene === 'bench' && !paused && !journal.blocking && bench?.canZoom
+    !!bench && playing && scene === 'bench' && !paused && !journal.blocking && bench?.canZoom
   );
 }
 function gap() {
@@ -298,7 +298,7 @@ canvas.addEventListener('pointerdown', (e) => {
   activePointer = e.pointerId;
   canvas.setPointerCapture?.(e.pointerId);
   const [x, y] = pos(e);
-  if (!playing || paused || journal.blocking || !bench?.lightStarted) return;
+  if (!playing || paused || journal.blocking || !bench) return;
   if (e.pointerType === 'touch' && zoomable()) {
     fingers.set(e.pointerId, [x, y]);
     // Let a second finger start a pinch before committing a tap on a screw.

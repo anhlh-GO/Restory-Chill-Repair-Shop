@@ -370,6 +370,7 @@ function assemble(p: Plan, n: number) {
   const [insert, extra] = subassembly(p.id, w, h, thickness + 14);
   const { panel, dirty } = fitBay(p, n, insert, parts, tasks, attachment);
   shell.bay = panel - thickness;
+  const finish = p.id === 'steamiron' ? '#aab5bc' : shade(color, -0.14);
   const lid: PartDef = {
     id: 'lid',
     side: 'B',
@@ -382,30 +383,12 @@ function assemble(p: Plan, n: number) {
     elev: panel,
     thick: 9,
     needs: [],
-    body: shade(color, -0.14),
+    body: finish,
     shape: caseShape,
     tool: 'sponge',
     name: { vi: 'Nắp sau', en: 'Service cover' },
     draw(c) {
-      slab(c, caseShape, shade(color, -0.14), -h / 2, h / 2);
-      c.save();
-      c.clip(caseShape);
-      c.fillStyle = '#232937';
-      for (let i = -3; i <= 3; i++) {
-        c.beginPath();
-        rrc(c, i * w * 0.06, -h * 0.18, Math.min(5, w * 0.035), h * 0.19, 2);
-        c.fill();
-      }
-      c.beginPath();
-      rrc(c, 0, h * 0.15, w * 0.5, 32, 5);
-      c.fill();
-      c.textAlign = 'center';
-      c.fillStyle = '#fff4d8';
-      c.font = 'bold 10px sans-serif';
-      c.fillText('RESTORY', 0, h * 0.15 - 2, w * 0.42);
-      c.font = '8px monospace';
-      c.fillText('RX · ' + (n + 21), 0, h * 0.15 + 9);
-      c.restore();
+      slab(c, caseShape, finish, -h / 2, h / 2);
     },
   };
   parts.push(board, core, insert, lid);

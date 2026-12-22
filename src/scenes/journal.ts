@@ -1,6 +1,8 @@
+import {driverByName,driverFor,drivers} from '../content/drivers';
 import {presentSheet,dismissSheet,turnLeaf,swipeBook} from './journalMotion';
 import './journal.css';
 import {installLight} from './workLight';
+import { StockScene } from '../three/stockScene';
 import { supplySprites } from './supplyArt';
 import { sticker } from './stickers';
 import { LEVELS, CHAPTER1 } from '../content/story';
@@ -95,6 +97,8 @@ export class Journal {
   private suspendedBench: Bench | null = null;
   private counts = [0, 0, 0, 0];
   private cancelStockDrag?:Action;
+  private stock?: StockScene;
+  private picked: number[] = [];
   private placed = new Set<number>();
   private screen = -1;
   private refresh: Action = () => {};
@@ -118,7 +122,7 @@ export class Journal {
   }
   constructor(private host: Host) {
     this.root.id = 'journal';
-    const release=()=>cancelButtons(this.root);
+    const release=()=>{this.cancelStockDrag?.();cancelButtons(this.root)};
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange',release);
     this.root.lang = 'vi';
@@ -175,6 +179,8 @@ export class Journal {
     if (!modal) {
       this.cancelStockDrag?.();
       this.cancelStockDrag=undefined;
+      this.stock?.dispose();
+      this.stock=undefined;
       this.root.replaceChildren();
       this.layers = [];
       this.screen = id;
@@ -184,13 +190,16 @@ export class Journal {
     const el = document.createElement('div');
     el.className = 'sheet' + (id < 0 ? ' dark' : '');
     if ([2,7,9,10,11,12,13,14].includes(id))el.classList.add('dark');
-    if(id===0||id===1||id===15||id===16||id===17)paint(el,'bg/'+(id===0?'journal':id===1?'loading':id===15?'shelf':'counter'));
+    if(id===0||id===1||id===16||id===17)paint(el,'bg/'+(id===0?'journal':id===1?'loading':'counter'));
     if(id>=15&&id<=17)el.classList.add('supplies');
     if(id===16||id===17){
       shopkeeper(el,[22,19,56,31]);
       layer(el,'shop/register',[2,39,21,14],'contain');
       layer(el,'shop/lamp',[83,37,15,16],'contain');
-      layer(el,'shop/basket',[15,62,70,23]);
+      if(id===17){
+        this.stock=StockScene.open(el,[],[],[],new Set(),true,0);
+        if(!this.stock)layer(el,'shop/basket',[15,62,70,23]);
+      }
       if(id===17)box(el,[0,0,100,100],'dark');
     }
     if(!modal && [12,13,14].includes(id)){
@@ -799,8 +808,7 @@ export class Journal {
     const el = this.sheet(8);
     el.classList.add('hud');
     box(el, [0, 0, 100, 26], 'workshop');
-    installLight(el,bench);
-    box(el,[9,9,82,5.8],'task-title lamp-task','Bật đèn bàn');
+    const updateLightGuide = installLight(el, bench, this.index + 1);
     const zoom = box(el, [90, 78, 9, 18], 'zoom');
     const plus = box(zoom, [0, 0, 100, 23], 'zoom-step', 'Phóng to', () => bench.setZoom(bench.zoomTarget + 0.1));
     const slider = document.createElement('input');
@@ -828,6 +836,7 @@ export class Journal {
     zoom.addEventListener('pointerdown', revealValue);
     this.refresh = () => {
       refreshHud();
+      updateLightGuide(this.elapsed);
       zoom.hidden = !!(bench.mini || bench.listShown || bench.phase === 'done');
       const pct = Math.round(bench.zoomTarget * 100);
       if (slider.value !== String(pct)) slider.value = String(pct);
@@ -849,7 +858,7 @@ export class Journal {
     const timer=box(el,[7,3,21,4.6],'meter clock');
     box(el, [2, 2, 10, 6.5], 'time-icon');
     if(!repair){
-      const title=box(el,[6,9,88,6],'task-title white',receipt?'Kiểm tra hóa đơn':cashier?'Đặt từng món lên bàn':'Chọn vật tư theo phiếu');
+      const title=box(el,[6,9,88,6],'task-title white',receipt?'Kiểm tra hóa đơn':cashier?'Đặt từng món lên bàn':'Kéo đồ trên phiếu vào giỏ');
       title.dataset.step=receipt?'3/3':cashier?'2/3':'1/3';
     }
     const progress = meter(el, [31,3,48,4.6]);
@@ -861,17 +870,10 @@ export class Journal {
         })
       : null;
     box(el, [85, 2, 12, 6.7], 'pause-key', 'Tạm dừng', () => this.pause());
-    for (let i = 0; i < 2; i++) {
-      const button = box(
-        el,
-        repair ? [3 + i * 18.7, 89, 18, 9] : [2 + i * 17, 88, 17, 11],
-        'boost',
-        i ? 'Gợi ý' : 'Thêm giờ',
-        () => this.help(!!i),
-      );
-      if (repair) {
-        button.classList.add('booster');
-
+    if (repair) {
+      for (let i = 0; i < 2; i++) {
+        box(el, [3 + i * 18.7, 89, 18, 9], 'boost', i ? 'Gợi ý' : 'Thêm giờ',
+          () => this.help(!!i)).classList.add('booster');
       }
     }
     let old = -1;
@@ -927,7 +929,7 @@ export class Journal {
       this.stats();
     }
     if ((this.screen !== 8 && !this.quest) || this.layers.length) return;
-    if(this.bench && !this.bench.lightStarted)return;
+    if(this.screen === 15 && this.root.querySelector('.ticket-veil'))return;
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
       this.refresh();
@@ -1054,11 +1056,14 @@ export class Journal {
     if (!bench || this.supplyCost || this.quest) return;
     const order = supplyOrder(this.index, LEVELS[this.index]);
     if (!order.length) return;
+    const tool=driverFor(LEVELS[this.index].device.id);
+    order.push({label:tool.label,partId:'@driver',count:1,unit:0,icon:'',target:tool.code});
     this.order = order;
     this.suspendedBench = bench;
     this.bench = null;
     this.quest = true;
     this.placed.clear();
+    this.picked=[];
     this.counts = order.map(() => 0);
     this.pickSupplies();
   }
@@ -1096,9 +1101,9 @@ export class Journal {
   private pickSupplies() {
     const el = this.sheet(15);
     this.controls(el);
-    const shelf = box(el,[9,17,82,17.5],'supply-shelf');
-    const bins = box(el,[2,53.8,96,13.8],'supply-shelf lower-stock');
-    const list=box(el,[47,69,51,17.4],'supply-list');
+    const shelf = box(el,[7,20,86,21.4],'stock-cabinet');
+    const bins = box(el,[1,58.5,98,11],'stock-table');
+    const list=box(el,[63,70.5,36,17.8],'supply-list');
     const tally=box(list,[8,2,84,20],'ticket-heading');
     tally.setAttribute('aria-live','polite');
     layer(list,'panels/clip',[1,-6,10,24],'contain');
@@ -1108,91 +1113,146 @@ export class Journal {
       if (missing() < 0) this.checkout(false);
       else this.toast('Chọn đủ vật tư trên phiếu nhé!');
     };
-    const basket = box(el, [2,71,44,15],'shopping-basket','Đến quầy', go);
-    const next = box(el, [40, 88, 56, 8], 'pill green', 'Đến quầy', go);
-    layer(basket,'shop/basket');
-    const slots = this.stockSlots(box(basket, [11,-9,79,57]), 'stock-bin');
-    layer(basket,'shop/basket-front',[7,34,86,66]);
-    const bill=box(el,[40,89,56,7],'basket-total');
+    const basket = box(el, [20,70,42,19],'shopping-basket','Đến quầy', go);
+    const next = box(el, [22, 90, 56, 8], 'pill green', 'Đến quầy', go);
+    let slots:HTMLElement[]=[];
+    const bill=box(el,[22,90.5,56,7],'basket-total');
     layer(bill,'icons/coin',[4,12,20,76],'contain');
     const amount=box(bill,[22,0,76,100],'');
-    let start = 0;
     const rows = this.order.map((item, i) => {
       const height=Math.min(29,73/this.order.length);
       const mark=box(list,[5,59-(this.order.length/2-i)*height,90,height],'ticket-line');
       box(mark,[0,5,15,90],'stock-art').style.backgroundImage=supplySprites[item.label];
       const tick=box(mark,[80,3,20,94],'stock-tick');
-      box(mark,[15,0,65,100],'stock-name',item.label);
-      const units = slots.slice(start, start + item.count);
-      start += item.count;
-      return { mark, tick, units };
+      box(mark,[15,0,65,100],'stock-name',item.partId==='@driver'?'Tua vít '+item.target:item.label);
+      return { mark, tick };
     });
-    const labels = this.goods.map((item) => item.label);
-    for (const label of Object.keys(supplySprites))
-      if (labels.length < 8 && !labels.includes(label)) labels.push(label);
-    const buttons: HTMLButtonElement[] = [];
-    labels.forEach((label, index) => {
-      const i = this.order.findIndex((item) => item.label === label);
-      const pos = (index * 3 + this.index) % 8;
-      const button = box(
-        pos < 4 ? shelf : bins,
-        [1+24.7*(pos%4),4,23.8,91],
-        'supply',
-        label,
-        () => {
-          const item = this.order[i];
-          if (!item) {
-            if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-              button.animate?.([{translate:'0'},{translate:'-5%'},{translate:'5%'},{translate:'0'}],{duration:220});
-            sfx.error();
-            this.toast(label + ' không có trong phiếu');
-            return;
+    // Shelf ids refer to physical pieces. Checkout uses stable order ids regardless
+    // of which of the three copies the player grabbed, or the order of the drops.
+    const labels:string[]=[], shelfPicked:number[]=[], buttons:HTMLElement[]=[];
+    const trays:string[]=[];
+    const quantities=new Map<string,number>();
+    for(const {label,partId,count} of this.order){
+      if(partId!=='@driver')quantities.set(label,(quantities.get(label)??0)+count);
+    }
+    for(const [label,quantity] of quantities)
+      for(let n=0;n<quantity;n+=3)trays.push(label);
+    const alternatives=['Cáp dẹt','Gioăng cao su','Thiếc hàn','Đệm phím','Dây điện','Khăn lau',
+      'Gel vệ sinh','Tăm vệ sinh','Bóng thổi bụi','Dầu lò xo','Phim bảo vệ','Lá màn trập'].filter(l=>!trays.includes(l));
+    for(let j=0;trays.length<6;j++)trays.push(alternatives[(this.index+j)%alternatives.length]);
+    for(let j=trays.length-1;j>0;j--){
+      const k=(this.index*13+j*7)%(j+1);
+      [trays[j],trays[k]]=[trays[k],trays[j]];
+    }
+    const take=(id:number)=>{
+      const label=labels[id];
+      const i=this.order.findIndex((l,j)=>l.label===label && this.counts[j]<l.count);
+      if(i<0){
+        sfx.error();
+        this.toast(this.order.some(l=>l.label===label)?'Đã đủ '+label:driverByName(label)?'Chọn đúng đầu vít trên phiếu nhé!':label+' không có trong phiếu');
+        return;
+      }
+      const unit=this.order.slice(0,i).reduce((n,l)=>n+l.count,0)+this.counts[i]++;
+      this.picked.push(unit);
+      shelfPicked.push(id);
+      const button=buttons[id];
+      button.setAttribute('disabled','');
+      button.setAttribute('aria-label','Đã lấy '+label);
+      button.style.backgroundImage='none';
+      sfx.clink();
+      haptic(8);
+      refresh();
+    };
+    const addUnit=(parent:HTMLElement,rect:Rect,label:string)=>{
+      const id=labels.push(label)-1;
+      const node=box(parent,rect,'stock-unit',label,()=>{});
+      buttons.push(node);
+      node.setAttribute('aria-description','Kéo vào giỏ hoặc nhấn Enter để lấy một món');
+      node.onclick=null;
+      node.onkeydown=e=>{
+        if((e.key==='Enter'||e.key===' ')&&!e.repeat&&!this.cancelStockDrag&&!node.hasAttribute('disabled')){
+          e.preventDefault();
+          take(id);
+          this.stock?.settle(id,true);
+        }
+      };
+      node.onpointerdown=e=>{
+        if(e.button!==0||this.cancelStockDrag||node.hasAttribute('disabled'))return;
+        e.preventDefault();
+        unlockAudio();
+        const pid=e.pointerId;
+        node.setPointerCapture(pid);
+        node.classList.add('lifted');
+        node.classList.remove('pulse');
+        const r=el.getBoundingClientRect();
+        let ghost:HTMLElement|undefined;
+        const finish=(ev?:PointerEvent)=>{
+          node.onpointerup=node.onpointercancel=node.onlostpointercapture=node.onpointermove=null;
+          this.cancelStockDrag=undefined;
+          if(node.hasPointerCapture?.(pid))node.releasePointerCapture(pid);
+          ghost?.remove();
+          node.classList.remove('lifted');
+          node.style.opacity='';
+          basket.classList.remove('target');
+          if(ev&&!el.inert&&el.isConnected&&inside(ev)&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)>6)take(id);
+          this.stock?.settle(id);
+        };
+        const inside=(ev:PointerEvent)=>{
+          const b=basket.getBoundingClientRect();
+          return ev.clientX>=b.left-6&&ev.clientX<=b.left+b.width+6&&ev.clientY>=b.top-5&&ev.clientY<=b.top+b.height+5;
+        };
+        this.cancelStockDrag=()=>finish();
+        node.onpointermove=ev=>{
+          if(ev.pointerId!==pid)return;
+          const x=(ev.clientX-r.left)*100/r.width,y=(ev.clientY-r.top)*100/r.height;
+          if(this.stock)this.stock.drag(id,x,y);
+          else {
+            if(!ghost){
+              ghost=box(el,[0,0,16,10],'stock-art stock-ghost');
+              ghost.style.backgroundImage=supplySprites[label];
+              node.style.opacity='0';
+            }
+            ghost.style.left=(x-8)+'%';ghost.style.top=(y-5)+'%';
           }
-          if (this.counts[i] >= item.count) {
-            this.toast('Đã đủ ' + label);
-            return;
-          }
-          if (button.hasAttribute('disabled')) return;
-          button.setAttribute('disabled', '');
-          button.setAttribute('aria-label', 'Đã lấy ' + label);
-          button.classList.add('collected');
-          this.counts[i]++;
-          sfx.clink();
-          refresh();
-          const slot = rows[i].units[this.counts[i] - 1];
-          if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-          const a=art.getBoundingClientRect(),b=slot.getBoundingClientRect();
-          const dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2;
-          slot.animate?.([
-            {transform:`translate(${dx}px,${dy}px) scale(1.55) rotate(-10deg)`},
-            {transform:`translate(${dx*.48}px,${dy*.75-32}px) scale(1.75) rotate(14deg)`,offset:.42},
-            {transform:'translateY(6%) scale(.9)',offset:.86},
-            {transform:'none'}
-          ],{duration:440,easing:'cubic-bezier(.3,.03,.45,1)'});
-          basket.animate?.([{scale:'1'},{scale:'1.04 .93'},{scale:'1'}],{duration:220,delay:325});
-        },
-      );
-      const art = box(button,[6,4,88,59],'stock-art');
-      art.style.backgroundImage = supplySprites[label];
-      box(button,[1,63,98,36],'stock-tag',label);
-      buttons.push(button as HTMLButtonElement);
+          basket.classList.toggle('target',inside(ev));
+        };
+        node.onpointerup=ev=>{if(ev.pointerId===pid)finish(ev)};
+        node.onpointercancel=node.onlostpointercapture=ev=>{if(ev.pointerId===pid)finish()};
+      };
+    };
+    trays.forEach((label,j)=>{
+      const upper=j<4;
+      const tray=box(upper?shelf:bins,upper?[1.4+49*(j%2),2+49*Math.floor(j/2),48,46]:[2+48*(j-4),0,47,91],'parts-tray');
+      for(let k=0;k<3;k++)addUnit(tray,[1+k*32.6,10,32.6,84],label);
+      box(tray,upper?[8,-17,84,31]:[10,90,80,30],'tray-label',label);
     });
+    const rail=box(el,[0,44.5,100,12.5],'driver-rail');
+    drivers.forEach((tool,j)=>{
+      const slot=box(rail,[7+j*22,0,20,100],'driver-hook');
+      box(slot,[59,34,44,30],'driver-code',tool.code);
+      addUnit(slot,[0,0,75,100],tool.label);
+    });
+    this.stock=StockScene.open(el,labels,buttons,shelfPicked,this.placed,false,totalUnits);
+    if(!this.stock){
+      layer(basket,'shop/basket');
+      slots=this.stockSlots(box(basket,[11,-9,79,57]),'stock-bin');
+      layer(basket,'shop/basket-front',[7,34,86,66]);
+      buttons.forEach((art,i)=>art.style.backgroundImage=supplySprites[labels[i]]);
+    }
     const available = (label: string) => buttons.find((button) => button.getAttribute('aria-label') === label);
-    if(this.order.some(item=>item.label==='Thiếc hàn'))
-      box(el,[43,49,15,5],'','Cuộn thiếc trên kệ',()=>available('Thiếc hàn')?.click());
-
     const refresh = () => {
       const pending = missing();
       for (const button of buttons) {
         button.classList.remove('pulse');
         button.removeAttribute('data-next');
       }
-      rows.forEach(({ mark, tick, units }, i) => {
+      slots.forEach((slot,i)=>slot.style.display=this.picked.includes(i)?'flex':'none');
+      rows.forEach(({ mark, tick }, i) => {
         const n = this.counts[i],
           total = this.order[i].count;
         mark.classList.toggle('supplied', n === total);
         tick.textContent = n === total ? '✓' : n + '/' + total;
-        units.forEach((unit, j) => (unit.style.display = j < n ? 'flex' : 'none'));
+
       });
       const count=this.counts.reduce((a,b)=>a+b,0);
       tally.textContent='Phiếu vật tư · '+count+'/'+totalUnits;
@@ -1206,6 +1266,31 @@ export class Journal {
       this.refresh();
     };
     refresh();
+    this.showTicket(el,list);
+  }
+
+  private showTicket(el:HTMLElement,list:HTMLElement){
+    if(!list.animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    const veil=box(el,[0,9,100,91],'ticket-veil');
+    const center='translate(-86.11%, -194.38%)';
+    sfx.pop();
+    list.classList.add('reading');
+    const motion=list.animate([
+      {transform:center+' scale(.92) rotate(-8deg)',opacity:0},
+      {transform:center+' scale(2.46) rotate(2deg)',offset:.15,opacity:1},
+      {transform:center+' scale(2.35)',offset:.23},
+      {transform:center+' scale(2.35)',offset:.72,easing:'cubic-bezier(.44,0,.72,.64)'},
+      {transform:'translate(-29%,-22%) rotate(5deg) scale(1.13)',offset:.91},
+      {transform:'none'}
+    ],{duration:2050,easing:'linear'});
+    const dismiss=()=>{
+      veil.remove();
+      list.classList.remove('reading');
+      list.onpointerdown=null;
+      motion.cancel();
+    };
+    veil.onpointerdown=list.onpointerdown=dismiss;
+    motion.onfinish=dismiss;
   }
 
   private unload(el: HTMLElement) {
@@ -1213,11 +1298,14 @@ export class Journal {
     const table = box(el, [23,45.5,60,11],'counter-mat');
 
     const message = box(el, [11,57,78,4.5],'counter-note');
-    const pay = box(el, [42, 88, 53, 7], 'pill green', 'Xem hóa đơn', () => {
+    const pay = box(el, [23.5, 88, 53, 7], 'pill green', 'Xem hóa đơn', () => {
       if (this.placed.size === goods.length) this.checkout(true);
     });
     let held: number | null = null;
     const slots = this.stockSlots(table, 'stock-art');
+    const scene=this.stock=StockScene.open(el,goods.map(g=>g.label),slots,this.picked,this.placed,true,goods.length);
+    if(scene) table.classList.add('model-slots');
+    else layer(el,'shop/basket',[15,62,70,23]);
     const nodes = goods.map((item, i) => {
       const rows = goods.length > 4 ? 2 : 1,
         cols = Math.ceil(goods.length / rows);
@@ -1225,7 +1313,7 @@ export class Journal {
       const x = 50 + ((i % cols) - (count - 1) / 2) * 13;
       const y = rows === 1 ? 68 : 65 + Math.floor(i / cols) * 6.8;
       const node = box(el, [x - 6.5, y - 3.5, 13, 7], 'stock-piece', item.label, () => {});
-      node.style.backgroundImage = supplySprites[item.label];
+      if(!scene)node.style.backgroundImage = supplySprites[item.label];
       node.onclick = null;
       node.setAttribute('aria-description', 'Kéo lên bàn hoặc nhấn Enter để đặt món này lên bàn');
       let pointer = -1;
@@ -1239,6 +1327,7 @@ export class Journal {
         node.style.transform = '';
         table.classList.remove('accept');
         if (!drop || el.inert || !el.isConnected) {
+          if(scene){scene.settle(i);return}
           if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && el.isConnected){
             const origin=node.getBoundingClientRect();
             node.animate?.([{transform:`translate(${before.left-origin.left}px,${before.top-origin.top}px)`},{transform:'none'}],
@@ -1248,9 +1337,10 @@ export class Journal {
         }
         this.placed.add(i);
         refresh();
+        scene?.settle(i);
         if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
           const slot=slots[i],dest=slot.getBoundingClientRect();
-          slot.animate?.([
+          if(!scene)slot.animate?.([
             {transform:`translate(${before.left-dest.left+(before.width-dest.width)/2}px,${before.top-dest.top+(before.height-dest.height)/2}px) scale(1.2)`},
             {transform:'scale(.92)',offset:.72},{transform:'none'}
           ],{duration:240,easing:'ease-out'});
@@ -1267,6 +1357,7 @@ export class Journal {
         unlockAudio();
         pointer = e.pointerId;
         node.setPointerCapture(pointer);
+        if(scene){const r=el.getBoundingClientRect();scene.drag(i,(e.clientX-r.left)*100/r.width,(e.clientY-r.top)*100/r.height)}
         held = i;
         this.cancelStockDrag=()=>finish(false);
         node.classList.add('held');
@@ -1277,6 +1368,7 @@ export class Journal {
       node.onpointermove = (e) => {
         if (held !== i || e.pointerId !== pointer) return;
         const r = el.getBoundingClientRect();
+        if(scene){scene.drag(i,(e.clientX-r.left)*100/r.width,(e.clientY-r.top)*100/r.height);return}
         node.style.transform =
           'translate(' +
           (e.clientX - r.left - (r.width * x) / 100) +
@@ -1301,9 +1393,21 @@ export class Journal {
       };
       return node;
     });
-    layer(el,'shop/basket-front',[20,72,60,13]);
+    if(scene){
+      scene.bind(nodes);
+      // Resolve overlapping handles against the depth-tested meshes before
+      // the normal DOM target can capture a pointer meant for another unit.
+      el.addEventListener('pointerdown',e=>{
+        const r=el.getBoundingClientRect();
+        const x=(e.clientX-r.left)*100/r.width,y=(e.clientY-r.top)*100/r.height;
+        if(y<61.5||y>86||x<11||x>89||el.inert)return;
+        const id=scene.pick(x,y);
+        e.stopPropagation();
+        if(id>=0)nodes[id].onpointerdown?.(e);
+      },true);
+    }else layer(el,'shop/basket-front',[20,72,60,13]);
     const refresh = () => {
-      slots.forEach((slot, i) => (slot.style.display = this.placed.has(i) ? 'flex' : 'none'));
+      if(!scene)slots.forEach((slot, i) => (slot.style.display = this.placed.has(i) ? 'flex' : 'none'));
       const pending = nodes.findIndex((_, i) => !this.placed.has(i));
       nodes.forEach((node, i) => {
         node.style.display = this.placed.has(i) ? 'none' : 'flex';
@@ -1336,7 +1440,7 @@ export class Journal {
         const row=box(summary,[5,47+(i-goods.length/2)*h,90,h],'receipt-unit');
         box(row,[0,5,14,90],'stock-art').style.backgroundImage=supplySprites[item.label];
         box(row,[15,0,58,100],'stock-name',item.label);
-        box(row,[74,0,26,100],'unit-price',item.unit+' xu');
+        box(row,[74,0,26,100],'unit-price',item.unit?item.unit+' xu':'Mượn');
       });
       box(summary,[6,76,88,10],'invoice-total','Chi phí vật tư · '+price+' xu');
       box(summary,[6,86,88,10],'invoice-net','Tiền công còn '+(LEVELS[this.index].pay-price)+' xu');
@@ -1347,7 +1451,7 @@ export class Journal {
         this.suspendedBench = null;
         this.quest = false;
         this.supplyCost = price;
-        for (const line of this.order) bench.materials.set(line.partId, line.label + ' × ' + line.count);
+        for (const line of this.order) if(line.partId!=='@driver') bench.materials.set(line.partId, line.label + ' × ' + line.count);
         this.repair(bench);
         sfx.cash();
         this.toast('Đã nhận vật tư · Tiếp tục sửa máy');
@@ -1355,6 +1459,6 @@ export class Journal {
       }
     });
     confirm.dataset.next = '1';
-    box(el, [39,86,54,7],'pill','Về quầy', () => this.checkout(false));
+    box(el, [23,86,54,7],'pill','Về quầy', () => this.checkout(false));
   }
 }

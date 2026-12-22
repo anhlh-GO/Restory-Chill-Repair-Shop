@@ -1,3 +1,4 @@
+import { driverFor } from '../content/drivers';
 import { mountPoint,mountAngle,mountPart } from './mount';
 import { handTool, type Wand } from './handTools';
 // Keeps the 3D models of one workbench in sync with the game state and
@@ -77,12 +78,12 @@ export class Bench3D {
     this.fx = new DoneFx(b.L.device);
     this.devInner.add(this.fx.root);
     this.layoutStacks();
-    this.driver = makeScrewdriver();
+    this.driver = makeScrewdriver(b.L.device.id);
     this.dish = makeDish();
     this.brush = makeBrush();
     this.sponge = makeSponge();
     this.cloth = makeCloth();
-    const screw = makeScrewMesh();
+    const screw = makeScrewMesh(b.L.device.id);
     const count = b.parts.filter(p => p.def.kind === 'screw').length;
     for (let i = 0; i < count; i++) this.dishScrews.push(screw.clone());
     for (let i = 0; i < 4; i++) this.flyScrews.push(screw.clone());
@@ -305,15 +306,18 @@ export class Bench3D {
     m.group.scale.setScalar(1 + p.pop * 0.012);
     const height = st.elev + (p === b.screw ? b.screwFeed : 0);
     const wig = p === b.screw ? b.driver.twist : Math.sin(b.time * 50) * p.wig * 0.05;
+    const spin = p === b.screw ? 0 : wig;
     if (this.mirrored(p)) {
       // turned over under the base: its own top faces the back
       m.group.position.set(-p.def.x, -height, p.def.y);
-      m.group.rotation.set(0, -wig, Math.PI);
+      m.group.rotation.set(0, -spin, Math.PI);
     } else {
       m.group.position.set(p.def.x, height, p.def.y);
-      m.group.rotation.set(p.def.pitch??0, wig, 0);
+      m.group.rotation.set(p.def.pitch??0, spin, 0);
     }
     mountPart(m.group,p.def,this.swivel);
+    // Turn about the mounted spindle, including angled headphone cups.
+    if (p === b.screw) m.group.rotateY(wig);
     if (b.L.device.id === 'fan' && p.def.id === 'rotor' && b.power > 0) {
       // Integrate the motor speed as it spins up under the fixed cage.
       const t = b.powerTime;
@@ -879,6 +883,7 @@ export class Bench3D {
 
   /** Height of the carried screwdriver's tip, eased frame to frame. */
   heldTip = 0;
+  private seatedDriver = new THREE.Quaternion();
   private driverAxis = new THREE.Vector3(0, 1, 0);
 
   placeDriver(): THREE.Group {
@@ -886,7 +891,7 @@ export class Bench3D {
     const d = b.driver;
     const g = this.driver;
     const s = view.U * 1.05;
-    g.scale.setScalar(s);
+    g.scale.set(s*driverFor(b.L.device.id).length,s,s);
     // where is the tip resting? on the screw it works on, else on the mat / above the gadget
     let tipY = 3 * s;
     if (b.screw) {
@@ -912,8 +917,14 @@ export class Bench3D {
     const dir = v.set(Math.cos(d.ang), 0.08, Math.sin(d.ang)).normalize();
     dir.lerp(this.driverAxis, d.stand).normalize();
     const q = qa.setFromUnitVectors(X, dir);
-    const tw = qb.setFromAxisAngle(dir, d.twist);
-    g.quaternion.copy(tw.multiply(q));
+    if(b.screw && d.stand>0){
+      // Match the local slot, including the half-turn of the rear housing.
+      this.seatedDriver.setFromAxisAngle(Z,mountAngle(b.screw.def,this.swivel)+(this.mirrored(b.screw)?Math.PI:0))
+        .premultiply(this.orient).multiply(new THREE.Quaternion().setFromAxisAngle(Z,Math.PI/2))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(X,Math.PI/2));
+    }
+    if(d.stand>0)q.slerp(this.seatedDriver,d.stand);
+    g.quaternion.copy(q).multiply(qb.setFromAxisAngle(X, d.twist));
     toWorld(d.x, d.y, tipY, v);
     g.position.set(v.x, tipY, v.z);
     return g;

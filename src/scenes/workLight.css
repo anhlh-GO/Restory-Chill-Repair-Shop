@@ -13,9 +13,6 @@
 }
 #journal .lit .light-pool {opacity:1}
 #journal .lit .light-shade {opacity:0}
-#journal .needs-light .light-shade {pointer-events:auto; touch-action:none}
-#journal .needs-light :is(.booster,.zoom,.task-title) {visibility:hidden}
-#journal .needs-light .lamp-task {visibility:visible}
 #journal .work-light {
   position:absolute; width:min(28cqw,14.1cqh);aspect-ratio:120/174;
   right:0; top:15%; pointer-events:none;
@@ -51,7 +48,7 @@
 #journal .lit .switch-cap {background:linear-gradient(#ffcf55,#ee5613);box-shadow:0 .52cqw #8f3619,0 0 2cqw #ffad32}
 #journal button:active .switch-cap {translate:0 .65cqw;box-shadow:inset 0 .4cqw #940e1059}
 #journal .switch-cap svg {width:61%;height:74%;fill:none;stroke:white;stroke-width:2.8;stroke-linecap:round}
-#journal .needs-light .work-light button::before {
+#journal .lamp-intro.needs-light .work-light button::before {
   content:'';position:absolute;inset:4%;border-radius:50%;border:.85cqw solid #ffde68;
   animation:lamp-ring 1.25s ease-in-out infinite;box-shadow:0 0 1cqw #ff9c1a;
 }
@@ -65,9 +62,9 @@
   border:1.35cqw solid transparent;border-left:1.7cqw solid #15101dd9;
 }
 #journal .lamp-hand {position:absolute;width:75%;left:41%;top:46%;animation:lamp-tap 1.25s infinite;pointer-events:none}
-#journal .hud:not(.needs-light) :is(.lamp-hand,.light-guide,.lamp-task) {display:none}
+#journal .hud:not(.needs-light) :is(.lamp-hand,.light-guide) {display:none}
 @keyframes lamp-ring {50% {scale:1.18;opacity:.58}}
 @keyframes lamp-tap {0%,100% {translate:0 0} 55% {translate:1cqw 2cqw}}
 @media(prefers-reduced-motion:reduce){
- #journal .lamp-hand,#journal .needs-light .work-light button::before {animation:none}
+ #journal .lamp-hand,#journal .lamp-intro.needs-light .work-light button::before {animation:none}
 }

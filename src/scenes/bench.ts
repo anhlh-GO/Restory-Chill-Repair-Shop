@@ -10,12 +10,14 @@ import type { Level, PuzzleSpec } from '../content/story';
 import type { PartDef, DrawState } from '../content/device';
 import { SCREW_R } from '../content/device';
 import { drawMat, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCloth, badge } from './desk';
-import { makeGrime, apply, measure, clearAll, clearLayer, drawGrime, worstFor, type GrimeFace, type Layer } from './grime';
+import { makeGrime, apply, measure, clearAll, clearLayer, finishCoverage, trimLayer, drawGrime, worstFor, type GrimeFace, type Layer } from './grime';
 import { CLEAN_GOAL, profileFor, recipeFor, stepDone, stepStart, stepProgress, stepKeys, drawSprayTool, type Step, type ToolArt } from './clean';
 import { Minigame } from './minigames';
 
 import { Bench3D } from '../three/bench3d';
 import { skin, nine, INSETS } from '../content/skins';
+
+const ASSEMBLY_GUIDE_DELAY = 15;
 
 type DragKind = 'rotateClean' | 'part' | 'driver' | 'tool' | 'spin' | 'none';
 const JOB_GLYPH: Partial<Record<PuzzleSpec['kind'], string>> = {
@@ -114,14 +116,14 @@ export class Bench {
   private updateAssemblyGuide(dt:number){
     if(!this.host.delayedAssembly || this.phase!=='rebuild' || this.listShown || this.driver.busy || this.mini)return;
     this.assemblyWait+=dt;
-    if(this.guidedPart || (this.assemblyWait<7 && !this.hintT))return;
-    // A wrong drop or a camera turn never resets the seven-second clock.
+    if(this.guidedPart || (this.assemblyWait < ASSEMBLY_GUIDE_DELAY && !this.hintT))return;
+    // A wrong drop or a camera turn never resets the assembly timer.
     const ready=this.parts.filter(p=>!p.anim && this.canFit(p));
     this.guidedPart=ready.find(p=>p.def.kind!=='screw' && this.visibleOnSide(p))
       ?? ready.find(p=>p.def.kind!=='screw') ?? ready.find(p=>this.visibleOnSide(p)) ?? ready[0];
   }
   private showAssemblyGuide(p:RT){
-    return !this.host.delayedAssembly || ((this.assemblyWait>=7 || this.hintT>0) && p===this.guidedPart);
+    return !this.host.delayedAssembly || ((this.assemblyWait >= ASSEMBLY_GUIDE_DELAY || this.hintT>0) && p===this.guidedPart);
   }
   power = 0;
   powerTime = 0;
@@ -257,6 +259,14 @@ export class Bench {
     for(const pt of this.rim){covered+=pt.weight*pt.amount;total+=pt.weight;}
     return .8*surface+.2*covered/total;
   }
+  // Use the same rounded percentage as the HUD, including pre-treated faces.
+  private toolProgress(p: RT, st: Step): number {
+    const remaining = CLEAN_GOAL - this.toolBaseline;
+    if (remaining <= 1e-6) return 1;
+    const ratio = clamp((this.cleaningProgress(p,st) - this.toolBaseline) / remaining, 0, 1);
+    return Math.round(ratio * 100) >= 97 ? 1 : ratio;
+  }
+
   private get turningFace() { return this.drag.kind === 'rotateClean'; }
   get cleanSideDone() {
     const p = this.focus, st = this.step();
@@ -555,7 +565,7 @@ export class Bench {
           this.rimChanged = false;
           for (const face of fp.dirt) if (face.stale) measure(face);
           this.measureT = .12;
-          if (this.cleaningProgress(fp, st)>=CLEAN_GOAL-1e-6) this.nextStep(fp);
+          if (this.toolProgress(fp, st) === 1) this.nextStep(fp);
         }
       }
     }
@@ -812,9 +822,32 @@ export class Bench {
     }
   }
 
+  private showStepDoneUntil = 0;
+  private toolBaseline = 0;
+  private drawToolProgress(c: C, value: number) {
+    const { W,H,U } = view;
+    const w=W*.855, h=Math.min(H*.033,19*U), x=W/2, y=H*.709;
+    c.save();
+    c.beginPath();rrc(c,x,y,w,h,h/2);
+    c.fillStyle='#512c1a'; c.fill();
+    c.lineWidth=1.8*U;c.strokeStyle='#ffda8e';c.stroke();
+    c.save();
+    c.clip();
+    const fill=c.createLinearGradient(0,y-h/2,0,y+h/2);
+    fill.addColorStop(0,'#e6ff8c');fill.addColorStop(.37,'#a6df31');fill.addColorStop(1,'#5d9c12');
+    c.fillStyle=fill;c.fillRect(x-w/2,y-h/2,w*value,h);
+    c.restore();
+    const percent = value >= 1 ? 100 : Math.min(99,Math.round(value*100));
+    text(c,percent+'%',x,y+.6*U,h*.86,'#fffef6',{font:'bold',stroke:'#492608',strokeW:2.2*U});
+    c.restore();
+  }
+
   focusUI(c: C): void {
     const p = this.focus!;
-    if (!p.dirt || !p.recipes) return;
+    if (!p.dirt || !p.recipes) {
+      if (this.time < this.showStepDoneUntil) this.drawToolProgress(c,1);
+      return;
+    }
     const { W, H, U } = view;
     const steps = p.recipes[Math.min(p.side, p.recipes.length - 1)];
     const st = steps[Math.min(p.stepI, steps.length - 1)];
@@ -828,15 +861,10 @@ export class Bench {
         drawSprayTool(c,this.chosen,tp.x+Math.cos(this.toolAim)*reach,tp.y+Math.sin(this.toolAim)*reach,U*1.35,this.spraying,this.time,this.toolAim,reach,this.g3.ok);
       }
     }
-    const progress=(p.stepI+Math.min(1,this.cleaningProgress(p,st)/CLEAN_GOAL))/steps.length;
-    const y=H*.845, w=W*.87;
+    const y=H*.845;
+    const complete = this.time < this.showStepDoneUntil && !this.chosen;
+    this.drawToolProgress(c, complete ? 1 : this.toolProgress(p,st));
     c.save();
-    c.fillStyle='#452714aa';
-    c.beginPath();rrc(c,W/2,H*.709,w,8*U,4*U);c.fill();
-    if(progress>0){
-      c.fillStyle='#acdd55';
-      c.beginPath();rrc(c,W/2-w*(1-progress)/2,H*.709,w*progress,8*U,4*U);c.fill();
-    }
     const wood=c.createLinearGradient(0,H*.74,0,H);
     wood.addColorStop(0,'#fff1c5');wood.addColorStop(.18,'#e4a766');wood.addColorStop(1,'#ffdda6');
     c.fillStyle=wood;c.fillRect(0,H*.74,W,H*.26);
@@ -1155,7 +1183,7 @@ export class Bench {
     c.fillStyle = 'rgba(15,25,45,0.35)';
     c.fillRect(0, 0, W, H);
     this.drawPartFree(c, p);
-    if (!p.dirt) return;
+    if (!p.dirt) { this.focusUI(c); return; }
     const tp = this.toolPos;
     if (this.chosen && !tp.rest && !skin(`tool_${this.chosen}`)) {
       if (this.chosen === 'brush') drawBrush(c, tp.x, tp.y, U * 1.15, tp.rest ? 0 : -0.15, tp.scrub);
@@ -1292,7 +1320,7 @@ export class Bench {
   drawHints(c: C): void {
     const wait0 = 1.6;
     if (this.focus) return;
-    const delayed=this.phase==='rebuild' && this.host.delayedAssembly && this.assemblyWait>=7;
+    const delayed=this.phase==='rebuild' && this.host.delayedAssembly && this.assemblyWait >= ASSEMBLY_GUIDE_DELAY;
     const auto = delayed || (this.host.tutorial && this.idle >= wait0);
     if ((!auto && this.hintT <= 0) || this.drag.kind !== 'none' || this.driver.busy || this.listShown) return;
     const s = this.suggestion();
@@ -1495,7 +1523,9 @@ export class Bench {
     const tp = y>=view.H*.54 && y<view.H*.845 ? this.hitTray(x,y) : null;
     // screwdriver?
     const d = this.driver;
-    if (!tp && !d.busy && dist(x, y, d.x + Math.cos(d.ang) * 70 * U, d.y + Math.sin(d.ang) * 70 * U) < 52 * U) {
+    const along = clamp((x-d.x)*Math.cos(d.ang)+(y-d.y)*Math.sin(d.ang),0,137*U);
+    const onDriver = dist(x,y,d.x+Math.cos(d.ang)*along,d.y+Math.sin(d.ang)*along)<Math.max(20,28*U);
+    if (!tp && !d.busy && onDriver) {
       this.drag.kind = 'driver';
       d.rest = false;
       d.held = true;
@@ -1634,8 +1664,9 @@ export class Bench {
     if (dr.kind === 'driver') {
       const d = this.driver;
       if (d.busy) return;
+      const previous = {x:d.x,y:d.y};
       d.x = x - 18 * U; d.y = y - 44 * U;
-      this.tryScrew();
+      this.tryScrew(d.x,d.y,31,previous);
       return;
     }
     if (dr.kind === 'tool') {
@@ -1687,7 +1718,11 @@ export class Bench {
     if (dr.kind === 'driver') {
       // The tip sits above the finger for visibility. Also accept a direct
       // drop on the screw indicated by the tutorial, within a tighter radius.
-      if (dr.moved && !this.driver.busy) this.tryScrew(x, y, 16);
+      if (!this.driver.busy && (dr.moved || dist(x,y,dr.sx,dr.sy)>6)) {
+        const tip={x:x-18*U,y:y-44*U};
+        this.tryScrew(x,y,25);
+        if(!this.driver.busy)this.tryScrew(tip.x,tip.y,34,{x:this.driver.x,y:this.driver.y},true);
+      }
       this.driver.held = false;
       this.screwNope = null;
       if (!this.driver.busy) this.driver.rest = true;
@@ -1835,22 +1870,38 @@ export class Bench {
     });
   }
 
-  tryScrew(x = this.driver.x, y = this.driver.y, radius = 30): void {
-    const d = this.driver;
-    if (d.busy) return;
-    const U = view.U;
-    // the nearest screw under the tip, not just the first one in the list
-    let near: RT | null = null, nd = radius * U;
+  tryScrew(x = this.driver.x, y = this.driver.y, radius = 31, previous?:Pt, report=false): void {
+    if (this.driver.busy || (this.phase!=='apart' && this.phase!=='rebuild')) return;
+    const U = view.U, reach = Math.max(21,radius*U);
+    const dx=x-(previous?.x??x),dy=y-(previous?.y??y),len2=dx*dx+dy*dy;
+    let near:RT|null=null, blocked:RT|null=null, best=Infinity, miss=reach;
     for (const p of this.parts) {
-      if (p.def.kind !== 'screw' || !this.visibleOnSide(p) || p.anim) continue;
-      if (this.phase === 'apart' ? p.state !== 'in' : p.state !== 'out') continue;
-      const h = this.home(p);
-      const dd = dist(x, y, h.x, h.y);
-      if (dd < nd) { nd = dd; near = p; }
+      if (p.def.kind!=='screw' || p.anim || !this.visibleOnSide(p))continue;
+      if (this.phase==='apart'?p.state!=='in':p.state!=='out')continue;
+      const h=this.home(p);
+      const dd=dist(x,y,h.x,h.y);
+      let score=dd;
+      if(dd>reach){
+        // Fast finger motion can cross a small head between consecutive events.
+        if(!len2)continue;
+        const f=clamp(((x-h.x)*dx+(y-h.y)*dy)/len2,0,1);
+        const pass=dist(x-dx*f,y-dy*f,h.x,h.y);
+        if(pass>Math.max(10,14*U))continue;
+        score=reach+pass+dd*.04;
+      }
+      if(score>=best)continue;
+      const ready=this.phase==='apart'?this.canRemove(p)&&this.isTopAt(p):this.dishScrews>0&&this.canFit(p);
+      if(ready){near=p;best=score}
+      else if(dd<miss){blocked=p;miss=dd}
     }
-    if (!near) { this.screwNope = null; return; }
-    if (this.phase === 'apart' && this.canRemove(near) && this.isTopAt(near)) { this.unscrew(near); return; }
-    if (this.phase === 'rebuild' && this.canFit(near) && this.dishScrews > 0) { this.screwIn(near); return; }
+    if(near){
+      this.screwNope=null;
+      if(this.phase==='apart')this.unscrew(near);else this.screwIn(near);
+      return;
+    }
+    // Crossing a covered screw while travelling to the next one is not a mistake.
+    if(!report||!blocked)return;
+    near=blocked;
     // on a screw that can't turn yet: say why, once per screw
     if (this.phase === 'apart' && this.screwNope !== near) {
       this.screwNope = near;
@@ -1897,12 +1948,13 @@ export class Bench {
   private driveScrew(p: RT, out: boolean): void {
     const d = this.driver;
     const strokes = out ? 7 : 6;
+    const press = this.drag.kind==='driver'?{x:this.drag.px,y:this.drag.py}:null;
     this.screw = p;
     this.screwFeed = out ? 0 : 8;
     const seat = this.home(p);
     tween(d, { stand: 1, x: seat.x, y: seat.y }, 0.13, ease.smooth, () => {
       sfx.ratchet(strokes);
-      animate(strokes * 0.07, (t) => {
+      animate(strokes * 0.09, (t) => {
         // Slow briefly at each detent, but never reverse the screw.
         const a = Math.PI * 2 * strokes;
         const k = t - 0.62 * Math.sin(t * a) / a;
@@ -1933,6 +1985,11 @@ export class Bench {
         tween(d, { stand: 0 }, 0.12, ease.smooth, () => {
           d.busy = false;
           if (!d.held) d.rest = true;
+          else if(this.drag.kind==='driver'){
+            // The player may have moved on while the ratchet was turning.
+            const x=this.drag.px-18*view.U, y=this.drag.py-44*view.U;
+            if(press && dist(press.x,press.y,this.drag.px,this.drag.py)>18*view.U){d.x=x;d.y=y;this.tryScrew(x,y,24)}
+          }
           if (this.phase === 'apart' && this.countIn() === 0) this.advance();
           if (this.phase === 'rebuild' && this.countIn() === this.parts.length) this.advance();
         });
@@ -2010,6 +2067,7 @@ export class Bench {
     this.cleanAngle = this.cleanPitch = this.cleanTargetAngle = this.cleanTargetPitch = 0;
     this.cleanZoom = this.cleanTarget = 1;
     this.focus = p;
+    this.showStepDoneUntil=0;
     this.shuffleRack(p);
     const r = this.toolRest();
     this.toolPos = { x: r.x, y: view.H + 60, rest: true, scrub: 0 };
@@ -2101,6 +2159,7 @@ export class Bench {
     this.rubPx = this.sprayCount = 0;
     this.toolPos.scrub = 0;
     this.faceStarts = p.dirt!.map(f => stepStart(f));
+    this.toolBaseline = this.cleaningProgress(p, st);
     this.toolPos.rest = true;
   }
 
@@ -2108,7 +2167,18 @@ export class Bench {
   nextStep(p: RT): void {
     const st = this.step();
     if (!st) return;
-    if (st.goal instanceof Array && st.until === undefined) for (const f of p.dirt!) for (const l of st.goal) clearLayer(f, l);
+    for (const point of this.rim) point.amount = 1;
+    for (const face of p.dirt!) {
+      if (st.goal === 'foamCover') finishCoverage(face, 'foam');
+      else if (st.goal === 'wetCover') finishCoverage(face, 'water');
+      else {
+        for (const layer of st.goal) {
+          if (st.until === undefined) clearLayer(face, layer);
+          else trimLayer(face, layer, st.until);
+        }
+        if (st.act === 'rinse') finishCoverage(face, 'water');
+      }
+    }
     p.dirtVer++;
     const corner=this.g3.ok?this.g3.cleanCorner(p):{x:p.x+p.def.w*p.sc*.45,y:p.y-p.def.h*p.sc*.45};
     stepHeart(corner.x,corner.y);
@@ -2117,6 +2187,7 @@ export class Bench {
     this.drag.kind = 'none';
     this.spinRate = 0;
 
+    this.showStepDoneUntil = this.time + .38;
     p.stepI++;
     this.beginStep(p);
   }

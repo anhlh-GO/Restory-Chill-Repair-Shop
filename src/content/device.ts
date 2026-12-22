@@ -18,6 +18,7 @@ export interface DrawState {
 }
 
 export interface PartDef {
+  appliance?: string;
   finish?: import('./finishing').Finish;
   id: string;
   name: Txt;

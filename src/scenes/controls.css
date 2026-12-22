@@ -228,27 +228,6 @@
  content:attr(data-step);background:#ffe2a2;color:#803d1c;padding:.45cqw 2cqw;border-radius:3cqw;
  font-size:.86em;text-shadow:none;-webkit-text-stroke:0;
 }
-#journal .supplies .supply-shelf{
- background:linear-gradient(100deg,#ae5526,#db873b 40%,#a94e20);
- border:.6cqw solid #763810;box-shadow:inset 0 .68cqw #ffca7f,0 .8cqw #783819,0 1.3cqw 1cqw #54200670;
-}
-#journal .supplies .supply{
- background:linear-gradient(#ffe1a3,#fff4d6 65%,#f2c47f 66%,#ffdfab);
- border:.4cqw solid #a15728;box-shadow:inset 0 .5cqw 1cqw #bc692e80,inset 0 -.4cqw #cd8446;
- transition:translate .15s,filter .15s;
-}
-#journal .supplies .supply:active{translate:0 .55cqw;filter:brightness(.94)}
-#journal .supplies .stock-tag{
- background:none;border:0;box-shadow:none;line-height:1.02;padding:0 .4cqw;
- font-size:min(3.08cqw,1.8cqh);text-wrap:balance;color:#68310f;
-}
-#journal .supplies .supply.collected{background:linear-gradient(#995431,#c97c42);opacity:1}
-#journal .supplies .collected .stock-tag{color:#ffedca}
-#journal .supplies .supply.collected:after{
- position:absolute;top:7%;margin:0;width:min(9cqw,5.4cqh);aspect-ratio:1;border-radius:50%;
- display:grid;place-items:center;color:white;background:#73b834;border:.5cqw solid #efffb8;
- text-shadow:0 .35cqw #31740c;
-}
 #journal .supplies .shopping-basket{z-index:2;transform-origin:50% 85%}
 #journal .supplies .supply-list,#journal .supplies .invoice{
  border:.55cqw solid #ae602f;box-shadow:inset 0 0 1.5cqw #c4682733,0 .7cqw #e4a464,0 1.2cqw 1.6cqw #51230377;
@@ -283,10 +262,72 @@
 #journal .supplies .invoice-total{background:#f6d28e;color:#85351b;font-size:min(4.4cqw,2.5cqh)}
 #journal .supplies .invoice-net{color:#347842;font-size:min(4.45cqw,2.5cqh)}
 @media(prefers-reduced-motion:no-preference){
- #journal .supplies .supply-shelf,#journal .supplies .counter-note{animation:stock-enter .29s cubic-bezier(.23,.75,.28,1.23) both}
- #journal .supplies .lower-stock{animation-delay:65ms}
- #journal .supplies .supply-list,#journal .supplies .invoice{animation:ticket-enter .35s cubic-bezier(.24,.8,.25,1.12) both}
- #journal .supplies .supplied .stock-tick,#journal .supplies .collected:after{animation:stock-enter .2s ease-out}
+ #journal .supplies .counter-note{animation:stock-enter .29s cubic-bezier(.23,.75,.28,1.23) both}
+ #journal .supplies .invoice{animation:ticket-enter .35s cubic-bezier(.24,.8,.25,1.12) both}
+ #journal .supplies .supplied .stock-tick{animation:stock-enter .2s ease-out}
 }
 @keyframes stock-enter{from{opacity:0;translate:0 1.6cqh}to{opacity:1;translate:0 0}}
 @keyframes ticket-enter{from{opacity:0;translate:0 -3cqh;rotate:-4deg}to{opacity:1;translate:0 0;rotate:0deg}}
+
+/* One depth buffer covers the shelf, the tilted basket and the checkout mat.
+   UI controls keep their normal DOM focus and pointer targets. */
+#journal .supplies[data-screen="17"] .stock-scene{z-index:auto}
+#journal .supplies[data-screen="16"] { touch-action:none; }
+#journal .supplies .stock-scene{
+ position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+ z-index:2;filter:drop-shadow(0 .64cqw .5cqw #4b200e66);
+}
+#journal .supplies .model-slots .stock-art{visibility:hidden}
+#journal .supplies .stock-piece{touch-action:none}
+#journal .supplies .shop-heart{z-index:40}
+
+/* The cabinet, rail and counter use the same normalized layout as the 3D stock. */
+#journal .supplies[data-screen="15"]{
+  touch-action:none;
+  background:#ffe2e1 url('../assets/parts-workshop.svg') center/100% 100% no-repeat;
+}
+#journal .supplies[data-screen="15"] .task-title.white{
+  background:none;border:0;box-shadow:none;color:white;text-shadow:0 .42cqw #805442;
+  -webkit-text-stroke:.55cqw #805442;paint-order:stroke fill;font-size:min(4.7cqw,2.75cqh);
+}
+#journal .supplies[data-screen="15"] .task-title:before{display:none}
+#journal .tray-label,#journal .driver-code{z-index:3}
+#journal .driver-hook:before,#journal .stock-unit:before{
+  position:absolute;content:"";pointer-events:none;
+}
+#journal .stock-unit:before{
+  inset:47% 1% -7% 4%;
+  background:radial-gradient(ellipse,#58240da3,transparent 68%);
+  transition:opacity .12s;
+}
+#journal .driver-hook .stock-unit:before{
+  inset:6% 0 8% 22%;background:radial-gradient(ellipse,#08191999,transparent 67%);
+}
+#journal .stock-unit:is(.lifted,:disabled):before{opacity:0}
+#journal .driver-hook:before{
+  top:2%;left:25%;width:23%;height:21%;border-radius:50%;
+  background:radial-gradient(circle at 40% 26%,#fff9d5,#bb9775 42%,#603624 55%,#814c30);
+  box-shadow:0 .5cqw .5cqw #7f371d77;
+}
+#journal .tray-label,#journal .driver-code{
+  background:linear-gradient(#fffbed,#ffe4b4);border:.35cqw solid #9a562d;
+  border-radius:1.14cqw;font-size:min(3.08cqw,1.78cqh);line-height:1;
+  color:#743215;white-space:nowrap;pointer-events:none;box-shadow:0 .36cqw #8f4220;
+}
+#journal .driver-code{font-size:min(2.88cqw,1.76cqh)}
+#journal .stock-unit{cursor:grab;touch-action:none;background:center/contain no-repeat;outline-offset:-.5cqw}
+#journal .stock-unit.pulse,#journal .stock-unit:focus-visible{outline:.75cqw solid #ffff71;border-radius:2cqw}
+#journal .stock-unit:disabled{pointer-events:none}
+#journal .stock-ghost{z-index:6}
+#journal .shopping-basket.target{background:radial-gradient(ellipse,#fff877bd,transparent 72%)}
+#journal .supplies .ticket-veil{background:linear-gradient(transparent,#45211170 10%,#45211170);z-index:5}
+#journal .supplies .supply-list.reading{z-index:6;will-change:transform}
+#journal .supplies .supply-list .stock-name{font-size:min(2.65cqw,1.46cqh);line-height:.96}
+
+#journal .supplies .supply-list{border-radius:.65cqw;border:.3cqw solid #c69b72;box-shadow:.6cqw .9cqw 1cqw #7137194d}
+#journal .supplies .ticket-heading{font-size:min(2.74cqw,1.52cqh);background:#e5a778;color:#693619;text-shadow:none}
+#journal .supplies .tray-label,#journal .supplies .driver-code{
+  background:linear-gradient(#fffbed,#ffedda);border:.36cqw solid #b47e60;
+  color:#85533c;box-shadow:0 .4cqw .38cqw #7c433a50;
+}
+#journal .supplies[data-screen="15"] .stock-scene{filter:drop-shadow(.23cqw .55cqw .38cqw #5427184d)}

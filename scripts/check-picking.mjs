@@ -2,7 +2,7 @@ import ts from 'typescript';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 // Use real geometry, stacks, camera rays and dependencies. Textures only need a canvas stub.
-globalThis.document = { createElement: () => ({ getContext: () => fakeCtx }) };
+globalThis.document = { createElement: () => ({ getContext: () => fakeCtx, setAttribute:()=>{} }) };
 globalThis.Image = class {};
 const fake = () => {};
 import path from 'node:path';
@@ -34,7 +34,7 @@ function load(file) {
       name === 'three'
         ? THREE
         : name === './stage'
-          ? { THREE }
+          ? { THREE, resizeStage:fake, renderStockView:scene=>scene.updateMatrixWorld(true) }
           : name === 'delaunator'
             ? { __esModule: true, default: Delaunator }
             : name.startsWith('three/examples')
@@ -45,6 +45,44 @@ function load(file) {
   return modules.get(file);
 }
 const { LEVELS } = load('src/content/story.ts');
+
+// Use real supply meshes and camera rays, including orders with four identical wires.
+const { StockScene } = load('src/three/stockScene.ts');
+const { supplyOrder } = load('src/content/supplies.ts');
+let stockCount = 0;
+globalThis.window = { devicePixelRatio: 1 };
+globalThis.requestAnimationFrame = () => 1;
+for (const [index, level] of LEVELS.entries()) {
+  const labels = supplyOrder(index,level).flatMap(item=>Array(item.count).fill(item.label));
+  if(!labels.length) continue;
+  labels.push(load('src/content/drivers.ts').driverFor(level.device.id).label);
+  let height=640;
+  const sheet = {isConnected:true,append:fake,addEventListener:fake,getBoundingClientRect:()=>({width:360,height,left:0,top:0})};
+  const order=labels.map((_,i)=>i).reverse(),placed=new Set();
+  const anchors=labels.map((_,i)=>({getBoundingClientRect:()=>({width:43,height:36,left:100+30*(i%4),top:300})}));
+  const shop = new StockScene(sheet,labels,anchors,order,placed,true,labels.length);
+  for (height of [580,703,824]){
+    placed.clear();
+    shop.layout();
+    shop.draw(0);
+    for(const id of order.slice().reverse()){
+      const {x,y}=shop.items[id].pose;
+      assert.equal(shop.pick(x,y/shop.aspect),id,level.device.id+' '+id);
+      shop.drag(id,33,50);
+      shop.settle(id);
+      shop.draw(performance.now()+500);
+      assert.equal(shop.pick(x,y/shop.aspect),id);
+      placed.add(id);
+      shop.settle(id);
+      shop.draw(performance.now()+500);
+      assert.notEqual(shop.pick(x,y/shop.aspect),id);
+      stockCount++;
+    }
+  }
+}
+console.log('PASS 3D supply picks, cancelled drags and checkout',stockCount);
+delete globalThis.requestAnimationFrame;
+delete globalThis.window;
 
 const { PartModel, computeStacks } = load('src/three/models.ts');
 const { handTool } = load('src/three/handTools.ts');
@@ -90,7 +128,7 @@ Function(
   'require',
   mod,
 )(exp, (n) =>
-  n === './mount' ? load('src/three/mount.ts') : n === '../content/device'
+  n === '../content/drivers' ? load('src/content/drivers.ts') : n === './mount' ? load('src/three/mount.ts') : n === '../content/device'
     ? { SCREW_R: 7 }
     : n === './props'
       ? load('src/three/props.ts')
@@ -119,7 +157,7 @@ Function(
     module: ts.ModuleKind.CommonJS,
   }),
 )(bmodule, (n) =>
-  n === '../core/fx'
+  n === './clean' ? load('src/scenes/clean.ts') : n === '../core/fx'
     ? { stepHeart: () => hearts++ }
     : n === '../core/view'
       ? { view: size }
@@ -143,6 +181,58 @@ g.ok = true;
 const bench = Object.create(bmodule.Bench.prototype);
 Object.assign(bench, { g3: g, host: {}, time: 0, trayLayout: new Map() });
 g.b = bench;
+g.driver = new THREE.Group();
+g.seatedDriver = new THREE.Quaternion();
+g.driverAxis = new THREE.Vector3(0,1,0);
+let turns=0;
+{
+  const drag = Object.create(bmodule.Bench.prototype);
+  const heads = [90,100,135].map(x=>({def:{kind:'screw',side:'A'},x,y:150,state:'in'}));
+  let hit;
+  Object.assign(drag, {phase:'apart',parts:heads,driver:{busy:false},home:p=>p,
+    canRemove:p=>p!==heads[0],isTopAt:()=>true,unscrew:p=>{hit=p}});
+  drag.tryScrew(89,150);
+  assert.equal(hit,heads[1]); // a blocked neighbour must not eat the drag
+  drag.tryScrew(182,152,31,{x:45,y:152});
+  assert.equal(hit,heads[2]); // fast swipe
+  hit=null;
+  drag.tryScrew(182,205,31,{x:45,y:205});
+  assert.equal(hit,null);
+  drag.drag={kind:'driver',moved:true};
+  drag.driver.held=true;
+  drag.up(100,150);
+  assert.equal(hit,heads[1]); // finger on head rather than the offset tip
+  console.log('PASS screwdriver sweep, blocked neighbour, miss and direct drop');
+}
+// The lower meter belongs to the active tool, independent of recipe length.
+{
+  const meter=Object.create(bmodule.Bench.prototype);
+  const goal={goal:['dust'],tool:'brush',act:'brush'};
+  const focus={dirt:[{left:{dust:1}}],recipes:[[goal,goal,goal]],stepI:1,side:0};
+  Object.assign(meter,{focus,toolPos:{},rack:[],time:1,showStepDoneUntil:0});
+  const labels=[];
+  const ctx=new Proxy({fillText:s=>labels.push(s)},{get:(o,k)=>o[k]??(()=>fakeCtx)});
+  meter.beginStep(focus);
+  meter.focusUI(ctx);
+  assert.equal(labels.at(-1),'0%');
+  focus.dirt[0].left.dust=.55;
+  meter.focusUI(ctx);
+  assert.equal(labels.at(-1),'50%');
+  focus.dirt[0].left.dust=1-.96*.9;
+  assert(meter.toolProgress(focus,goal)<1);
+  focus.dirt[0].left.dust=1-.97*.9;
+  assert.equal(meter.toolProgress(focus,goal),1);
+  meter.focusUI(ctx);
+  assert.equal(labels.at(-1),'100%');
+  meter.showStepDoneUntil=1.3;
+  meter.focusUI(ctx);
+  assert.equal(labels.at(-1),'100%');
+  meter.time=1.5;focus.stepI++;
+  meter.beginStep(focus);
+  meter.focusUI(ctx);
+  assert.equal(labels.at(-1),'0%');
+  console.log('PASS independent cleaning meter',labels.join(' '));
+}
 for (const reverse of [false, true]) {
   bench.phase = reverse ? 'rebuild' : 'apart';
   bench.parts = Array.from({ length: 5 }, () => ({ def: { kind: 'screw' }, state: reverse ? 'out' : 'in' }));
@@ -268,6 +358,8 @@ for (const level of LEVELS) {
     bench.trayPos(loose[0]);
     assert.equal(bench.trayLayout.size,loose.length,device.id+' tray '+W+'x'+H);
     bench.deviceZoom = 1;
+    bench.phase='apart';
+    bench.driver={busy:false};
     let disassembled = [];
     while (bench.countIn()) {
       let removed = 0;
@@ -280,6 +372,27 @@ for (const level of LEVELS) {
           const pt = g.grip(p, pool);
           if (!pt) continue;
           if (g.pick(pt.x, pt.y, pool) !== p) continue;
+          if(p.def.kind==='screw'){
+            let caught=null;
+            bench.unscrew=q=>{caught=q};
+            bench.tryScrew(pt.x,pt.y);
+            assert(caught===p,device.id+' missed '+p.def.id);
+            bench.screw=p;
+            bench.screwFeed=4;
+            const point=bench.home(p);
+            Object.assign(bench.driver,point,{ang:.9,stand:1,twist:1.18});
+            g.partInDevice(p);
+            const driver=g.placeDriver();
+            const screw=g.models.get(p).group;
+            const axis=new THREE.Vector3(0,1,0).applyQuaternion(screw.getWorldQuaternion(new THREE.Quaternion()));
+            const tool=new THREE.Vector3(1,0,0).applyQuaternion(driver.quaternion);
+            assert(axis.dot(tool)>.999,device.id+' axis '+p.def.id);
+            const notch=new THREE.Vector3(1,0,0).applyQuaternion(screw.getWorldQuaternion(new THREE.Quaternion()));
+            const bit=new THREE.Vector3(0,0,1).applyQuaternion(driver.quaternion);
+            assert(notch.dot(bit)>.999,device.id+' slot '+p.def.id);
+            bench.screw=null;bench.screwFeed=0;
+            turns++;
+          }
           p.state = 'out';
           removed++;
           runs++;
@@ -295,10 +408,10 @@ for (const level of LEVELS) {
     bench.resetAssemblyGuide();
     for (const p of disassembled.reverse()) {
       assert(bench.canFit(p));
-      bench.updateAssemblyGuide(6.99);
+      bench.updateAssemblyGuide(14.99);
       if (bench.host.delayedAssembly) {
         assert(!bench.parts.some(q=>bench.showAssemblyGuide(q)));
-        bench.updateAssemblyGuide(.011);
+        bench.updateAssemblyGuide(.01);
         const shown=bench.parts.filter(q=>bench.showAssemblyGuide(q));
         assert.equal(shown.length,1,device.id);
         assert(bench.canFit(shown[0]));
@@ -316,4 +429,5 @@ if (!process.argv[2])
     runs,
     LEVELS.reduce((n, l) => n + l.device.parts.length * (l.device.id==='headphones'?6:3), 0),
   );
+console.log('PASS driver locks and axial turns',turns);
 console.log('PASS raycast removal and reverse assembly', runs, 'coated meshes', rimCount, 'bores', holes);

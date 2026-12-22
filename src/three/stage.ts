@@ -235,6 +235,17 @@ export function renderOnly(objs: THREE.Object3D[], opts: PassOpts = {}): HTMLCan
   return renderer.domElement;
 }
 
+// The shop is a DOM overlay. Reuse the workbench WebGL context and studio
+// environment, without changing the workbench camera, lights or scene graph.
+export function renderStockView(shop: THREE.Scene, lens: THREE.Camera) {
+  if (!renderer) return null;
+  shop.environment = scene.environment;
+  shop.environmentIntensity = scene.environmentIntensity;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(shop, lens);
+  return renderer.domElement;
+}
+
 export function disposeObject(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((n) => {

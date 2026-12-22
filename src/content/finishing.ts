@@ -1,4 +1,4 @@
-import { outlineOf } from '../core/draw';
+import { outlineOf, rrPath } from '../core/draw';
 import type { DeviceDef } from './device';
 
 export type Finish =
@@ -128,6 +128,65 @@ export function finishDevice(device: DeviceDef) {
   // the rolled edge, with extra land for the head and the moulded sleeve.
   const lid = get('lid');
   if (!lid || !get('bolt0')) return;
+  if (id === 'toytrain') {
+    // Rear view reverses the longitudinal axis. Both wheel sets share the same
+    // track and crank spacing. The right rod unlocks its two driven wheels.
+    Object.assign(get('front3'), { elev: -24, thick: 8 });
+    const rod = get('kit_rodR');
+    const fit = (part: typeof rod, x: number, y: number, w: number, h: number, body: string) => {
+      const shape = rrPath(0, 0, w, h, Math.min(w, h) * 0.35);
+      Object.assign(part, {
+        x,
+        y,
+        w,
+        h,
+        body,
+        shape,
+        detail: undefined,
+        draw(c: CanvasRenderingContext2D) {
+          c.fillStyle = body;
+          c.fill(shape);
+        },
+      });
+    };
+    fit(rod, 10, 68, 165, 12, '#edb654');
+    rod.carrier = undefined;
+    rod.elev = lid.elev! + lid.thick! + 17;
+    rod.needs = [];
+    for (const [i, vi, en] of [
+      [5, 'trước', 'leading'],
+      [6, 'sau', 'driving'],
+    ] as const) {
+      const wheel = get('front' + i);
+      const key = 'wheelR' + i;
+      parts.push({
+        ...wheel,
+        id: key,
+        side: 'B',
+        x: -wheel.x,
+        carrier: 'lid',
+        z: lid.z + 0.06,
+        name: { vi: 'Bánh ' + vi + ' phải', en: 'Right ' + en + ' wheel' },
+        needs: [rod.id],
+        bores: undefined,
+        mount: undefined,
+        bumps: [],
+        tool: undefined,
+      });
+      lid.needs!.push(key);
+    }
+    fit(get('kit_pilot'), 123, 39, 23, 51, '#b53d28');
+    fit(get('kit_dome'), 9, -61, 34, 34, '#cc8732');
+    for (const [i, x, y] of [
+      [0, -104, -31],
+      [1, 104, 7],
+      [2, 98, -39],
+      [3, -30, 28],
+    ]) {
+      Object.assign(get('bolt' + i), { x, y });
+    }
+    return;
+  }
   const pts = outlineOf(lid.shape)!.pts;
   for (let i = 0; i < 4; i++) {
     const b = get('bolt' + i);

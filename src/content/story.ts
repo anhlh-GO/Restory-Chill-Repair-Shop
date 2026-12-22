@@ -436,5 +436,6 @@ LEVELS.forEach((level,index)=>{
   fitFault(level);
   refit(level,index);
   finishDevice(level.device);
+  for (const part of level.device.parts) part.appliance = level.device.id;
   drillMounts(level.device);
 });

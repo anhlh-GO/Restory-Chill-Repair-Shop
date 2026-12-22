@@ -16,7 +16,7 @@ import { supplyOrder, type Supply } from '../content/supplies';
 import { audioSettings, haptic, sfx, unlockAudio } from '../core/audio';
 import type { Bench } from './bench';
 
-import {asset,paint,layer,press,cancelButtons,actionSkin} from './controls';
+import {asset,paint,layer,press,cancelButtons,actionSkin,eraseAds} from './controls';
 type Rect = [number, number, number, number];
 type Action = () => void;
 type Host = {
@@ -92,6 +92,9 @@ export class Journal {
   private index = 0;
   private page = 0;
   private turning = false;
+  private staging?: HTMLElement;
+  private curtain?: HTMLElement;
+  get revealing() { return !!this.curtain; }
   private order: Supply[] = [];
   supplyCost = 0;
   private seconds = timers[0].seconds;
@@ -161,7 +164,7 @@ export class Journal {
     });
     this.regen();
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || this.waiting || this.hintIntro) return;
+      if (e.key !== 'Escape' || this.waiting || this.hintIntro || this.revealing) return;
       if (this.layers.at(-1)?.classList.contains('revive')) this.lose();
       else if (this.layers.length) this.pop();
       else if (this.screen === 8 || this.quest) this.pause();
@@ -212,7 +215,15 @@ export class Journal {
       this.stock?.dispose();
       this.stock=undefined;
       this.hintIntro = undefined;
-      this.root.replaceChildren();
+      // Keep the animated loading artwork mounted while the new scene is built.
+      if (this.staging) {
+        for (const child of Array.from(this.root.children)) {
+          if (child !== this.staging) child.remove();
+        }
+      } else {
+        this.root.replaceChildren();
+      }
+      this.curtain = undefined;
       this.layers = [];
       this.screen = id;
       this.refresh = () => {};
@@ -321,23 +332,81 @@ export class Journal {
     this.stat(btn,[39,10,56,72],cash?'cash':'state','transparent');
   }
   boot(index: number) {
-    const loading = this.sheet(1);
-    layer(loading,'art/logo',[13,17,74,25],'contain').classList.add('brand');
-    layer(loading,'hud/loading-track',[17,89.6,66,3.4]);
-    box(loading,[12,93.3,76,5],'white headline','Đang tải…');
-    box(box(loading, [18.8, 90, 62.2, 2.25], 'meter'), [0, 0, 100, 100], 'fill loading');
     const ready = ['bg/journal','bg/loading','art/logo','journal/cover','journal/card','journal/ring','journal/number','journal/photo-lilac','journal/photo-locked','icons/lock'].map((id) => {
       const img = new Image();
       img.src = asset(id);
       return img.decode().catch(() => {});
     });
-    Promise.all([...ready, new Promise((r) => setTimeout(r, 1050))]).then(() => {
-      if (!loading.isConnected) return;
+    void this.loadScene(() => {
       this.index = index;
       const done = loadCollection();
       while (done[this.index] && this.index < LEVELS.length - 1) this.index++;
-      this.diary();
-    });
+      this.openDiary(Math.floor(this.index / 6));
+    }, ready);
+  }
+
+  private async loadScene(enter: Action, pending: Promise<unknown>[] = []) {
+    if (!this.root.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      if (!pending.length) return enter();
+      const splash = this.loadingSheet();
+      await Promise.all(pending);
+      if (splash.isConnected) enter();
+      return;
+    }
+    const splash = this.loadingSheet();
+    const painted = () => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    // Run the short logo beat in parallel with asset decoding and first render.
+    const logoBeat = new Promise(resolve => setTimeout(resolve, 800));
+    await Promise.all([...pending, painted()]);
+    if (!splash.isConnected) return;
+
+    const white = document.createElement('div');
+    white.className = 'scene-white';
+    white.setAttribute('aria-hidden','true');
+    this.staging = splash;
+    try {
+      enter();
+    } finally {
+      this.staging = undefined;
+    }
+    this.curtain = white;
+    this.root.append(white);
+    try {
+      // Allow WebGL to compile and paint under the splash, never on solid white.
+      await Promise.all([painted(), logoBeat]);
+      if (!white.isConnected) return;
+      await white.animate([{opacity:0},{opacity:1}], {
+        duration:350, easing:'ease-in', fill:'forwards'
+      }).finished;
+      if (!white.isConnected) return;
+      splash.remove();
+      // The center opens immediately. Opacity also fades on older WebViews
+      // without support for interpolating registered CSS properties.
+      await white.animate([
+        { '--restory-iris':'0%', opacity:1 },
+        { '--restory-iris':'54%', opacity:.78, offset:.42 },
+        { '--restory-iris':'125%', opacity:0 }
+      ], { duration:850, easing:'cubic-bezier(.28,.46,.46,1)', fill:'forwards' }).finished;
+    } finally {
+      splash.remove();
+      white.remove();
+      if (this.curtain === white) this.curtain = undefined;
+    }
+  }
+
+  private loadingSheet() {
+    const loading = this.sheet(1);
+    loading.classList.add('scene-loading');
+    const logo = layer(loading,'art/logo',[13,17,74,25],'contain');
+    logo.classList.add('brand');
+    logo.removeAttribute('aria-hidden');
+    logo.setAttribute('role','img');
+    logo.setAttribute('aria-label','DIY Repair Shop');
+    layer(loading,'hud/loading-track',[17,89.6,66,3.4]);
+    box(loading,[12,93.3,76,5],'white headline','Đang tải…');
+    box(box(loading, [18.8, 90, 62.2, 2.25], 'meter'), [0, 0, 100, 100], 'fill loading');
+    return loading;
   }
   clear(index: number) {
     this.sheet(-1).remove();
@@ -353,6 +422,10 @@ export class Journal {
     this.supplyCost = 0;
   }
   private diary(page = Math.floor(this.index / 6)) {
+    if (this.screen === 0) this.openDiary(page);
+    else void this.loadScene(() => this.openDiary(page));
+  }
+  private openDiary(page: number) {
     this.host.home();
     this.clear(this.index);
     this.page = page;
@@ -364,7 +437,7 @@ export class Journal {
     el.classList.add('diary');
     layer(box(el,[84,3,14,8],'home-gear','Cài đặt',()=>this.pause()),'icons/settings',[12,12,76,76],'contain');
     layer(box(el,[0,13.8,18,7.5],'home-store','Cửa hàng',()=>this.shop()),'icons/store',[9,4,82,92],'contain');
-    layer(box(el,[.5,21.8,14,7.2],'home-ads','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[4,4,92,92],'contain');
+    eraseAds(layer(box(el,[.5,21.8,14,7.2],'home-ads','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[4,4,92,92],'contain'));
     this.showPage(el,page);
     swipeBook(el,back=>{
       if(this.layers.length||this.turning||el.inert)return;
@@ -502,7 +575,8 @@ export class Journal {
       return;
     }
     sfx.whoosh();
-    this.host.start(this.index);
+    const level = this.index;
+    void this.loadScene(() => this.host.start(level));
   }
 
   private async storeAction(run: () => Promise<boolean>, success: Action) {
@@ -609,7 +683,7 @@ export class Journal {
     layer(el,'panels/tv-aerial',[39,25,22,6]);
     layer(el,'panels/ribbon-ads',[10,28,80,10]);
     box(el,[16,29,68,5],'headline','Gỡ quảng cáo');
-    layer(el,'icons/ads-tv',[26,36,48,15],'contain');
+    eraseAds(layer(el,'icons/ads-tv',[26,36,48,15],'contain'), true);
     layer(el,'panels/ads-note',[15,51,70,10.5]);
     for(let i=0;i<2;i++){
       layer(el,i?'icons/play':'icons/ads',[18,52+i*4.4,8,4],'contain');
@@ -665,8 +739,10 @@ export class Journal {
       layer(card,'icons/'+id,[34+k*15,31,11,19],'contain');
       box(card,[32+k*15,51,15,14],'fine','×'+[2*n,n,n*600,60][k]);
     });
-    layer(card,'shop/sale',[81,0,20,40]);
-    box(card,[82,6,18,26],'discount',wording('Giảm giá\n','Save\n')+[95,85,70,60,35][i]+'%');
+    card.style.setProperty('--sale-delay', (i * .45) + 's');
+    const sale = box(card,[81,0,20,40],'sale-badge');
+    layer(sale,'shop/sale');
+    box(sale,[5,15,90,65],'discount',wording('Giảm giá\n','Save\n')+[95,85,70,60,35][i]+'%');
     const price=prices[i]+' ₫';
     const btn=box(card,[35,69,49,29],'buy',wording('Gói ','Pack ')+price,()=>this.pack(i));
     press(btn,'lime-wide',price);
@@ -894,7 +970,7 @@ export class Journal {
     panel.setAttribute('aria-label',title);
     box(panel,[3,21,94,75],'settings-liner');
     box(panel,[14,0,72,21],'settings-title',title);
-    box(panel,[85,1,15,22],'settings-x','Đóng',()=>this.pop());
+    box(panel,[92,10.5,15,15],'settings-x','Đóng',()=>this.pop());
     const choices = [['en','English (US)'],['vi','Tiếng Việt']] as const;
     choices.forEach(([code,name],i)=>{
       const selected=code===lang;
@@ -927,7 +1003,7 @@ export class Journal {
     panel.setAttribute('aria-label',ui(home?'Cài đặt':'Tạm dừng'));
     box(panel,home?[3,16,94,80]:[3,10,94,87],'settings-liner');
     box(panel,[14,0,72,home?16:11],'settings-title',ui(home?'Cài đặt':'Tạm dừng'));
-    box(panel,[86,1,14,home?19:12],'settings-x','Đóng',()=>this.pop());
+    box(panel,[93,home?8:6,14,14],'settings-x','Đóng',()=>this.pop());
     (['music','sound','haptic'] as const).forEach((key,i)=>{
       const label=['Âm nhạc','Âm thanh','Rung'][i];
       const btn=box(panel,[7+i*29,home?20:15,28,home?27:24],'settings-option',label,()=>{
@@ -1118,7 +1194,7 @@ export class Journal {
       this.regen();
       this.stats();
     }
-    if (this.hintIntro || (this.screen !== 8 && !this.quest) || this.layers.length) return;
+    if (this.revealing || this.screen === 1 || this.hintIntro || (this.screen !== 8 && !this.quest) || this.layers.length) return;
     if(this.screen === 15 && this.root.querySelector('.ticket-veil'))return;
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
@@ -1227,7 +1303,7 @@ export class Journal {
       );
     box(el,[1,45,15,8],'side','Nhật ký',()=>this.diary());
     box(el,[1,54,15,8],'side','Chơi lại',()=>this.play());
-    layer(box(el,[84,45,15,9],'','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[0,0,100,100],'contain');
+    eraseAds(layer(box(el,[84,45,15,9],'','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[0,0,100,100],'contain'));
     const reward = box(el, [10, 74, 38, 10], '', 'Nhận 200 xu', () => {
       if (!this.claimed)
         this.confirm('Nhận thêm 200 xu', () => {

@@ -13,8 +13,30 @@
 #journal .rs-btn:is(.wide,.price,.cost,.buy),#journal :is([aria-label="Bắt đầu"],[aria-label="Start"]) .rs-content{font-size:min(5.75cqw,3cqh)}
 #journal .sheet .rs-btn.coin-buy{font-size:min(3.45cqw,2cqh)}
 #journal .sheet .rs-btn[aria-label="Hủy"],#journal .sheet .rs-btn[aria-label="Mua"],#journal .sheet .rs-btn.pill{font-size:min(4.05cqw,2.3cqh)}
-#journal .brand{animation:brandFloat 3s ease-in-out infinite}
-@keyframes brandFloat{50%{translate:0 -1cqh}}
+@property --restory-iris{syntax:'<percentage>';inherits:false;initial-value:0%}
+#journal .scene-loading{z-index:1900;animation:none}
+#journal .scene-loading .loading{animation-duration:.86s}
+#journal .scene-white{
+ position:absolute;inset:0;z-index:2000;pointer-events:auto;touch-action:none;opacity:0;
+ background:white;
+ background:radial-gradient(circle farthest-corner,transparent calc(var(--restory-iris,0%) - 24%),white var(--restory-iris,0%));
+}
+#journal .brand{transform-origin:50% 68%;animation:logo-rock 2.8s .06s ease-in-out infinite}
+#journal .diary .home-store>.rs-layer{transform-origin:50% 82%;animation:store-rock 3.7s .95s ease-in-out infinite}
+@keyframes logo-rock{
+  0%,26%,100%{transform:none}
+  5%{transform:translateY(-2%) rotate(-3.5deg) scale(1.035)}
+  10%{transform:translateY(-3%) rotate(3deg) scale(1.05)}
+  15%{transform:rotate(-2.2deg) scale(1.03)}
+  20%{transform:rotate(1.3deg)}
+}
+@keyframes store-rock{
+  0%,22%,100%{transform:none}
+  4%{transform:translateY(-7%) rotate(-12deg)}
+  8%{transform:translateY(-9%) rotate(10deg)}
+  12%{transform:translateY(-4%) rotate(-7deg)}
+  16%{transform:rotate(4deg)}
+}
 #journal .headline{font-size:min(5.6cqw,3.1cqh)}
 #journal .fine{font-size:min(3.55cqw,2cqh)}
 #journal .shop-header{overflow:hidden;background-color:#774328}
@@ -204,7 +226,16 @@
  color:#fffdf2;font-size:min(6.75cqw,4.1cqh);font-weight:900;
  -webkit-text-stroke:.13em #803a20;paint-order:stroke fill;text-shadow:0 .53cqw #752f16;
 }
-#journal .settings-card .settings-x{z-index:2}
+/* The four close-button layers share a square 184 × 184 canvas. */
+#journal .settings-card .settings-x{
+  --close-size:min(11.5cqw,6.5cqh,52px);
+  z-index:2;translate:-50% -50%;
+  width:max(44px,var(--close-size))!important;height:max(44px,var(--close-size))!important;
+}
+#journal .settings-x>.rs-layer{
+  right:0;bottom:0;margin:auto;
+  width:var(--close-size)!important;height:var(--close-size)!important;
+}
 #journal .settings-card .settings-option .option-name{font-size:min(4.12cqw,2.52cqh);white-space:nowrap;color:#ad5425}
 #journal .settings-option.off::after{
  content:'';position:absolute;width:58%;height:5%;top:32%;left:21%;rotate:-46deg;
@@ -449,3 +480,49 @@
 #journal .hint-intro::after{left:62%;top:51%;font-size:8cqw}
 @keyframes bulb-glow{0%,100%{opacity:0}30%,75%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#journal .hint-intro{animation:none}}
+
+#journal .ad-dial{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#journal .ad-wipe{animation:wipe-letters 5s linear infinite}
+#journal .ad-rubber{animation:rub-out 5s linear infinite;opacity:0}
+@keyframes wipe-letters{
+  0%,29%{transform:translateX(0)}
+  46%,61%{transform:translateX(96px)}
+  72%,100%{transform:translateX(0)}
+}
+@keyframes rub-out{
+  0%,22%{opacity:0;transform:translate(12px,-24px)}
+  29%{opacity:1;transform:translate(12px,-5px)}
+  32%{transform:translate(25px,5px)}
+  35%{transform:translate(38px,-8px)}
+  38%{transform:translate(51px,5px)}
+  41%{transform:translate(64px,-8px)}
+  44%{transform:translate(77px,5px)}
+  46%{opacity:1;transform:translate(86px,-5px)}
+  51%,100%{opacity:0;transform:translate(94px,-28px)}
+}
+#journal .sale-badge{
+  overflow:visible;pointer-events:none;
+  animation:discount-pop 4.5s var(--sale-delay) ease-in-out infinite;
+}
+#journal .sale-badge::after{
+  content:'';position:absolute;inset:7%;border-radius:50%;overflow:hidden;
+  background:linear-gradient(115deg,transparent 43%,#fff8c5a8 50%,transparent 57%) 100% 0/320% 100% no-repeat;
+  animation:sale-glint 4.5s var(--sale-delay) ease-in-out infinite;
+}
+@keyframes discount-pop{
+  0%,21%,100%{transform:none}
+  7%{transform:scale(1.085) rotate(-6deg)}
+  13%{transform:scale(.98) rotate(4deg)}
+}
+@keyframes sale-glint{0%,5%{background-position:100% 0}22%,100%{background-position:0 0}}
+#journal .free-dot{animation:coin-hop 2.3s ease-in-out infinite;transform-origin:center bottom}
+@keyframes coin-hop{
+  0%,35%,100%{transform:none}
+  5%{transform:scale(1.1,.86)}
+  14%{transform:translateY(-34%) rotate(-7deg)}
+  22%{transform:scale(1.08,.9)}
+  28%{transform:translateY(-12%) rotate(4deg)}
+}
+#journal .sheet[inert] :is(.home-store>.rs-layer,.ad-wipe,.ad-rubber,.sale-badge,.free-dot),
+#journal .sheet[inert] .sale-badge::after{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#journal .sale-badge::after{display:none}}

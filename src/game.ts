@@ -193,6 +193,7 @@ function startLevel(index: number): void {
 // ---------- loop ----------
 
 let last = performance.now();
+let previewBench: Bench | null = null;
 function frame(now: number): void {
   requestAnimationFrame(frame); // first: an error below must not stop the game for good
   const raw = (now - last) / 1000;
@@ -207,13 +208,16 @@ function frame(now: number): void {
     (activePointer !== -1 || fingers.size || pendingTouch || bench?.chosen)
   )
     interruptInput();
-  if (!paused && !journal.blocking) {
+  if (!paused && !journal.blocking && !journal.revealing) {
     updateTweens(dt);
 
     if (bench) bench.update(dt, document.hidden ? 0 : Math.max(0, Math.min(raw, 1)));
     updateFx(dt);
   }
-  if (!journal.blocking) render();
+  // Leave the first frame on the canvas while the iris moves. Avoid competing
+  // with the transition for GPU time on phones with expensive 3D scenes.
+  if (!journal.blocking && (!journal.revealing || previewBench !== bench)) render();
+  previewBench = journal.revealing ? bench : null;
 }
 
 function render(): void {

@@ -65,6 +65,8 @@ export class Bench3D {
     this.b = b;
     this.ok = initStage();
     this.stacks = computeStacks(b.L.device);
+    if (b.L.device.id === 'handheld' || b.L.device.id === 'gamepad')
+      this.orient.setFromEuler(new THREE.Euler(.36, 0, Math.PI));
     if (!this.ok) return;
     for (const p of b.parts) {
       const st = this.stacks.get(p.def.id)!;
@@ -163,7 +165,7 @@ export class Bench3D {
 
   /** Turn by a finger drag (screen pixels): sideways spins about the screen's vertical, up/down rolls it over. */
   turn(dx: number, dy: number): void {
-    const k = 0.011;
+    const k = 0.0077;
     qa.setFromAxisAngle(SCREEN_UP, dx * k);
     qb.setFromAxisAngle(X, dy * k);
     this.orient.premultiply(qb).premultiply(qa).normalize();
@@ -209,6 +211,7 @@ export class Bench3D {
     }
     this.deviceBounds.getCenter(this.devInner.position).negate();
     this.devRoot.quaternion.copy(this.orient);
+    if(b.phase==='done')this.devRoot.quaternion.premultiply(qa.setFromAxisAngle(SCREEN_UP,b.revealTurn));
     this.devRoot.scale.setScalar(s);
     const cc=b.center;
     // Keep the pivot at a fixed camera distance regardless of rotation or zoom.
@@ -249,7 +252,7 @@ export class Bench3D {
   }
 
   /** The part under a screen point: screws by distance, the rest by a real 3D ray. */
-  pick(x: number, y: number, cands: RT[]): RT | null {
+  pick(x: number, y: number, cands: RT[], finger = false): RT | null {
     const objs: THREE.Object3D[] = [];
     for (const p of cands) if (p.def.kind !== 'screw') objs.push(this.models.get(p)!.group);
     const hits = rayAt(x, y).intersectObjects(objs, true);
@@ -261,21 +264,60 @@ export class Bench3D {
     }
     // a screw wins if it is not buried under the part that was hit
     let screw: RT | null = null;
-    const R = (SCREW_R + 6) * this.b.k;
+    let closest = Infinity;
+    // Only the screwdriver needs magnetic capture around the bolt head.
+    const R = (SCREW_R + (finger ? 0 : 6)) * this.b.k;
     for (const p of cands) {
       if (p.def.kind !== 'screw' || (part && part.def.z > p.def.z)) continue;
       const h = this.homeScreen(p);
-      if (Math.hypot(h.x - x, h.y - y) < R && (!screw || p.def.z > screw.def.z)) screw = p;
+      const distance = Math.hypot(h.x - x, h.y - y);
+      if (distance >= R || distance >= closest || !this.b.canRemove(p)) continue;
+      screw = p;
+      closest = distance;
     }
     if (screw) return screw;
     // A fingertip centred in a belt or hub opening should lift the rim around
     // the hole rather than the board underneath. Only exposed inserts qualify.
     for(const p of cands){
-      if(!['belt','bracket','gear'].includes(p.def.detail??'') || !this.b.canRemove(p)) continue;
+      if(!['belt','bracket','gear'].includes(p.def.detail??'') || !this.b.visibleOnSide(p) || !this.b.canRemove(p)) continue;
+      if (part && part !== p && (part.def.z >= p.def.z || this.b.canRemove(part))) continue;
       const h=this.homeScreen(p);
       if(Math.hypot(h.x-x,h.y-y)<Math.max(12*view.U,Math.min(p.def.w,p.def.h)*this.b.k*.38))return p;
     }
     return part;
+  }
+
+  /** Expand the grip of small parts into nearby empty/locked space only.
+   * Every assisted hit must be confirmed by a ray on the exposed surface. */
+  pickForLift(x: number, y: number, cands: RT[]): RT | null {
+    const direct = this.pick(x, y, cands, true);
+    if (direct && (direct.def.kind === 'screw' || this.b.canRemove(direct))) return direct;
+    const pad = Math.max(13, 16 * view.U);
+    const targets = new Set<RT>();
+    let nearest = Infinity, centre: { x: number; y: number } | undefined;
+    for (const p of cands) {
+      const d = p.def;
+      if (!d.z || d.kind === 'screw' || !this.b.canRemove(p)) continue;
+      if (d.mat !== 'pcb' && !d.carrier && Math.min(d.w, d.h) * this.b.k > 52 * view.U) continue;
+      const h = this.homeScreen(p);
+      const distance = Math.hypot(h.x - x, h.y - y);
+      if (distance > Math.hypot(d.w, d.h) * this.b.k * .6 + pad) continue;
+      targets.add(p);
+      if (distance < nearest) { nearest = distance; centre = h; }
+    }
+    if (!centre) return direct;
+    // Sample towards the nearest centre first, then across the narrow
+    // dimension of long boards, including when the device has been turned.
+    const angle = Math.atan2(centre.y - y, centre.x - x);
+    for (const radius of [pad * .48, pad]) {
+      for (let i = 0; i < 4; i++) {
+        const a = angle + i * Math.PI / 2;
+        const r = i === 0 ? Math.min(radius, nearest) : radius;
+        const hit = this.pick(x + r * Math.cos(a), y + r * Math.sin(a), cands, true);
+        if (hit && targets.has(hit)) return hit;
+      }
+    }
+    return direct;
   }
 
   /** Hollow bezels and headbands have no material at the centre of the box.
@@ -362,7 +404,7 @@ export class Bench3D {
     const fromDevice = p.state === 'in';
     const fx = Math.max(-1, Math.min(1, p.flipX));
     // a two-faced base turned over rests on its front body: lift it by that body's height
-    const over = m.dual && !fromDevice ? st.thick * p.sc * (1 - fx) / 2 : 0;
+    const over = Math.max(0, -m.trayBox.min.y) * p.sc * (1 - p.seated);
     const y = this.smoothY(p, lift * 48 * view.U + (this.b.focus === p ? 0 : over));
     m.group.scale.setScalar(p.sc * (1 + p.pop * 0.025));
     // carried parts swing with the drag: the leading side dips
@@ -375,7 +417,11 @@ export class Bench3D {
     t.rx += (0.28 * Math.tanh(vy / 900) - t.rx) * k;
     this.tilt.set(p, t);
     const sway = Math.min(1, lift);
-    m.group.rotation.set(t.rx * sway, -p.rot + Math.sin(this.b.time * 50) * p.wig * 0.06, Math.acos(fx) + t.rz * sway);
+    // Tip the near edge up on pickup so the rim, contacts and sidewalls
+    // are readable even during a slow, straight drag.
+    const tilt = Math.min(.32, 38 / Math.max(p.def.h, p.def.w));
+    m.group.rotation.set((t.rx - tilt) * sway, -p.rot + Math.sin(this.b.time * 50) * p.wig * 0.06,
+      Math.acos(fx) + (t.rz + .10) * sway);
     if (this.b.focus === p) this.poseCleaning(p, m, fx);
     // Blend toward the real socket in 3D. Keep the face centre under the
     // pointer while the normal turns, including on the back of a gadget.
@@ -442,7 +488,7 @@ export class Bench3D {
     const b = this.b;
     const ds = b.ds(p, inDevice);
     // a base turned over for cleaning shows its real back face
-    m.showBack = !inDevice && m.dual && (b.focus === p || p.flipX < 0.99);
+    m.showBack = !inDevice && m.dual;
     // the base key leaves out the dirt version: the clean face stays cached while it is scrubbed
     if (m.showBack) {
       const base = `B|out|${ds.broken}|${p.fixed}|${p.side}`;
@@ -648,8 +694,9 @@ export class Bench3D {
     if(act==='foam')this.foamedRim=b.rim;
     const patches=act==='scrub'?this.foamedRim:b.rim;
     const active=patches.length>0;
-    const stamp=active?act+'|'+b.focus!.dirtVer:'clear';
-    for(const mesh of [m.frontMesh,m.back?.mesh]){
+    const faces = act==='air' || act==='brush' ? b.focus?.dirt : null;
+    const stamp=active || faces ? act+'|'+b.focus!.dirtVer:'clear';
+    for(const mesh of [m.frontMesh,m.back?.mesh,m.bellyMesh]){
       if(!mesh||!Array.isArray(mesh.material))continue;
       const geo=mesh.geometry;
       const {wallStart:first,wallStride:stride}=geo.userData;
@@ -657,17 +704,8 @@ export class Bench3D {
       let layer=this.coatings.get(mesh);
       const {position,color}=geo.attributes;
       if(!layer){
-        if(!active)continue;
+        if(!active && !faces)continue;
         const nearest:number[]=[];
-        for(let i=first;i<position.count;i+=stride){
-          const x=position.getX(i)*(mesh===m.back?.mesh?-1:1),z=position.getZ(i);
-          let pick=0,best=Infinity;
-          for(let j=0;j<patches.length;j++){
-            const pt=patches[j],dist=(x-pt.x)**2+(z-pt.y)**2;
-            if(dist<best){best=dist;pick=j;}
-          }
-          nearest.push(pick);
-        }
         const material=m.side.clone();
         // Model-local film grain: the pattern stays attached as the model spins.
         material.onBeforeCompile=(shader)=>{
@@ -697,11 +735,41 @@ export class Bench3D {
         layer={material,nearest,original:new Float32Array(color.array),last:''};
         this.coatings.set(mesh,layer);
       }
+      // A dry pass can precede a wet one. Build the wet lookup only
+      // when there are real rim samples, never against an empty list.
+      if (active && !layer.nearest.length) {
+        for(let i=first;i<position.count;i+=stride){
+          const x=position.getX(i)*(mesh===m.back?.mesh?-1:1), z=position.getZ(i);
+          let best=Infinity, pick=0;
+          for (const [j,pt] of patches.entries()) {
+            const d=(x-pt.x)**2+(z-pt.y)**2;
+            if (d<best) {best=d;pick=j;}
+          }
+          layer.nearest.push(pick);
+        }
+      }
       if(layer.last===stamp)continue;
       layer.last=stamp;
       const base=m.side.color;
       layer.material.color.copy(base);
-      if(!active){
+      if (faces && !active) {
+        // Carry the two face masks over the bevel and around openings.
+        // Removing the dirt there also clears the adjacent edge.
+        layer.material.color.setHex(0xffffff);
+        for (let i=first;i<position.count;i+=stride) {
+          const x = position.getX(i)*(mesh===m.back?.mesh?-1:1), z = position.getZ(i);
+          const a=cellAt(faces[0],x,z), b=cellAt(faces[1]??faces[0],x,z);
+          for(let j=0;j<stride;j++){
+            const f=mesh===m.back?.mesh || mesh===m.bellyMesh ? 1 : m.dual || m.bellyMesh ? 0 : 1-j/(stride-1);
+            const loose=Math.min(.86,((a?.loose??0)*(1-f)+(b?.loose??0)*f)*1.7);
+            const dust=Math.min(.84,((a?.dust??0)*(1-f)+(b?.dust??0)*f)*1.45)*(1-loose);
+            const clean=1-dust-loose;
+            const raw=layer.original, n=(i+j)*3;
+            color.setXYZ(i+j,raw[n]*base.r*clean+.29*dust+.87*loose,
+              raw[n+1]*base.g*clean+.15*dust+.82*loose,raw[n+2]*base.b*clean+.066*dust+.71*loose);
+          }
+        }
+      }else if(!active){
         color.array.set(layer.original);geo.attributes.film.array.fill(0);
       }else{
         layer.material.color.setHex(0xffffff);
@@ -764,7 +832,7 @@ export class Bench3D {
     g.scale.setScalar(scale);
     const trigger=g.getObjectByName('trigger');
     if(trigger)trigger.position.x=(tool==='mister'||tool==='foamer'?17:40)+(active?3:0);
-    if(tool==='blower'&&active)g.scale.y*=.86+.1*Math.sin(this.b.time*19);
+    if(tool==='blower'&&active)g.scale.y*=.86-.1*Math.sin(this.b.time*19);
     return g;
   }
   drawIron(c:CanvasRenderingContext2D,x:number,y:number,angle:number,hot:boolean){
@@ -798,7 +866,7 @@ export class Bench3D {
     const tool = b.chosen;
     const wet = b.spraying && ['mist', 'foam', 'rinse'].includes(b.step()?.act ?? '');
     const rub = tool === 'brush' || tool === 'sponge' || tool === 'cloth';
-    let touching = false;
+    let touching = false, dustLoad = 0;
     if (!tp.rest && tool) {
       const x = tp.x, y = tp.y + (rub ? 14 * U : 0);
       // Input was sampled before auto-rotation. Use the current pose for display.
@@ -808,6 +876,10 @@ export class Bench3D {
         && prior.at === b.time && this.samplePose.equals(m.group.matrixWorld)
         ? prior.hit : this.cleanPoint(p,x,y);
       touching = hit.height !== undefined;
+      if (touching && (tool === 'blower' || tool === 'brush')) {
+        const sample = cellAt(face, hit.x, hit.y);
+        dustLoad = Math.min(1, 4 * ((tool === 'blower' ? sample?.loose : sample?.dust) ?? 0));
+      }
       if (hit.height !== undefined) {
         this.contact.set(hit.x,hit.height,hit.y).applyMatrix4(m.group.matrixWorld);
       } else {
@@ -914,6 +986,16 @@ export class Bench3D {
           stamp((foam ? 1.6 : mist ? .5 : .95)*(1+i%4*.28)*U,foam ? 0xfff6fe : 0x9bdfff);
         }
       }
+      if (tool === 'blower' && b.spraying && touching) {
+        // Short, widening streaks of air from the bulb to the surface.
+        for (let i=0;i<12;i++) {
+          const t=(b.time*4.6+i/12)%1, angle=i*2.4;
+          this.bead.position.lerpVectors(this.nozzle,this.contact,t)
+            .addScaledVector(u,Math.cos(angle)*t*t*8*U)
+            .addScaledVector(w,Math.sin(angle)*t*t*8*U);
+          stamp((.45+.6*t)*U,0xe5f8ff);
+        }
+      }
       if (touching && this.pressure>.05) {
         const rubPower = rub ? tp.scrub*this.pressure : 0;
         const air = tool==='blower' || tool==='dryer';
@@ -921,8 +1003,9 @@ export class Bench3D {
         // Splashes rebound away from the surface. A rubbing stroke pushes
         // suds and loose dust out from the edges of the compressed pad.
         if ((b.spraying && !rub) || (rubPower>.1 && tool!=='cloth')) {
-          const strength = rub ? rubPower : this.pressure;
-          for (let i=0;i<16;i++) {
+          const dusty = tool==='blower' || (tool==='brush' && b.step()?.act==='brush');
+          const strength = (rub ? rubPower : this.pressure) * (dusty ? dustLoad : 1);
+          for (let i=0;strength>.01 && i<16;i++) {
             const t=(i/16+b.time*(air?1.8:rub?2.6:3.9))%1;
             const a=i*2.4 + b.time*(air?2.3:.6);
             const radius=(rub?19+18*t:air?39*t:6+17*t)*U;
@@ -931,9 +1014,21 @@ export class Bench3D {
               .addScaledVector(w,Math.sin(a)*radius*(rub?.74:1))
               .addScaledVector(n,(1+Math.sin(Math.PI*t)*(air?14:suds?6:10))*U);
             stamp((1-t)*(suds?2.9:1.7)*strength*U,
-              suds?0xfffaff:tool==='blower'||tool==='brush'?0xd0ac7b:0xb2edff);
+              suds?0xfffaff:tool==='blower'?0xfff5df:tool==='brush'?0x916342:0xb2edff);
           }
         }
+      }
+    }
+    // Small tufts catch the light on the actual curved face, not in screen
+    // space. Their size follows the residual loose layer at each sample.
+    if (face.left.loose > 0) {
+      for (let i=0;i<116;i++) {
+        const x=face.x0+(.05+.9*((i*.618034)%1))*face.w;
+        const y=face.y0+(.05+.9*((i*.414214)%1))*face.h;
+        const density=cellAt(face,x,y)?.loose ?? 0;
+        if (density < .23 || !m.surface?.heightAt(x,y)) continue;
+        this.bead.position.set(x,m.cleanHeight(x,y,!!p.side),y).applyMatrix4(m.group.matrixWorld);
+        stamp((1.25+i%4*.6)*density*U, i%2 ? 0xeee2cc : 0xbfc9d0);
       }
     }
     if (face.grid.foam.some(n => n > .1)) {

@@ -3,8 +3,8 @@
 // brush the dust off, foam the grime, scrub, rinse, dry, polish. The player
 // picks a tool from a shuffled rack. A wrong tool cannot change the surface.
 //
-//   circuit board   brush → air blower                        (never water)
-//   glass / screen  brush? → cleaner mist → cloth
+//   circuit board   air blower → brush                        (never water)
+//   glass / screen  air blower → cleaner mist → cloth
 //   metal, greasy   foam → scrub → cloth                      (no rinse near metal)
 //   plastic/rubber, greasy  foam → scrub → rinse → dryer → polish?
 //   plastic, dusty  brush → (mist → cloth if fingerprinted)
@@ -33,7 +33,7 @@ export interface Step {
 const S = {
   detail: (): Step => ({ act:'detail', tool:'brush', mode:'rub', goal:['grime'], icon:'🖌' }),
   brush: (until?: number): Step => ({ act: 'brush', tool: 'brush', mode: 'rub', goal: ['dust'], until, icon: '🖌' }),
-  air: (until?:number): Step => ({ act: 'air', until, tool: 'blower', mode: 'spray', goal: ['dust'], icon: '💨' }),
+  air: (): Step => ({ act: 'air', tool: 'blower', mode: 'spray', goal: ['loose'], icon: '💨' }),
   foam: (): Step => ({ act: 'foam', tool: 'foamer', mode: 'spray', goal: 'foamCover', icon: '🫧' }),
   scrub: (): Step => ({ act: 'scrub', tool: 'sponge', mode: 'rub', goal: ['grime'], icon: '🧽' }),
   rinse: (): Step => ({ act: 'rinse', tool: 'hose', mode: 'spray', goal: ['foam', 'dust'], icon: '🚿' }),
@@ -45,6 +45,17 @@ const S = {
 
 /** How dirty a face starts, by what the part is made of and how the level meant it (its tool). */
 export function profileFor(def: PartDef, r: () => number): Profile {
+  const profile = materialProfile(def, r);
+  const steps = recipeFor(def, {has: {dust: !!profile.dust, grime: !!profile.grime, prints: !!profile.prints}});
+  if (steps.some(s => s.act === 'air')) {
+    profile.loose = def.mat === 'glass' ? .82 : 1;
+    // Optical surfaces get loose particles only, never a required brush pass.
+    if (!steps.some(s => s.act === 'brush')) profile.dust = 0;
+  }
+  return profile;
+}
+
+function materialProfile(def: PartDef, r: () => number): Profile {
   const mat = def.mat ?? 'plastic';
   if (def.dryOnly || mat === 'pcb' || /battery|motor|speaker|driver|wiring|contact|element/i.test(def.id)) return { dust: 1, grime: 0, prints: 0 };
   const greasy = def.tool === 'sponge';
@@ -60,19 +71,17 @@ export function profileFor(def: PartDef, r: () => number): Profile {
 }
 
 /** The steps that clean this face, in order. */
-export function recipeFor(def: PartDef, f: GrimeFace): Step[] {
+export function recipeFor(def: PartDef, f: {has: Pick<GrimeFace['has'], 'dust'|'grime'|'prints'> & {loose?:boolean}}): Step[] {
   const mat = def.mat ?? 'plastic';
   const { dust, grime, prints } = f.has;
   if (def.dryOnly || mat === 'pcb' || /battery|motor|speaker|driver|wiring|contact|element/i.test(def.id)) {
-    if (/cushion|strap|foam/i.test(def.id)) return [S.air(.5), S.brush()];
-    if (/grid|guard|motor|vent|grill/i.test(def.id)) return [S.air(.6), S.brush(.25), S.air()];
-    return [S.brush(0.35), S.air()];
+    return [S.air(), S.brush()];
   }
-  if (mat === 'glass') return [...(dust ? [S.air()] : []), S.mist(), S.polish()];
+  if (mat === 'glass') return [...(dust || f.has.loose ? [S.air()] : []), S.mist(), S.polish()];
   if (grime) {
     if (def.care==='grooves') return [S.air(),S.mist(),S.detail(),S.wipe(['water','prints','dust'])];
     if (def.care==='kitchen') return [S.mist(),S.foam(),S.scrub(),S.wipe(['foam','water','dust','prints'])];
-    if (def.care==='vents') return [S.air(.45),S.brush(),S.mist(),S.detail(),S.wipe(['water','prints'])];
+    if (def.care==='vents') return [S.air(),S.brush(),S.mist(),S.detail(),S.wipe(['water','prints'])];
     if (mat === 'metal') return [S.brush(), S.foam(), S.scrub(), S.wipe(['foam', 'water', 'prints', 'dust'])];
     if (mat === 'rubber' || /foam|strap|sleeve|frame/i.test(def.id))
       return [S.foam(), S.scrub(), S.wipe(['foam','dust','prints','water'])];
@@ -81,7 +90,10 @@ export function recipeFor(def: PartDef, f: GrimeFace): Step[] {
     return [S.foam(), S.scrub(), S.rinse(), S.dry(), ...(prints ? [S.polish()] : [])];
   }
   const steps: Step[] = [];
-  if (dust) steps.push(S.brush());
+  if (dust) {
+    if (def.care === 'vents' || /filter|grid|guard|grill|fan|rotor/i.test(def.id)) steps.push(S.air());
+    steps.push(S.brush());
+  }
   if (prints) steps.push(S.mist(), S.wipe(['water', 'prints']));
   return steps.length ? steps : [S.wipe(['dust', 'prints'])];
 }

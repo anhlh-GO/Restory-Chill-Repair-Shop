@@ -37,6 +37,22 @@ const solderLevels = new Set();
 let joints = 0;
 const { profileFor, recipeFor } = load('src/scenes/clean.ts');
 let tested = 0;
+{
+  const { apply, LAYERS } = load('src/scenes/grime.ts');
+  const ctx = new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop});
+  const each = fn => Object.fromEntries(LAYERS.map(k=>[k,fn()]));
+  const face = {x0:0,y0:0,w:80,h:80,res:1,pending:new Set(),
+    layers:each(()=>({getContext:()=>ctx})),grid:each(()=>new Float32Array(400).fill(.65)),left:each(()=>1)};
+  for (const [act,target] of [['air','loose'],['brush','dust']]) {
+    face.pending.clear();
+    face.left.foam = 0;
+    const got = apply(face,act,40,40,1,0,1,18,()=>.5);
+    assert.deepEqual([...face.pending],[target]);
+    assert(got[target]>0);
+    assert.equal(got[target==='dust'?'loose':'dust'],0);
+  }
+  console.log('PASS separate air and brush masks');
+}
 const { faultGame, keyPos, bayX } = load('src/scenes/faultGame.ts');
 const i18n = load('src/core/i18n.ts');
 const { faultsUS } = load('src/content/faultsUS.ts');
@@ -157,7 +173,15 @@ for (const [index, level] of LEVELS.entries()) {
     const def = level.device.parts.find((p) => p.id === id);
     for (const r of [0.1, 0.5, 0.92]) {
       const f = profileFor(def, () => r);
-      const steps = recipeFor(def, { has: { dust: f.dust > 0, grime: f.grime > 0, prints: f.prints > 0 } });
+      const steps = recipeFor(def, { has: { loose: !!f.loose, dust: f.dust > 0, grime: f.grime > 0, prints: f.prints > 0 } });
+      const air = steps.find(s=>s.act==='air');
+      assert.equal(!!air, !!f.loose, level.device.id+'/'+id);
+      if (air) assert.deepEqual(air.goal,['loose']);
+      const brush = steps.find(s=>s.act==='brush');
+      if (brush) {
+        assert(f.dust > 0);
+        assert.deepEqual(brush.goal,['dust']);
+      }
       if (def.dryOnly || def.mat === 'pcb')
         assert(steps.every(s=>['brush','air'].includes(s.act)) && steps.at(-1).until===undefined);
       if (f.grime > 0 && steps.some(s=>s.act==='detail')) {
@@ -368,7 +392,7 @@ for(const level of LEVELS){
       assert(!game.solved());
       for(let i=0;i<10 && !game.solved();i++){
         let pt;
-        game.hint({save:noop,restore:noop,beginPath:noop,stroke:noop,arc:(x,y)=>{pt=[x,y]}},b,i);
+        game.hint(new Proxy({arc:(x,y)=>{pt=[x,y]}},{get:(obj,key)=>obj[key]??noop}),b,i);
         assert(pt);
         game.down(...pt,b);
         for(let frame=0;frame<30;frame++)game.update(1/60,b);

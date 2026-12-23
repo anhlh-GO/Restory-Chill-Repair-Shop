@@ -1,3 +1,4 @@
+import { guideFinger } from '../core/draw';
 import {ui} from '../core/restoryText';
 import { rrc, clamp } from '../core/draw';
 import { sfx, haptic } from '../core/audio';
@@ -70,6 +71,7 @@ export function insulate(count: number, seed: number): Game {
       c.moveTo(x, y);
       c.lineTo(x + dir * b.w * 0.38 * (1 - p.amount) * (t % 1), y);
       c.stroke();
+      guideFinger(c,x+dir*b.w*.38*(1-p.amount)*(t%1),y,b.w/320);
       c.restore();
     },
     draw(c, b, t) {

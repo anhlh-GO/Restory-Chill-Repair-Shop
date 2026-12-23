@@ -519,7 +519,7 @@ const cellPath = rrPath(0, 0, 26, 98, 12);
 function cell(id: string, x: number, up: boolean): PartDef {
   return {
     id, name: { en: 'AA Battery', vi: 'Pin AA' }, side: 'B', z: 3, x, y: 60, w: 26, h: 98, icon: '🔋',
-    shape: cellPath, needs: ['back'], thick: 16, round: 12, body: '#1d1f24',
+    shape: cellPath, cells: { count: 1, reverse: up }, needs: ['back'], thick: 16, round: 12, body: '#1d1f24',
     draw(c) {
       c.save();
       c.rotate(up ? -Math.PI / 2 : Math.PI / 2);

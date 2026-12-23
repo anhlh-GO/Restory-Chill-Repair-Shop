@@ -514,9 +514,6 @@ export function hardware(group: THREE.Group, p: PartDef, top: number, material: 
       }
       boss(0.22 * r, 0.65, steel);
       break;
-    case 'cellPack':
-      add(new THREE.CylinderGeometry(3, 3, 2, 16).rotateZ(Math.PI / 2).translate(w / 2, top / 2, 0), steel);
-      break;
   }
   switch (k) {
     case 'window':
@@ -590,14 +587,23 @@ export function hardware(group: THREE.Group, p: PartDef, top: number, material: 
       }
       if (k === 'speaker') {
         rim(0.7 * r, 0.08 * r, 0.2, black, 'rubber');
-        rim(0.34 * r, 0.025 * r, 0.2, ink);
+        // The cone slopes down from the soft surround to the voice coil.
+        const rise = Math.min(4, r * .15);
+        const cone = new THREE.LatheGeometry([
+          new THREE.Vector2(.25*r, top+.08),
+          new THREE.Vector2(.34*r, top+.22),
+          new THREE.Vector2(.62*r, top+rise),
+          new THREE.Vector2(.71*r, top+rise*.5),
+        ], 36);
+        add(cone, ink, 'rubber');
+        rim(0.34 * r, 0.025 * r, 0.25, ink);
         // Centre dust cap and concentric flexible surround.
         add(
           new THREE.SphereGeometry(0.29 * r, 24, 10).scale(1, Math.min(0.29, 8 / r), 1).translate(0, top, 0),
           ink,
           'rubber',
         );
-        for (let i = 0; i < 3; i++) rim((0.43 + i * 0.068) * r, 0.013 * r, 0.38, black, 'rubber');
+        for (let i = 0; i < 3; i++) rim((0.43 + i * 0.068) * r, 0.013 * r, (.33 + i * .24) * rise + .16, black, 'rubber');
       }
       if (k === 'wheel' || k === 'dial') {
         for (let i = 0; i < 32; i++) {

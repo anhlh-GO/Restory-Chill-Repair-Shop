@@ -1,10 +1,10 @@
 // The workbench: dismantle, repair, clean, reassemble and test.
 
-import { type C, outlineOf, rrc, text, pill, hand, button, clamp, dist, shapeBounds, rng, sparkleShape, rgba } from '../core/draw';
+import { type C, outlineOf, rrc, text, pill, hand, guideFinger, clamp, dist, shapeBounds, rng, sparkleShape, rgba } from '../core/draw';
 import { view, ctx as mainCtx } from '../core/view';
 import { tween, animate, wait, ease, cancelTag, follow } from '../core/tween';
 import { sfx, haptic } from '../core/audio';
-import { emit, toast, stepHeart } from '../core/fx';
+import { emit, toast, stepHeart, stepError } from '../core/fx';
 import { t, tr } from '../core/i18n';
 import type { Level, PuzzleSpec } from '../content/story';
 import type { PartDef, DrawState } from '../content/device';
@@ -15,7 +15,7 @@ import { CLEAN_GOAL, profileFor, recipeFor, stepDone, stepStart, stepProgress, s
 import { Minigame } from './minigames';
 
 import { Bench3D } from '../three/bench3d';
-import { skin, nine, INSETS } from '../content/skins';
+import { skin } from '../content/skins';
 
 const ASSEMBLY_GUIDE_DELAY = 15;
 
@@ -63,7 +63,9 @@ export interface RT {
 
 export interface BenchHost {
   tutorial: boolean;
+  apartGuideInterval?: 2 | 5;
   delayedAssembly?: boolean;
+  guideDelay?: number;
   onDisassembled(): void;
   needsSupplies?: boolean;
   onComplete(): void;
@@ -110,6 +112,11 @@ export class Bench {
   /** Seconds left of a hint the player asked for with the bulb. */
   hintT = 0;
   private assemblyWait=0;
+  private get guideDelay(){return this.host.guideDelay ?? ASSEMBLY_GUIDE_DELAY;}
+  private stalled=0;
+  private bestCoverage=0;
+  private rotateCue=0;
+  private rotationTaught=false;
   private guidedPart?: RT;
   private resetAssemblyGuide(){
     this.assemblyWait=0;
@@ -117,23 +124,34 @@ export class Bench {
     this.hintT=0;
   }
   private updateAssemblyGuide(dt:number){
-    if(!this.host.delayedAssembly || this.phase!=='rebuild' || this.listShown || this.driver.busy || this.mini)return;
+    if(this.phase!=='rebuild' || this.driver.busy || this.mini)return;
     this.assemblyWait+=dt;
-    if(this.guidedPart || (this.assemblyWait < ASSEMBLY_GUIDE_DELAY && !this.hintT))return;
+    if(!this.host.delayedAssembly)return;
+    if(this.guidedPart || (this.assemblyWait < this.guideDelay && !this.hintT))return;
     // A wrong drop or a camera turn never resets the assembly timer.
     const ready=this.parts.filter(p=>!p.anim && this.canFit(p));
     this.guidedPart=ready.find(p=>p.def.kind!=='screw' && this.visibleOnSide(p))
       ?? ready.find(p=>p.def.kind!=='screw') ?? ready.find(p=>this.visibleOnSide(p)) ?? ready[0];
   }
   private showAssemblyGuide(p:RT){
-    return !this.host.delayedAssembly || ((this.assemblyWait >= ASSEMBLY_GUIDE_DELAY || this.hintT>0) && p===this.guidedPart);
+    return !this.host.delayedAssembly || ((this.assemblyWait >= this.guideDelay || this.hintT>0) && p===this.guidedPart);
   }
   power = 0;
   powerTime = 0;
-  doneBtn = 0;
-  doneBtnDown = false;
-  listOpen = 0;
-  listShown = false;
+  private static readonly revealDuration=3;
+  private revealZoom=1;
+  private get revealBlend(){return ease.smooth(Math.min(1,this.powerTime/.78));}
+  get revealTurn(){
+    return .32*Math.sin(2*Math.PI*this.powerTime/Bench.revealDuration)*this.revealBlend;
+  }
+  private updateReveal(elapsed:number){
+    this.powerTime=Math.min(Bench.revealDuration,this.powerTime+elapsed);
+    this.power=ease.smooth(Math.min(1,this.powerTime*1.65));
+    this.deviceZoom=this.revealZoom+(1.14-this.revealZoom)*this.revealBlend;
+    if(this.powerTime>=Bench.revealDuration)this.complete();
+  }
+  // Only actual removals restart this clock. Rotating and zooming do not.
+  private apartWait = 0;
   dishScrews = 0;
   mini: Minigame | null = null;
 
@@ -200,7 +218,7 @@ export class Bench {
         const profile = profileFor(def, r);
         const mk = () => makeGrime(def.shape, def.w, def.h, r, profile);
         // Detachable shells have an underside too. Keep dry-only jobs dry.
-        const washBoth = this.twoFaced(def) || profile.grime > 0 || profile.prints > 0 || def.tool === 'sponge' || def.mat === 'glass';
+        const washBoth = !!profile.loose || profile.dust > 0 || this.twoFaced(def) || profile.grime > 0 || profile.prints > 0 || def.tool === 'sponge' || def.mat === 'glass';
         rt.dirt = washBoth ? [mk(), mk()] : [mk()];
         rt.recipes = rt.dirt.map((face) => recipeFor(def, face));
       }
@@ -210,7 +228,7 @@ export class Bench {
     this.g3 = new Bench3D(this);
     this.g3.syncDevice();
     sfx.place(level.device.parts[0].mat);
-    if (host.tutorial && level.device.hasBack) wait(0.5, () => toast(t('spinHint'), view.W / 2, view.H * 0.64, 14 * view.U, 2.4));
+    if (host.tutorial && host.apartGuideInterval!==2 && level.device.hasBack) wait(0.5, () => toast(t('spinHint'), view.W / 2, view.H * 0.64, 14 * view.U, 2.4));
   }
 
   // ---------------- layout ----------------
@@ -300,7 +318,7 @@ export class Bench {
     // One revolution in about ten seconds. Pitch alternately exposes the two
     // ends, which stay hidden if we rotate only around the long axis.
     if (this.turningFace) this.spinRate = 0;
-    else this.spinRate += ((working ? Math.PI / 5 : 0) - this.spinRate) * follow(6, dt);
+    else this.spinRate += ((working ? Math.PI / 7 : 0) - this.spinRate) * follow(6, dt);
     if (working && this.spinRate > .001) {
       this.cleanTargetAngle += this.spinRate * dt;
       this.cleanTargetPitch += (.31 + .58 * Math.sin(this.cleanTargetAngle + .8) - this.cleanTargetPitch) * follow(4, dt);
@@ -315,7 +333,7 @@ export class Bench {
   get zoomTarget() { return this.focus ? this.cleanTarget : this.deviceTarget; }
   get zooming() { return this.deviceTarget !== this.deviceZoom; }
   get canZoom() {
-    return !this.mini && !this.repairTransition && !this.listShown && this.phase !== 'done'
+    return !this.mini && !this.repairTransition && this.phase !== 'done'
       && !this.driver.busy && (!this.focus || !!this.focus.dirt);
   }
   setZoom(value: number) {
@@ -334,7 +352,6 @@ export class Bench {
   interruptInput(){
     this.cancelForZoom();
     this.releaseTool();
-    this.doneBtnDown=false;
     this.mini?.game.cancel?.();
   }
   cancelForZoom() {
@@ -364,7 +381,9 @@ export class Bench {
     return Math.min(W * .76 / d.w, H * .35 / d.h, U * 1.4);
   }
   get center(): { x: number; y: number } {
-    return { x: view.W / 2, y: view.H * .325 };
+    const y=view.H*.325;
+    // The canvas origin is below the wall. Center on the full playable viewport.
+    return { x:view.W/2, y:this.phase==='done' ? y+((view.H-view.over)/2-y)*this.revealBlend : y };
   }
   // Reserve a place for every part before the first removal. Tray coordinates
   // are relative to the canvas below the HUD, not the entire phone screen.
@@ -497,7 +516,10 @@ export class Bench {
   update(dt: number, elapsed=dt): void {
     const easeZoom = (z: number, target: number) =>
       Math.abs(z - target) < .001 ? target : z + (target - z) * follow(18, dt);
-    this.deviceZoom = easeZoom(this.deviceZoom, this.deviceTarget);
+    if(this.phase==='done'){
+      this.updateReveal(elapsed);
+      if(this.completed)return;
+    }else this.deviceZoom = easeZoom(this.deviceZoom, this.deviceTarget);
     if (this.focus && this.focusReady) {
       this.cleanZoom = easeZoom(this.cleanZoom, this.cleanTarget);
       this.focus.sc = this.focusSc(this.focus);
@@ -505,6 +527,7 @@ export class Bench {
     }
     if (this.phase !== this.lastPhase) {
       this.lastPhase = this.phase;
+      this.stalled=this.rotateCue=0;
       if(this.phase==='rebuild')this.resetAssemblyGuide();
       // the parts that need work come to the top of the pile, never buried
       for (const p of this.parts) {
@@ -516,6 +539,9 @@ export class Bench {
     this.time += dt;
     this.idle += dt;
     this.hintT = Math.max(0, this.hintT - dt);
+    if (this.phase === 'apart' && !this.focus && !this.mini && !this.driver.busy) this.apartWait += elapsed;
+    if(!this.mini && !this.repairTransition && (this.focus ? this.focusReady : this.phase==='repair'))this.stalled+=elapsed;
+    if(!this.driver.busy)this.rotateCue=Math.max(0,this.rotateCue-elapsed);
     this.updateAssemblyGuide(elapsed);
     const dg = this.drag;
     if (dg.kind === 'part' && dg.rt && dg.tx !== undefined && dg.ty !== undefined) {
@@ -523,18 +549,16 @@ export class Bench {
       dg.rt.x += (dg.tx - dg.rt.x) * k;
       dg.rt.y += (dg.ty - dg.rt.y) * k;
     }
-    this.listOpen += ((this.listShown ? 1 : 0) - this.listOpen) * follow(15, dt);
+
     this.shake = Math.max(0, this.shake - dt * 4);
     for (const p of this.parts) {
       p.wig = Math.max(0, p.wig - dt * 3);
       p.pop = Math.max(0, p.pop - dt * 3);
     }
-    if (this.mini) this.mini.update(dt);
+    if (this.mini) this.mini.update(dt,elapsed);
     this.updateSpin(dt);
     if (this.g3.ok) this.g3.syncDevice();
     if (this.phase === 'done') {
-      this.powerTime += dt;
-      this.power = ease.smooth(Math.min(1, this.powerTime * 1.65));
       // (with WebGL the celebration is 3D and rides on the gadget: three/donefx.ts)
       const fxd = this.L.device.workFx;
       if (fxd && fxd.kind !== 'flash' && !this.g3.ok && Math.random() < dt * 5) {
@@ -574,7 +598,9 @@ export class Bench {
           this.rimChanged = false;
           for (const face of fp.dirt) if (face.stale) measure(face);
           this.measureT = .12;
-          if (this.toolProgress(fp, st) === 1) this.nextStep(fp);
+          const coverage=this.toolProgress(fp,st);
+          if(coverage>this.bestCoverage){this.stalled=0;this.bestCoverage=coverage;}
+          if (coverage === 1) this.nextStep(fp);
         }
       }
     }
@@ -662,6 +688,7 @@ export class Bench {
 
   /** A repair or a cleaning just finished: move on once nothing is left (taking apart moves on by itself). */
   afterJob(): void {
+    this.stalled=0;
     if (this.phase === 'repair' && !this.hasWork() && !this.focus && !this.mini) this.advance();
   }
 
@@ -686,7 +713,11 @@ export class Bench {
     }
     if (this.phase === 'rebuild') {
       this.phase = 'done';
-      if (this.g3.ok) { this.stopSpin(); cancelTag('pose'); this.g3.resetPose(0.6); }
+      this.interruptInput();
+      this.revealZoom=this.deviceZoom;
+      this.deviceTarget=1.14;
+      cancelTag('pose');
+      if (this.g3.ok) this.g3.resetPose(.65);
       else this.viewSide = 'F';
       sfx.fanfare();
       haptic(60);
@@ -697,7 +728,6 @@ export class Bench {
         emit('spark', c.x, c.y, 36, { color: ['#fff', '#ffe28a', '#c8f7ff'], speed: 320, size: 9, life: 1.2 });
         emit('star', c.x, c.y, 14, { color: ['#ffd23f', '#fff'], speed: 260, size: 7, life: 1.1 });
       }
-      wait(1.0, () => tween(this, { doneBtn: 1 }, 0.4, ease.settle));
     }
   }
 
@@ -763,15 +793,7 @@ export class Bench {
 
   drawUI(c: C): void {
     const { W, H, U } = view;
-    if (this.phase === 'done' && this.doneBtn > 0) {
-      c.save();
-      c.translate(W / 2, H * 0.8);
-      c.scale(this.doneBtn, this.doneBtn);
-      button(c, 0, 0, 150 * U, 52 * U, t('doneBtn'), '#7ccf3c', this.doneBtnDown, 22 * U);
-      c.restore();
-    }
     if (this.drag.kind === 'part' && this.drag.rt) pill(c, W / 2, H - 34 * U, tr(this.drag.rt.def.name), 15 * U, 1);
-    this.drawHUD(c);
     this.drawHints(c);
   }
 
@@ -853,7 +875,7 @@ export class Bench {
 
   focusUI(c: C): void {
     const p = this.focus!;
-    if (!p.dirt || !p.recipes) {
+    if (!p.recipes || (!p.dirt && !this.host.tutorial)) {
       if (this.time < this.showStepDoneUntil) this.drawToolProgress(c,1);
       return;
     }
@@ -871,7 +893,7 @@ export class Bench {
       }
     }
     const y=H*.845;
-    const complete = this.time < this.showStepDoneUntil && !this.chosen;
+    const complete = !p.dirt || (this.time < this.showStepDoneUntil && !this.chosen);
     this.drawToolProgress(c, complete ? 1 : this.toolProgress(p,st));
     c.save();
     const wood=c.createLinearGradient(0,H*.74,0,H);
@@ -881,35 +903,71 @@ export class Bench {
     c.fillStyle='#f3d9ab';c.fillRect(0,H*.751,W,H*.176);
     c.setLineDash([5*U,4*U]);c.strokeStyle='#c48b51';c.lineWidth=1.4*U;
     c.strokeRect(4*U,H*.764,W-8*U,H*.15);c.setLineDash([]);
-    this.rack.slice(this.rackPage*3,this.rackPage*3+3).forEach((tool,i)=>{
-      const x=W*(.25+i*.25);
-      if(tool===this.chosen){
+    const guided = this.host.tutorial;
+    const width = this.slotWidth();
+    const slots = guided ? this.rack : this.rack.slice(this.rackPage*3,this.rackPage*3+3);
+    slots.forEach((tool,i)=>{
+      const x=this.slotX(i);
+      const done = guided && i < p.stepI;
+      const current = guided ? i === p.stepI : tool === st.tool;
+      if(tool===this.chosen && (!guided || current)){
         c.fillStyle=this.time<this.rejectedUntil?'#ef877e55':'#a0592418';
-        c.beginPath();rrc(c,x,y,W*.185,H*.123,14*U);c.fill();
+        c.beginPath();rrc(c,x,y,width*.8,H*.123,14*U);c.fill();
         return;
       }
-      if(this.hintT>0&&tool===st.tool){
-        c.fillStyle=tool===this.chosen&&this.time<this.rejectedUntil?'#ff8d7b':'#fff5c7';
-        c.strokeStyle=this.hintT>0&&tool===st.tool?'#67b449':'#c1752b';
-        c.lineWidth=3*U;c.beginPath();rrc(c,x,y,W*.22,H*.145,14*U);c.fill();c.stroke();
+      c.save();
+      if (guided || (current && this.hintT > 0)) {
+        c.fillStyle = done ? '#d8eba5' : current ? '#fff7d6' : '#f8e7c6';
+        c.strokeStyle = done ? '#78a447' : current ? '#ef9521' : '#deba83';
+        c.lineWidth = (current ? 3 : 1.5)*U;
+        c.beginPath();rrc(c,x,y,width*.9,H*.132,Math.min(12*U,width*.2));c.fill();c.stroke();
       }
+      if (done) c.globalAlpha *= .55;
+      const size = Math.min(1,width/(W*.25));
       const thumbnail=this.g3.ok?this.g3.toolImage(tool):undefined;
       if(thumbnail){
-        const d=Math.min(W*.304,H*.205);
+        const d=Math.min(W*.304*size,H*.205);
         c.save();c.shadowColor='#70311970';c.shadowBlur=3*U;c.shadowOffsetY=4*U;
-        c.drawImage(thumbnail,x-d/2,y-d/2,d,d);c.restore();return;
+        c.drawImage(thumbnail,x-d/2,y-d/2,d,d);c.restore();
+      } else {
+        c.translate(x,y);
+        c.scale(size,size);
+        this.drawRackIcon(c,tool);
       }
-      const img=skin('tool_'+tool);
-      if(img){
-        const sc=Math.min(W*.196/img.naturalWidth,H*.126/img.naturalHeight);
-        const iw=img.naturalWidth*sc,ih=img.naturalHeight*sc;
-        c.save();c.translate(x,y);c.shadowColor='#61301570';c.shadowBlur=3*U;c.shadowOffsetY=4*U;
-        c.drawImage(img,-iw/2,-ih/2,iw,ih);c.restore();
-      }else if(tool==='brush')drawBrush(c,x,y,U*.65,.25,0);
-      else if(tool==='sponge')drawSponge(c,x,y,U*.8,0,0);
-      else if(tool==='cloth')drawCloth(c,x,y,U*.8,0,0);
-      else drawSprayTool(c,tool,x-23*U,y-6*U,.55*U,0,this.time,0);
+      c.restore();
+      if(!done && (tool==='mister'||tool==='foamer'||tool==='hose')){
+        const foam=tool==='foamer', r=Math.min(13*U,width*.2);
+        c.save();c.translate(x+width*.26,y+H*.037);c.scale(r,r);
+        c.lineWidth=.13;c.strokeStyle='#fff8dd';
+        c.fillStyle=foam?'#df397b':tool==='hose'?'#1468ad':'#029bd5';
+        c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.stroke();
+        c.fillStyle=c.strokeStyle='#fff';
+        if(foam){
+          for(const [a,b,radius] of [[-.29,.2,.32],[.35,.23,.2],[.12,-.35,.25]]){
+            c.beginPath();c.arc(a,b,radius,0,Math.PI*2);c.stroke();
+          }
+        }else if(tool==='mister'){
+          c.beginPath();c.moveTo(0,-.74);c.bezierCurveTo(-1,.42,-.33,.64,0,.64);
+          c.bezierCurveTo(.33,.64,1,.42,0,-.74);c.fill();
+        }else{
+          c.lineCap='round';
+          for(const i of [-1,0,1]){c.beginPath();c.moveTo(i*.28,-.24);c.lineTo(i*.52,.55);c.stroke();}
+          c.beginPath();c.moveTo(-.42,-.51);c.lineTo(.42,-.51);c.stroke();
+        }
+        c.restore();
+      }
+      if(done){
+        const r=Math.min(11*U,width*.19);
+        c.save();
+        c.translate(x+width*.32,y-H*.047);
+        c.fillStyle='#62b62e';c.strokeStyle='#39791e';c.lineWidth=1.6*U;
+        c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.stroke();
+        c.strokeStyle='#fff';c.lineWidth=r*.29;c.lineCap=c.lineJoin='round';
+        c.beginPath();c.moveTo(-r*.5,0);c.lineTo(-r*.13,r*.36);c.lineTo(r*.51,-r*.36);c.stroke();
+        c.restore();
+      }
     });
+    if(guided){c.restore();return;}
     for(const side of [-1,1]){
       const x=W*(.5+side*.418);
       c.fillStyle='#ffbd4b';c.strokeStyle='#9e5930';c.lineWidth=2*U;
@@ -925,7 +983,36 @@ export class Bench {
     c.restore();
   }
 
+  private drawRackIcon(c:C,tool:ToolArt){
+    const {W,H,U}=view;
+    const x=0,y=0;
+    const img=skin('tool_'+tool);
+    if(img){
+        const sc=Math.min(W*.196/img.naturalWidth,H*.126/img.naturalHeight);
+        const iw=img.naturalWidth*sc,ih=img.naturalHeight*sc;
+        c.save();c.translate(x,y);c.shadowColor='#61301570';c.shadowBlur=3*U;c.shadowOffsetY=4*U;
+        c.drawImage(img,-iw/2,-ih/2,iw,ih);c.restore();
+      }else if(tool==='brush')drawBrush(c,x,y,U*.65,.25,0);
+      else if(tool==='sponge')drawSponge(c,x,y,U*.8,0,0);
+      else if(tool==='cloth')drawCloth(c,x,y,U*.8,0,0);
+      else drawSprayTool(c,tool,x-23*U,y-6*U,.55*U,0,this.time,0);
+  }
+
+  private slotWidth(){
+    return view.W * (this.host.tutorial ? Math.min(.29,.94/this.rack.length) : .25);
+  }
+  private slotX(i:number){
+    const count=this.host.tutorial ? this.rack.length : 3;
+    return view.W/2 + (i-(count-1)/2)*this.slotWidth();
+  }
+
   private shuffleRack(p:RT){
+    if(this.host.tutorial){
+      // One slot per action, even when the same tool is used twice.
+      this.rack=p.recipes![p.side].map(step=>step.tool);
+      this.rackPage=0;
+      return;
+    }
     const tools=Array.from(new Set(p.recipes![p.side].map(step=>step.tool)));
     const pool:ToolArt[]=['brush','cloth','sponge','mister','dryer','hose','foamer','blower'];
     while(tools.length<6){
@@ -943,6 +1030,8 @@ export class Bench {
     if(this.chosen===this.step()?.tool)return true;
     if(!this.wrongOnce&&this.focusHit(x,y)){
       this.mistakes++;this.wrongOnce=true;this.rejectedUntil=this.time+.45;
+      const corner=this.focus && this.g3.ok ? this.g3.cleanCorner(this.focus) : {x,y};
+      stepError(corner.x,corner.y);
       sfx.error();haptic(18);
     }
     return false;
@@ -991,20 +1080,9 @@ export class Bench {
       }
     }
 
-    // done button
-    if (this.phase === 'done' && this.doneBtn > 0) {
-      c.save();
-      const by = H * 0.8;
-      c.translate(W / 2, by);
-      c.scale(this.doneBtn, this.doneBtn);
-      button(c, 0, 0, 150 * U, 52 * U, t('doneBtn'), '#7ccf3c', this.doneBtnDown, 22 * U);
-      c.restore();
-    }
-
     // name of the part in hand, bottom centre (like the reference)
     if (this.drag.kind === 'part' && this.drag.rt) pill(c, W / 2, H - 34 * U, tr(this.drag.rt.def.name), 15 * U, 1);
 
-    this.drawHUD(c);
     this.drawHints(c);
     c.restore();
     if (this.mini) this.mini.draw(c);
@@ -1035,6 +1113,7 @@ export class Bench {
       .sort((a, b) => a.def.z - b.def.z);
     c.save();
     c.translate(cc.x, cc.y);
+    if(this.phase==='done')c.rotate(this.revealTurn*.35);
     c.scale(this.flipK, 1);
     for (const p of vis) {
       if (this.blockers(p).length === 0) p.seen = true;
@@ -1203,69 +1282,6 @@ export class Bench {
     this.focusUI(c);
   }
 
-  drawHUD(c: C): void {
-    const { W, U } = view;
-    const top = view.top + 12 * U;
-    const nw=Math.min(196*U,W*.52);
-    if(this.listOpen>.02)this.drawList(c,W-nw-12*U,top+42*U,nw);
-  }
-
-  drawList(c: C, x: number, y: number, w: number): void {
-    const U = view.U;
-    const rows = this.parts.filter((p) => p.def.kind !== 'screw');
-    const screws = this.parts.filter((p) => p.def.kind === 'screw');
-    const rh = 30 * U;
-    const head = 96 * U;
-    const h = head + (rows.length + 1) * rh + 12 * U;
-    c.save();
-    c.globalAlpha = this.listOpen;
-    c.translate(0, (1 - this.listOpen) * -20 * U);
-    c.fillStyle = 'rgba(0,0,0,0.3)';
-    c.beginPath(); rrc(c, x + w / 2 - 2, y + h / 2 + 4, w, h, 10 * U); c.fill();
-    const pad = skin('ui_notepad');
-    if (pad) nine(c, pad, x - 4 * U, y - 26 * U, w + 8 * U, h + 34 * U, INSETS.ui_notepad, 0.32 * U);
-    else {
-      c.fillStyle = '#fbf2dc';
-      c.beginPath(); rrc(c, x + w / 2, y + h / 2, w, h, 10 * U); c.fill();
-    }
-    const phases: [string, boolean, boolean][] = [
-      [t('takeApart'), this.phase !== 'apart', this.phase === 'apart'],
-      [t('repairClean'), ['rebuild', 'done'].includes(this.phase), this.phase === 'repair' || this.phase === 'clean'],
-      [t('rebuild'), ['done'].includes(this.phase), this.phase === 'rebuild'],
-    ];
-    phases.forEach(([s, ok, cur], i) => {
-      const yy = y + 16 * U + i * 20 * U;
-      if (cur) { c.fillStyle = '#ffe7a0'; c.beginPath(); rrc(c, x + w / 2, yy, w - 16 * U, 19 * U, 5 * U); c.fill(); }
-      text(c, (ok ? '✓ ' : '• ') + s, x + 14 * U, yy + 1, 14 * U, ok ? '#3f8a2e' : '#7a5a3a', { align: 'left' });
-    });
-    rows.forEach((p, i) => {
-      const yy = y + head + i * rh;
-      const known = p.seen || p.state === 'out';
-      c.strokeStyle = 'rgba(180,150,100,0.3)';
-      c.beginPath(); c.moveTo(x + 8 * U, yy - rh / 2); c.lineTo(x + w - 8 * U, yy - rh / 2); c.stroke();
-      // tiny part icon
-      c.save();
-      c.translate(x + 22 * U, yy);
-      const s = Math.min((22 * U) / p.def.w, (22 * U) / p.def.h);
-      c.scale(s, s);
-      c.globalAlpha = this.listOpen * (known ? 1 : 0.35);
-      p.def.draw(c, this.ds(p));
-      c.restore();
-      const name = known ? tr(p.def.name) : t('strangePart');
-      text(c, name, x + 40 * U, yy - 5 * U, 13 * U, known ? '#3b2a1e' : '#a89a86', { align: 'left', maxW: w - 50 * U });
-      let st = '', col = '#3f8a2e';
-      if (!p.dirt && p.broken && !p.fixed && known) { st = (this.jobGlyph(p) ?? '⚡') + ' ' + t('fixIt'); col = '#d0443a'; }
-      else if (p.dirt && known) { st = t('dirty'); col = '#3a7fb0'; }
-      else if (this.phase === 'rebuild' || this.phase === 'done') st = p.state === 'in' ? '✓ ' + t('fitted') : '';
-      else if (p.state === 'out') st = '✓ ' + t('out');
-      text(c, st, x + 40 * U, yy + 8 * U, 11 * U, col, { align: 'left' });
-    });
-    const sy = y + head + rows.length * rh;
-    const sOut = screws.filter((p) => p.state === 'out').length;
-    text(c, `⚙ ${t('screws')}  ${this.phase === 'rebuild' || this.phase === 'done' ? screws.length - sOut : sOut}/${screws.length}`, x + 14 * U, sy, 13 * U, '#3b2a1e', { align: 'left' });
-    c.restore();
-  }
-
   // ---------------- hints ----------------
 
   /**
@@ -1287,12 +1303,13 @@ export class Bench {
       if (!p.dirt || !st) return null;
       // the spot that needs this step most
       const w = worstFor(p.dirt[Math.min(p.side, p.dirt.length - 1)], st.goal);
-      if (!w) return null;
-      const at = this.g3.ok ? this.g3.cleanScreen(p, w.x, w.y)
+      const at = !w ? {x:p.x,y:p.y} : this.g3.ok ? this.g3.cleanScreen(p, w.x, w.y)
         : { x: p.x + w.x * p.sc * p.flipX, y: p.y + w.y * p.sc };
       const msg = t(stepKeys(st).hint);
-      const r = {x:view.W*(.25+.25*(this.rack.indexOf(st.tool)%3)),y:view.H*.845};
-      return { at, grab: r, from: r, to: { x: at.x, y: at.y - 14 * U }, msg };
+      const slot=this.host.tutorial ? p.stepI : this.rack.indexOf(st.tool)%3;
+      const r = {x:this.slotX(slot),y:view.H*.845};
+      // The contact patch is above the finger for both rubbing and spraying.
+      return { at, grab: r, from: r, to: { x: at.x, y: Math.min(view.H*.71,at.y + ABOVE_FINGER * U) }, msg };
     }
     if (this.phase === 'apart') {
       const vis = this.parts.filter((p) => p.state === 'in' && this.visibleOnSide(p) && this.canRemove(p));
@@ -1313,10 +1330,19 @@ export class Bench {
     if (this.phase === 'repair') {
       // any job will do: the topmost broken or dirty part on the mat
       const b = this.parts.filter((p) => p.state === 'out' && ((p.broken && !p.fixed) || p.dirt)).sort((a, q) => q.tz - a.tz)[0];
+      if (b?.dirt && this.host.tutorial) {
+        const from=this.trayPos(b), to=this.focusPos();
+        return {at:to,from,to,dest:to,msg:t('dragDirty')};
+      }
       if (b) { const s = this.trayPos(b); return { at: s, tap: s, msg: t(!b.dirt && b.broken && !b.fixed ? 'tapBroken' : 'tapDirty') }; }
     }
     if (this.phase === 'rebuild') {
       const fit = this.parts.filter((p) => this.showAssemblyGuide(p) && this.canFit(p));
+      const fastener=fit.find(p=>p.def.kind==='screw' && this.visibleOnSide(p));
+      if(this.host.tutorial && fastener && this.dishScrews>0){
+        const at=this.home(fastener);
+        return {at,grab:handle(),from:handle(),to:at,msg:t('fitScrew')};
+      }
       const part = fit.find((p) => p.def.kind !== 'screw');
       if (part) { const s = this.trayPos(part); const h = this.home(part); return { at: s, dest: h, from: s, to: h, msg: t('dragBack') }; }
       const sc = fit.find((p) => p.def.kind === 'screw' && this.visibleOnSide(p));
@@ -1327,25 +1353,63 @@ export class Bench {
   }
 
   drawHints(c: C): void {
-    const wait0 = 1.6;
-    if (this.focus) return;
-    const delayed=this.phase==='rebuild' && this.host.delayedAssembly && this.assemblyWait >= ASSEMBLY_GUIDE_DELAY;
-    const auto = delayed || (this.host.tutorial && this.idle >= wait0);
-    if ((!auto && this.hintT <= 0) || this.drag.kind !== 'none' || this.driver.busy || this.listShown) return;
-    const s = this.suggestion();
-    if (!s) return;
-    const a = Math.max(auto ? Math.min(1, (delayed ? this.assemblyWait-7 : this.idle - wait0) * 3) : 0, Math.min(1, this.hintT * 2));
+    if (this.driver.busy || this.mini || this.repairTransition) return;
+    const drag=this.drag;
+    if (this.host.tutorial && this.phase==='repair' && drag.kind==='part' && drag.from==='tray' && drag.rt?.dirt) {
+      const target=this.focusPos();
+      c.save();
+      c.lineWidth=3*view.U;
+      c.setLineDash([7*view.U,5*view.U]);
+      c.strokeStyle='#fff4b9';
+      c.beginPath();c.arc(target.x,target.y,55*view.U,0,Math.PI*2);c.stroke();
+      c.restore();
+      return;
+    }
+    const apart=this.phase==='apart' && !this.focus;
+    if(!['none','spin','rotateClean'].includes(drag.kind))return;
+    if(this.focus && (!this.focusReady || this.chosen || !this.focus.dirt))return;
+    if(apart && this.rotateCue>0 && !this.hintT){
+      const y=view.H*.44;
+      const from={x:view.W*.07,y},to={x:view.W*.65,y};
+      this.drawTutorial(c,{at:to,from,to,msg:t('spinHint')},2.9-this.rotateCue);
+      return;
+    }
+    const early=this.host.tutorial;
+    const rebuild=this.phase==='rebuild' && !this.focus;
+    const interval=early ? (apart ? this.host.apartGuideInterval??5 : 5) : this.guideDelay;
+    const elapsed=apart ? this.apartWait : rebuild ? this.assemblyWait : this.stalled;
+    const since=early && !apart ? (rebuild ? elapsed : this.idle)-1.6 : elapsed-interval;
+    const cycle=since%interval;
+    const duration=interval===2 ? 1.45 : 2.9;
+    const repeat=!early || apart || !!this.focus;
+    const auto=(early || !!this.host.guideDelay) && since>=0 && (!repeat || cycle<duration);
+    if(!auto && this.hintT<=0)return;
+    if(this.focus && !early){
+      if(auto && this.cleanSideDone && this.focus.dirt?.length===2 && !stepDone(this.focus.dirt[1-this.focus.side],this.step()!)){
+        const {x,y}=this.focus,span=view.W*.24,to={x:x+span,y};
+        this.drawTutorial(c,{at:to,from:{x:x-span,y},to,msg:t('spinHint')},cycle);
+        return;
+      }
+      const page=Math.floor(this.rack.indexOf(this.tool)/3);
+      if(page>=0 && this.rackPage!==page){
+        // Show the right shelf once per cue, without fighting manual paging.
+        if(cycle<.15 || this.hintT>4.35)this.rackPage=page;
+        else return;
+      }
+    }
+    const s=this.suggestion();
+    if(!s)return;
+    const fade=repeat ? Math.min(cycle,duration-cycle) : since;
     c.save();
-    c.globalAlpha = a;
-    // Only the timed assembly cue and the opening tutorials use the moving hand.
-    if (this.host.tutorial || delayed) this.drawTutorial(c, s);
-    else this.drawTarget(c, s);
+    c.globalAlpha*=Math.max(auto ? clamp(fade*5,0,1) : 0, Math.min(1,this.hintT*2));
+    if(early || auto)this.drawTutorial(c,s,auto ? (repeat ? cycle : since) : this.time);
+    else this.drawTarget(c,s);
     c.restore();
   }
 
-  drawTutorial(c: C, s: Hint): void {
+  drawTutorial(c: C, s: Hint, clock: number): void {
     const U = view.U;
-    const ph = (this.time * 0.7) % 1;
+    const ph = (clock * 0.7) % 1;
     if (s.from && s.to) {
       const k = ease.inOutSine(clamp((ph - 0.15) / 0.65, 0, 1));
       const x = s.from.x + (s.to.x - s.from.x) * k, y = s.from.y + (s.to.y - s.from.y) * k;
@@ -1354,11 +1418,15 @@ export class Bench {
       c.lineWidth = 2.5 * U;
       c.beginPath(); c.moveTo(s.from.x, s.from.y); c.lineTo(s.to.x, s.to.y); c.stroke();
       c.setLineDash([]);
-      hand(c, x + 4 * U, y + 4 * U, U * 1.15, ph < 0.15 || ph > 0.8 ? 1 : 0);
-      pill(c, clamp((s.from.x + s.to.x) / 2, 110 * U, view.W - 110 * U), Math.min(s.from.y, s.to.y) - 36 * U, s.msg, 14 * U, 1);
+      hand(c, s.at.x, s.at.y, U, ph < .5 ? 1 : 0);
+      guideFinger(c,x,y,U,ph < .15 || ph > .8 ? 1 : 0);
+      const top=Math.min(s.from.y,s.at.y);
+      const labelY=top < view.H*.22 ? top+58*U : top-42*U;
+      pill(c,view.W/2,labelY,s.msg,14*U,c.globalAlpha);
     } else if (s.tap) {
       const press = s.dbl ? ((ph < 0.1 || (ph > 0.2 && ph < 0.3)) ? 1 : 0) : ph < 0.15 ? 1 : 0;
       hand(c, s.tap.x + 6 * U, s.tap.y + 8 * U, U * 1.15, press);
+      guideFinger(c,s.tap.x,s.tap.y,U,press);
       if (press) {
         c.strokeStyle = 'rgba(255,255,255,0.7)';
         c.lineWidth = 2.5 * U;
@@ -1419,8 +1487,8 @@ export class Bench {
   /** The bulb shows whenever there is a next step to show. */
   bulbOn(): boolean {
     if (this.mini) return this.mini.winT < 0 && !!this.mini.game.hint;
-    if(this.phase==='rebuild' && this.host.delayedAssembly)return !this.listShown && this.parts.some(p=>!p.anim && this.canFit(p));
-    return !this.listShown && this.suggestion() !== null;
+    if(this.phase==='rebuild' && this.host.delayedAssembly)return this.parts.some(p=>!p.anim && this.canFit(p));
+    return this.suggestion() !== null;
   }
 
   useHint(): void {
@@ -1428,17 +1496,20 @@ export class Bench {
     haptic(10);
     if (this.mini) { this.mini.hintT = 4.5; this.mini.idle = 0; return; }
     if (this.focus?.dirt?.length === 2 && this.cleanSideDone) this.turnClean();
-    if(this.focus)this.rackPage=Math.max(0,Math.floor(this.rack.indexOf(this.tool)/3));
+    if(this.focus && !this.host.tutorial)this.rackPage=Math.max(0,Math.floor(this.rack.indexOf(this.tool)/3));
     this.hintT = 4.5;
   }
 
   // ---------------- input ----------------
 
-  hitDevice(x: number, y: number): RT | null {
+  hitDevice(x: number, y: number, lift = false): RT | null {
+    // Side labels locate screw heads, but a bumper can wrap around the
+    // edge. Let the frontmost mesh decide which surface a finger touched.
     const vis = this.parts
-      .filter((p) => p.state === 'in' && !p.anim && this.visibleOnSide(p))
+      .filter((p) => p.state === 'in' && !p.anim && (this.visibleOnSide(p)
+        || (lift && this.g3.ok && p.def.kind !== 'screw')))
       .sort((a, b) => b.def.z - a.def.z);
-    if (this.g3.ok) return this.g3.pick(x, y, vis);
+    if (this.g3.ok) return lift ? this.g3.pickForLift(x, y, vis) : this.g3.pick(x, y, vis);
     const g = mainCtx;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1484,18 +1555,9 @@ export class Bench {
     if (this.mini) { this.mini.down(x, y); return; }
     if (this.repairTransition) return;
     const { W, U } = view;
-    const top = view.top + 12 * U;
-    if (this.listShown) { this.listShown = false; sfx.tap(); return; }
     this.drag = { kind: 'none', sx: x, sy: y, ox: 0, oy: 0, px: x, py: y, moved: false, from: 'device' };
 
-    switch (this.phase) {
-      case 'done': {
-        if (this.doneBtn > 0.9 && Math.abs(x - W / 2) < 80 * U && Math.abs(y - view.H * 0.8) < 32 * U) { this.doneBtnDown = true; sfx.tap(); }
-        else this.startSpin(); // admire the repaired gadget
-        return;
-      }
-    }
-
+    if (this.phase==='done') return;
     if (this.focus) {
       if (this.focus.dirt) {
         const tp = this.toolPos;
@@ -1507,12 +1569,16 @@ export class Bench {
           this.spinRate = 0;
           return;
         }
-        if (x < W*.135 || x > W*.865) {
+        if (!this.host.tutorial && (x < W*.135 || x > W*.865)) {
           this.rackPage=1-this.rackPage;
           sfx.flip();
           return;
         }
-        const slot = Math.round((x/W-.25)*4);
+        const slot = Math.round((x-this.slotX(0))/this.slotWidth());
+        if(this.host.tutorial && slot !== this.focus.stepI){
+          if(this.rack[slot]){stepError(this.slotX(slot),view.H*.8);sfx.error();haptic(18);}
+          return;
+        }
         const choice = this.rack[this.rackPage*3+slot];
         if (!choice) return;
         this.toolSeconds=0;
@@ -1560,7 +1626,7 @@ export class Bench {
     }
 
     // device part
-    const hit = tp ? null : this.hitDevice(x, y);
+    const hit = tp ? null : this.hitDevice(x, y, this.phase === 'apart');
     if (hit && this.phase === 'apart') {
       if (hit.def.kind === 'screw') {
         this.startSpin(() => {
@@ -1654,9 +1720,9 @@ export class Bench {
     if (dr.kind === 'none') return;
     this.idle = 0;
     if (dr.kind === 'rotateClean' && this.focus?.dirt) {
-      this.cleanTargetAngle -= dx * 8 / view.W;
+      this.cleanTargetAngle -= dx * 5.6 / view.W;
       if (!this.g3.ok && this.focus.dirt.length === 1) this.cleanTargetAngle = clamp(this.cleanTargetAngle, -.98, .98);
-      this.cleanTargetPitch = clamp(this.cleanTargetPitch + dy * 5 / view.H, -.85, 1.38);
+      this.cleanTargetPitch = clamp(this.cleanTargetPitch + dy * 3.5 / view.H, -.85, 1.38);
       return;
     }
     if (dr.kind === 'part' && dr.rt) {
@@ -1668,6 +1734,7 @@ export class Bench {
       if (this.driver.busy) return;
       // sideways turns it on the mat; up/down tips it to show the sides and the bottom
       cancelTag('pose');
+      this.rotateCue=0;
       this.g3.turn(dx, dy);
       this.spinAt = this.time;
       this.spinDx += dx;
@@ -1694,18 +1761,20 @@ export class Bench {
     const dr = this.drag;
     if (dr.kind === 'part' && dr.rt && dr.tx !== undefined && dr.ty !== undefined) { dr.rt.x = dr.tx; dr.rt.y = dr.ty; }
     const U = view.U;
-    if (this.doneBtnDown) {
-      this.doneBtnDown = false;
-      if (Math.abs(x - view.W / 2) < 80 * U && Math.abs(y - view.H * 0.8) < 36 * U) this.complete();
-      return;
-    }
     if (dr.kind === 'part' && dr.rt) {
       cancelTag('grab');
       const p = dr.rt;
       if (dr.from === 'device') {
-        const h = this.home(p);
-        if (dist(p.x, p.y, h.x, h.y) > 34 * U) this.removePart(p);
+        // Measure the finger stroke, even when the last move and release
+        // arrive in one frame. A narrow clip needs only a short pull.
+        const shortEdge = Math.min(p.def.w, p.def.h) * this.fittedScale;
+        const maxPull = p.def.mat === 'pcb' || p.def.carrier ? 17 : 34;
+        const pull = clamp(shortEdge * .35, 12 * U, maxPull * U);
+        if (dist(x, y, dr.sx, dr.sy) >= pull) this.removePart(p);
         else this.returnHome(p);
+      } else if (dr.moved && this.phase==='repair' && p.dirt && y < view.H*.54) {
+        // A lift out of the tray starts cleaning without snapping back to the slot.
+        this.openClean(p,true);
       } else if (!dr.moved) {
         // a tap: settle back and do the part's job
         const s = this.trayPos(p);
@@ -1795,6 +1864,8 @@ export class Bench {
   }
 
   removePart(p: RT): void {
+    this.rotateCue=0;
+    this.apartWait = 0;
     p.state = 'out';
     p.spot = null;
     p.seen = true;
@@ -1983,6 +2054,7 @@ export class Bench {
         haptic(14);
 
         if (out) {
+          this.apartWait = 0;
           p.state = 'out';
           p.seen = true;
           this.flyScrew({ x: d.x, y: d.y }, this.dishPos(), true, () => {
@@ -1993,6 +2065,11 @@ export class Bench {
           this.resetAssemblyGuide();
           sfx.clink();
           emit('spark', d.x, d.y, 3, { color: ['#fff', '#ffe3a6'], speed: 70 * view.U, size: 3 * view.U, life: 0.33 });
+        }
+        if(out && this.host.apartGuideInterval===2 && !this.rotationTaught &&
+          !this.parts.some(q=>q.def.kind==='screw' && this.canRemove(q))){
+          this.rotationTaught=true;
+          this.rotateCue=2.9;
         }
         this.assemblyHeart(true,d.x+18*view.U,d.y-16*view.U);
         tween(d, { stand: 0 }, 0.12, ease.smooth, () => {
@@ -2050,6 +2127,7 @@ export class Bench {
             drawIron:this.g3.ok?this.g3.drawIron?.bind(this.g3):undefined,
             title: t('traceTitle', tr(p.def.name).toLowerCase()),
             tutorial: this.host.tutorial,
+            guideDelay: this.host.guideDelay,
             onWin: () => {
               wait(0.05, () => {
                 if (next) { start(next); return; }
@@ -2070,11 +2148,13 @@ export class Bench {
     });
   }
 
-  openClean(p: RT): void {
+  openClean(p: RT, lifted=false): void {
     const f = this.focusPos();
-    const s = this.trayPos(p);
+    if(!lifted){
+      const s = this.trayPos(p);
+      p.x = s.x; p.y = s.y; p.sc = this.traySc(p); p.rot = s.rot;
+    }
     p.anim = true;
-    p.x = s.x; p.y = s.y; p.sc = this.traySc(p); p.rot = s.rot;
     this.focusReady = false;
     this.spinRate = 0;
     this.cleanAngle = this.cleanPitch = this.cleanTargetAngle = this.cleanTargetPitch = 0;
@@ -2173,6 +2253,8 @@ export class Bench {
 
   /** Resolve the current goal without selecting a tool for the player. */
   beginStep(p: RT): void {
+    this.stalled=this.bestCoverage=0;
+    this.idle=0;
     const steps = p.recipes![Math.min(p.side, p.recipes!.length - 1)];
     while (p.stepI < steps.length && steps[p.stepI].goal instanceof Array && p.dirt!.every(f => stepDone(f, steps[p.stepI]))) p.stepI++;
     const st = steps[p.stepI];
@@ -2238,7 +2320,7 @@ export class Bench {
     this.lastRub = { x: lx, y: ly };
     const ldx = lx - prev.x, ldy = ly - prev.y;
     const n = Math.max(1, Math.min(6, Math.ceil(Math.hypot(ldx, ldy) / (R * 0.45))));
-    const got = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
+    const got = { loose: 0, dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
     for (let i = 1; i <= n; i++) {
       const k = i / n - 1;
       const g = apply(face, st.act, lx + ldx * k, ly + ldy * k, ldx, ldy, moved / 10 / n, R, this.scrubR);
@@ -2255,8 +2337,9 @@ export class Bench {
     // what comes off shows what the tool is doing
     if (st.act === 'brush' && got.dust > 0.002 && Math.random() < 0.7) {
       emit('dust', cx + (Math.random() - 0.5) * 44 * U, cy + 4 * U, 2 + Math.floor(Math.random() * 2), {
-        color: ['rgba(176,166,146,0.85)', 'rgba(140,130,114,0.8)', 'rgba(205,198,182,0.75)'],
-        speed: 55, size: (3 + Math.random() * 3) * U, life: 0.9, dir: -Math.PI / 2 + (Math.random() - 0.5) * 0.8, spread: 1.6, g: -30,
+        color: ['#7c5334', '#b18453', '#5b402b'],
+        speed: 64*U, size: (1.5 + Math.random() * 2) * U, life: .44,
+        dir: Math.atan2(dy,dx), spread: 1.1, g: 145*U,
       });
     }
     if (st.act === 'scrub') {
@@ -2298,6 +2381,19 @@ export class Bench {
     }
     const onPart = this.withinFace(p,lx,ly);
     const R = ((st.act === 'dry' || st.act === 'mist' ? 40 : st.act === 'air' ? 26 : 32) * U) / p.sc;
+    const air = st.act === 'air';
+    const puff = .5 + .5 * Math.sin(this.time * 19);
+    let lifted = 0;
+    if (air && onPart) {
+      // Project the jet into the rotating face. A squeeze sweeps a fan
+      // beyond the aim point, not a round eraser under the finger.
+      const end = this.cleanPoint(p, cx + Math.cos(dir)*10*U, cy + Math.sin(dir)*10*U);
+      const dx = end.x - lx, dy = end.y - ly;
+      const stable = Math.hypot(dx,dy) < R * 1.6;
+      lifted = apply(p.dirt[p.side], 'air', lx, ly, stable ? dx : Math.cos(dir)*(p.side?-1:1),
+        stable ? dy : Math.sin(dir), dt*60*(.65+.7*puff), R*1.34, this.scrubR).loose;
+      p.dirtVer++;
+    }
     // A fixed stream per second, even on a slower phone. The actual work
     // below only depends on the time held on the part.
     const hz = st.act === 'rinse' ? 50 : st.act === 'foam' || st.act === 'mist' ? 40 : 25;
@@ -2319,11 +2415,14 @@ export class Bench {
           if (onPart) emit('steam', cx + (Math.random() - 0.5) * 30 * U, cy, 1, { dir: -Math.PI / 2, spread: 0.8, speed: 40 * U, size: 9 * U, life: 0.9, color: 'rgba(255,255,255,0.55)' });
           break;
         case 'air':
-          if (onPart) emit('dust', cx, cy, 2, { dir, spread: 1.0, speed: 110 * U, size: 4 * U, life: 0.6, color: ['rgba(176,166,146,0.8)', 'rgba(205,198,182,0.7)'] });
+          if (lifted > .002) emit('dust', cx, cy, 2 + Math.round(puff*2), {
+            dir, spread: .75, speed: (230+170*puff)*U, size: (2+Math.random()*3)*U,
+            life: .54, g: -45*U, color: ['#fff9e5','#d6d0c7','#b1b9c1'] });
           break;
       }
     }
     sfx.clean(st.act, cx / view.W);
+    if (air) return;
     if (!onPart) {if(this.rimChanged)p.dirtVer++;return;}
     apply(p.dirt[p.side], st.act, lx, ly, 0, 0, dt * 60, R, this.scrubR);
     p.dirtVer++;

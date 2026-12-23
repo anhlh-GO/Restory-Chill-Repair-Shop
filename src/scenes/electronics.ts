@@ -1,3 +1,4 @@
+import { guideFinger } from '../core/draw';
 import {lang} from '../core/i18n';
 import {ui} from '../core/restoryText';
 import { type C, dist, rrc, text } from '../core/draw';
@@ -145,7 +146,7 @@ function wirecut(spec: Order): Game {
       });
     },
     hint(c, b, t) {
-      if (step < order.length) onBoard(c, b, () => ring(c, 108, y(target()), 18 + Math.sin(t * 6) * 2, mint));
+      if (step < order.length) onBoard(c, b, () => {ring(c, 108, y(target()), 18 + Math.sin(t * 6) * 2, mint);guideFinger(c,108,y(target()),1,t%1<.3?1:0);});
     },
   };
 }
@@ -309,6 +310,8 @@ function populate(spec: Order): Game {
         ring(c, p.home, 99, 29 + Math.sin(t * 5), gold);
         if (!fits(p)) text(c, '↻', p.home, 99, 27, '#fff');
         else ring(c, p.x, p.y, 36, mint);
+        const k=fits(p)?t*.65%1:0;
+        guideFinger(c,p.home+(p.x-p.home)*k,99+(p.y-99)*k,1,t%1<.2?1:0);
       });
     },
   };

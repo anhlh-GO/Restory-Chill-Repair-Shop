@@ -4,7 +4,7 @@
 
 import type { AsmrSpec } from '../content/story';
 import type { Game, Board } from './minigames';
-import { type C, rrc, rr, text, shade, rgba, mix, rng, dist, clamp, hand, pill, sparkleShape } from '../core/draw';
+import { type C, rrc, rr, text, shade, rgba, mix, rng, dist, clamp, guideFinger as hand, pill, sparkleShape } from '../core/draw';
 import { view } from '../core/view';
 import { follow } from '../core/tween';
 import { sfx, haptic } from '../core/audio';

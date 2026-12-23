@@ -136,7 +136,7 @@ const plate: PartDef = {
 // ---------------- lid: enamel dome, chrome rim, tall knob, thermometer ----------------
 
 const LR = 58;
-const HINGE = { x: OX - 62, y: 0 };
+const HINGE = { x: OX - 55, y: 0 };
 const LID: Pts = (() => {
   const pts: [number, number][] = ellPts(0, 0, LR, LR, 72).filter(([x, y]) => !(x < -50 && Math.abs(y) < 16));
   pts.push(...rrPts(-62, 0, 20, 28, 7).filter(([x]) => x < -54));
@@ -162,7 +162,7 @@ const lid: PartDef = {
     chromeRing(c, LR - 6, LR);
     const hg = c.createLinearGradient(0, -14, 0, 14);
     hg.addColorStop(0, '#9aa0a8'); hg.addColorStop(0.35, '#ffffff'); hg.addColorStop(1, '#7d838c');
-    c.fillStyle = hg; c.beginPath(); rrc(c, -62, 0, 18, 26, 6); c.fill();
+    c.fillStyle = hg; c.beginPath(); rrc(c, -58, 0, 25, 26, 6); c.fill();
     // steam vent slots toward the spout
     for (let i = 0; i < 5; i++) {
       c.fillStyle = shade(ENAMEL, -0.55); c.beginPath(); rrc(c, 38, -12 + i * 6, 11, 2.8, 1.4); c.fill();

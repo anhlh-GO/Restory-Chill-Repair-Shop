@@ -137,8 +137,16 @@ body {
   padding-left: 3cqw;
 }
 #journal .time-icon {
-  background: url('../assets/hourglass.svg') center / contain no-repeat;
-  transform: rotate(12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 .48cqw .28cqw #4323138c);
+}
+#journal .time-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#journal .time-icon.low-sand [data-heap] {
+  fill: #ff9e24;
 }
 #journal .hud .task-title {
   color: #fffaf0;
@@ -819,4 +827,15 @@ body {
   25% {transform:translateY(-1cqh) scale(1.2);opacity:1}
   65% {transform:translateY(-2cqh) scale(1);opacity:1}
   to {transform:translateY(-4cqh) scale(.85);opacity:0}
+}
+
+#journal .supply-guide {
+  position:absolute;
+  left:0;
+  top:0;
+  width:12%;
+  height:auto;
+  pointer-events:none;
+  transform-origin:25% 6%;
+  z-index:95;
 }

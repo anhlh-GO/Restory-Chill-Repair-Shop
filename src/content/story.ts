@@ -2,7 +2,7 @@
 import {fitFault,type Fault} from './faults';
 import { tuneEarly } from './service-parts';
 import { finishDevice } from './finishing';
-import { refit } from './refit';
+import { refit, coverFasteners } from './refit';
 import { advancedJobs } from './advanced';
 import { drillMounts, type DeviceDef } from './device';
 import type { Look, Pose, Expr } from './characters';
@@ -438,4 +438,5 @@ LEVELS.forEach((level,index)=>{
   finishDevice(level.device);
   for (const part of level.device.parts) part.appliance = level.device.id;
   drillMounts(level.device);
+  coverFasteners(level.device.parts);
 });

@@ -129,6 +129,7 @@ Function(
   'require',
   mod,
 )(exp, (n) =>
+  n === '../scenes/grime' ? load('src/scenes/grime.ts') :
   n === './toolContact' ? load('src/three/toolContact.ts') :
   n === './models' ? { computeStacks } :
   n === './handTools' ? { handTool } :
@@ -161,7 +162,8 @@ Function(
     module: ts.ModuleKind.CommonJS,
   }),
 )(bmodule, (n) =>
-  n === './clean' ? load('src/scenes/clean.ts') : n === '../core/fx'
+  n === '../core/tween' ? {...load('src/core/tween.ts'),cancelTag:fake,wait:fake} :
+  n === '../core/audio' ? {sfx:{stopDevice:fake,fanfare:fake},haptic:fake} : n === './clean' ? load('src/scenes/clean.ts') : n === '../core/fx'
     ? { stepHeart: () => hearts++ }
     : n === '../core/view'
       ? { view: size }
@@ -169,6 +171,37 @@ Function(
         ? load('src/core/draw.ts')
         : {},
 );
+// Final assembly should go straight to one win, even after a pause or a tap.
+{
+  const previous=size.over;
+  size.over=175;
+  for(const zoom of [.8,1,1.5]){
+    let wins=0;
+    const bench=Object.create(bmodule.Bench.prototype);
+    Object.assign(bench,{phase:'rebuild',deviceZoom:zoom,powerTime:0,drag:{kind:'none'},
+      g3:{ok:true,resetPose:fake},interruptInput:fake,host:{onComplete:()=>wins++}});
+    bench.advance();
+    assert.equal(bench.phase,'done');
+    bench.down(size.W/2,size.H*.8);
+    assert.equal(bench.drag.kind,'none');
+    bench.updateReveal(.8);
+    assert.equal(bench.center.y,(size.H-size.over)/2);
+    assert.equal(bench.deviceZoom,1.14);
+    assert(bench.revealTurn>.29);
+    bench.updateReveal(0);
+    assert.equal(bench.powerTime,.8);
+    bench.updateReveal(1.45);
+    assert(bench.revealTurn<-.29);
+    bench.updateReveal(.74);
+    assert.equal(wins,0);
+    bench.updateReveal(.02);
+    bench.updateReveal(1);
+    assert.equal(wins,1);
+    assert(Math.abs(bench.revealTurn)<1e-6);
+  }
+  size.over=previous;
+  console.log('PASS centered 3s reveal, zoom limits, pause, tap and single win');
+}
 Object.assign(g, {
   deviceBounds: new THREE.Box3(),
   deviceHalf: new THREE.Vector3(),
@@ -208,12 +241,57 @@ let turns=0;
   assert.equal(hit,heads[1]); // finger on head rather than the offset tip
   console.log('PASS screwdriver sweep, blocked neighbour, miss and direct drop');
 }
+// The first two levels guide a moving player without mistaking a spin for progress.
+{
+  const guide=Object.create(bmodule.Bench.prototype);
+  let shown=0;
+  Object.assign(guide,{
+    phase:'apart',host:{tutorial:true},drag:{kind:'spin'},driver:{busy:false},
+    idle:0,hintT:0,suggestion:()=>({}),drawTutorial:()=>shown++,
+  });
+  for(const [seconds,expected] of [[4.99,0],[5.1,1],[8.5,1],[10.1,2]]){
+    guide.apartWait=seconds;
+    guide.drawHints(fakeCtx);
+    assert.equal(shown,expected);
+  }
+  guide.host.apartGuideInterval=2;
+  shown=0;
+  for(const [seconds,expected] of [[1.99,0],[2.1,1],[3.6,1],[4.1,2]]){
+    guide.apartWait=seconds;
+    guide.drawHints(fakeCtx);
+    assert.equal(shown,expected);
+  }
+  guide.host.tutorial=false;
+  guide.drawHints(fakeCtx);
+  assert.equal(shown,2);
+  for(const delay of [10,15,20]){
+    guide.host.guideDelay=delay;
+    for(const phase of ['apart','repair','rebuild']){
+      guide.phase=phase;
+      for(const elapsed of [delay-.1,delay+.1,delay+4,2*delay+.1]){
+        guide.stalled=guide.apartWait=guide.assemblyWait=elapsed;
+        const before=shown;
+        guide.drawHints(fakeCtx);
+        assert.equal(shown-before,Number(elapsed>=delay && elapsed%delay<3));
+      }
+    }
+  }
+  const recipe=['blower','brush','blower','cloth'].map(tool=>({tool}));
+  guide.host.tutorial=true;
+  guide.shuffleRack({side:0,recipes:[recipe]});
+  assert.deepEqual(guide.rack,recipe.map(step=>step.tool));
+  for(let i=1;i<recipe.length;i++)assert(guide.slotX(i)>guide.slotX(i-1));
+  guide.host.tutorial=false;
+  guide.shuffleRack({side:0,recipes:[recipe]});
+  assert.equal(new Set(guide.rack).size,6);
+  console.log('PASS rotating tutorial cadence, ordered repeat slots and regular rack');
+}
 // The lower meter belongs to the active tool, independent of recipe length.
 {
   const meter=Object.create(bmodule.Bench.prototype);
   const goal={goal:['dust'],tool:'brush',act:'brush'};
   const focus={dirt:[{left:{dust:1}}],recipes:[[goal,goal,goal]],stepI:1,side:0};
-  Object.assign(meter,{focus,toolPos:{},rack:[],time:1,showStepDoneUntil:0});
+  Object.assign(meter,{focus,host:{tutorial:false},toolPos:{},rack:[],time:1,showStepDoneUntil:0});
   const labels=[];
   const ctx=new Proxy({fillText:s=>labels.push(s)},{get:(o,k)=>o[k]??(()=>fakeCtx)});
   meter.beginStep(focus);
@@ -254,7 +332,7 @@ cam.updateMatrixWorld();
 // A raised key under just one edge of the pad must lift it immediately.
 // Use the actual hand models, and rotate the workpiece under the pointer.
 {
-  const p={def:{id:'test'},side:0,sc:1,dirt:[{grid:{foam:[]}},{grid:{foam:[]}}]};
+  const p={def:{id:'test'},side:0,sc:1,dirt:[0,1].map(()=>({left:{loose:0},x0:-68,y0:-45,w:136,h:90,grid:{loose:[],dust:[],foam:[],grime:[],prints:[],water:[]}}))};
   const group=new THREE.Group();
   const shell=new THREE.Mesh(new THREE.BoxGeometry(136,14,90));
   const key=new THREE.Mesh(new THREE.BoxGeometry(8,22,10));
@@ -327,6 +405,81 @@ const samplePad = makeSponge();
 const sampleBounds = new THREE.Box3().setFromObject(samplePad,true);
 const towardsCamera = new THREE.Vector3(.15,1,.43).normalize();
 let contacts=0;
+// Remove only the prerequisites of each target. A fixed walkthrough can
+// accidentally hide a blocked grip by taking an unrelated part out first.
+let independent = 0, recessed = 0, roundCells = 0;
+function checkAccess(device) {
+  const by = id => bench.parts.find(p => p.def.id === id);
+  const reset = () => { for (const q of bench.parts) q.state = 'in'; };
+  function expose(p) {
+    for (const q of bench.blockers(p)) {
+      q.state = 'out';
+      expose(q);
+    }
+  }
+  for (const face of device.hasBack ? [0, Math.PI] : [0]) {
+    g.orient.setFromEuler(new THREE.Euler(.5, 0, face));
+    g.syncDevice();
+    for (const p of bench.parts) {
+      if (!bench.visibleOnSide(p) || !p.def.z) continue;
+      reset();
+      expose(p);
+      const pool = bench.parts.filter(q => q.state === 'in' && bench.visibleOnSide(q));
+      const pt = g.grip(p, pool);
+      const label = device.id + '/' + p.def.id;
+      assert(pt, label + ' unreachable with just its own blockers removed');
+      assert.equal(bench.hitDevice(pt.x, pt.y, true)?.def.id, p.def.id, label);
+      independent++;
+    }
+  }
+  reset();
+  if (device.id === 'gamepad') {
+    const contact = by('kit_touchpad');
+    assert(!bench.canRemove(contact));
+    expose(by('bottom'));
+    by('bottom').state = 'out';
+    for (const id of ['kit_touchpad','g5','cable','rumbleL','rumbleR','shoulderL','shoulderR'])
+      assert(bench.canRemove(by(id)), id);
+    // Both shoulder lips are reachable from the back without flipping.
+    for (const id of ['shoulderL', 'shoulderR']) {
+      const shoulder = by(id);
+      const pool = bench.parts.filter(p => p.state === 'in');
+      const point = g.grip(shoulder, pool);
+      assert(point && bench.hitDevice(point.x, point.y, true) === shoulder, id + ' rear lip');
+    }
+    const pos = g.homeScreen(contact);
+    const off = pos.y + contact.def.h * bench.k / 2 + 5;
+    assert.notEqual(bench.hitDevice(pos.x, off)?.def.id, 'kit_touchpad');
+    assert.equal(bench.hitDevice(pos.x, off, true)?.def.id, 'kit_touchpad');
+    const drag = Object.create(bmodule.Bench.prototype);
+    let lifted;
+    Object.assign(drag, { g3: g, removePart: p => { lifted = p; }, returnHome: () => { lifted = null; } });
+    for (const stroke of [4, 18]) {
+      // Some devices coalesce the move into pointer-up.
+      drag.drag = { kind: 'part', from: 'device', rt: contact, sx: pos.x, sy: off };
+      drag.up(pos.x + stroke * size.U, off);
+      assert(lifted === (stroke === 4 ? null : contact), 'contact pull ' + stroke);
+    }
+    for (const id of ['cable','kit_touchpad','g5']) {
+      assert(!bench.canRemove(by('board')));
+      by(id).state = 'out';
+    }
+    assert(bench.canRemove(by('board')));
+    reset();
+  }
+  if (device.id === 'handheld') {
+    assert(bench.canRemove(by('cart')) && bench.canRemove(by('sd')));
+    assert(!bench.canRemove(by('battery')));
+    const cells = g.stack(by('battery'));
+    assert(cells.elev < g.stack(by('back')).top && cells.top < g.stack(by('door')).elev);
+    assert.equal(g.models.get(by('battery')).frontMesh.geometry.userData.cells, 4);
+    expose(by('back'));
+    by('back').state = 'out';
+    assert(bench.canRemove(by('kit_hinge')) && bench.canRemove(by('b1')) && bench.canRemove(by('b2')));
+    assert(!bench.canRemove(by('board')));
+    reset();
+  }
+}
 let runs = 0,
   minScale = 1,
   limit = 0;
@@ -341,6 +494,28 @@ for (const level of LEVELS) {
   g.models = new Map();
   for (const p of bench.parts) {
     const m = new PartModel(p.def, g.stack(p).thick, device.hasBack && p.def.z === 0);
+    const geo = m.frontMesh?.geometry;
+    if (geo?.userData.recess) {
+      const { position } = geo.attributes;
+      const group = geo.groups[1];
+      let depth = 0;
+      for (let i = group.start; i < group.start + geo.userData.undersideCount; i++)
+        depth = Math.max(depth, position.getY(geo.index.getX(i)));
+      assert(depth > .1, device.id + '/' + p.def.id + ' flat interior');
+      recessed++;
+    }
+    if (p.def.cells) {
+      const count = p.def.cells.count;
+      assert.equal(geo.userData.cells, count);
+      const centre = count === 1 ? 0 : p.def.h / count / 2;
+      const crest = m.surface.heightAt(0, centre);
+      assert(crest > m.thick * .9);
+      if (count > 1) assert.equal(m.surface.heightAt(0, 0), 0, 'gap between cans');
+      const rays = new THREE.Raycaster(new THREE.Vector3(0,100,centre),new THREE.Vector3(0,-1,0));
+      const hit = rays.intersectObject(m.frontMesh)[0];
+      assert(hit && Math.abs(hit.point.y - crest) < .1, device.id + ' curved cell body');
+      roundCells += count;
+    }
     if (level.dirty.includes(p.def.id)) {
       for(const angle of [0,1.3,Math.PI]){
         m.group.rotation.set(.22,.11,angle);
@@ -381,6 +556,13 @@ for (const level of LEVELS) {
       bench.focus = p;
       p.dirt = [{}, {}];
       p.dirtVer = 1;
+      const layer = new Float32Array(400).fill(.5);
+      const grid = {loose:layer,dust:layer,foam:layer,prints:layer,water:layer,grime:layer};
+      for(const side of p.dirt) Object.assign(side,{grid,x0:-250,y0:-250,w:500,h:500});
+      bench.prepareRim(p, {act:'air'});
+      g.paintRim(m,'air');
+      p.dirtVer++;
+      g.paintRim(m,'brush');
       bench.prepareRim(p, { act: 'foam' });
       for (const pt of bench.rim) pt.amount = 1;
       g.paintRim(m, 'foam');
@@ -446,6 +628,7 @@ for (const level of LEVELS) {
     bench.deviceZoom = 1;
     bench.phase='apart';
     bench.driver={busy:false};
+    if (H === 499 && !opening) checkAccess(device);
     let disassembled = [];
     while (bench.countIn()) {
       let removed = 0;
@@ -490,11 +673,13 @@ for (const level of LEVELS) {
     }
     bench.phase='rebuild';
     bench.driver={busy:false};
-    bench.host.delayedAssembly=LEVELS.indexOf(level)>=4;
+    const index=LEVELS.indexOf(level);
+    bench.host.delayedAssembly=index>=2;
+    bench.host.guideDelay=index<5?10:index<14?15:20;
     bench.resetAssemblyGuide();
     for (const p of disassembled.reverse()) {
       assert(bench.canFit(p));
-      bench.updateAssemblyGuide(14.99);
+      bench.updateAssemblyGuide(bench.host.guideDelay-.01);
       if (bench.host.delayedAssembly) {
         assert(!bench.parts.some(q=>bench.showAssemblyGuide(q)));
         bench.updateAssemblyGuide(.01);
@@ -515,6 +700,7 @@ if (!process.argv[2])
     runs,
     LEVELS.reduce((n, l) => n + l.device.parts.length * (l.device.id==='headphones'?6:3), 0),
   );
+console.log('PASS independent grip points', independent, 'recesses', recessed, 'cylindrical cells', roundCells);
 console.log('PASS driver locks and axial turns',turns);
 console.log('PASS raycast removal and reverse assembly', runs, 'coated meshes', rimCount, 'bores', holes);
 

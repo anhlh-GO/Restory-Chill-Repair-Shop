@@ -1,5 +1,6 @@
+import { installHourglass } from './hourglass';
 import { fitJournalText } from './textFit';
-import { lang, setLang, tr } from '../core/i18n';
+import { lang, setLang, tr, t } from '../core/i18n';
 import { ui, wording, updateLocale } from '../core/restoryText';
 import {driverByName,driverFor,drivers} from '../content/drivers';
 import {presentSheet,dismissSheet,turnLeaf,swipeBook} from './journalMotion';
@@ -10,7 +11,6 @@ import { supplySprites } from './supplyArt';
 import { sticker } from './stickers';
 import { LEVELS, CHAPTER1 } from '../content/story';
 import { loadCollection } from './collection';
-import { turntable } from '../three/showcase3d';
 import { schedule } from '../content/pacing';
 import { supplyOrder, type Supply } from '../content/supplies';
 import { audioSettings, haptic, sfx, unlockAudio } from '../core/audio';
@@ -27,6 +27,7 @@ type Host = {
   lost: Action;
 };
 const key = 'restory_journal_v1';
+const reviveCost = 250;
 const freeCoinDelay = 30 * 60 * 1000;
 const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, freeCoinsAt: 0 });
 const timers=schedule(LEVELS);
@@ -98,6 +99,7 @@ export class Journal {
   private order: Supply[] = [];
   supplyCost = 0;
   private seconds = timers[0].seconds;
+  private sandCapacity = this.seconds;
   private elapsed = 0;
   private revives = 0;
   get stars() {
@@ -208,6 +210,8 @@ export class Journal {
   }
   private sheet(id: number, modal = false) {
     cancelButtons(this.root);
+    if(!modal)this.resetSupplyGuide();
+    else this.root.querySelector('.supply-guide')?.remove();
     if(modal && !this.layers.length)this.bench?.interruptInput?.();
     if (!modal) {
       this.cancelStockDrag?.();
@@ -413,7 +417,7 @@ export class Journal {
     this.index = index;
     this.quest = false;
     this.bench = null;
-    this.seconds = timers[index].seconds;
+    this.seconds = this.sandCapacity = timers[index].seconds;
     this.elapsed = 0;
     this.revives = 0;
     this.turning = false;
@@ -878,6 +882,7 @@ export class Journal {
   }
   private addSeconds(amount: number) {
     // Credit immediately even if the HUD is replaced during the flight.
+    this.sandCapacity = this.seconds <= 0 ? amount : Math.max(this.sandCapacity, this.seconds + amount);
     this.seconds += amount;
     const timer = this.root.querySelector<HTMLElement>('.clock');
     if (!timer || !timer.animate) return;
@@ -1096,7 +1101,7 @@ export class Journal {
     this.refresh = () => {
       refreshHud();
       updateLightGuide(this.elapsed);
-      zoom.hidden = !!(bench.mini || bench.listShown || bench.phase === 'done');
+      zoom.hidden = !!(bench.mini || bench.phase === 'done');
       const pct = Math.round(bench.zoomTarget * 100);
       if (slider.value !== String(pct)) slider.value = String(pct);
       if (reset.textContent !== pct + '%') {
@@ -1110,24 +1115,92 @@ export class Journal {
     };
     this.refresh();
   }
+  private checklist(bench:Bench) {
+    // A modal takes a snapshot and pauses both the clock and bench input.
+    const sheet = this.sheet(-1,true);
+    sheet.classList.add('parts-checklist');
+    const close = () => {
+      if (this.layers.at(-1) !== sheet) return;
+      this.pop();
+      this.root.querySelector<HTMLElement>('.checklist-key')?.focus({preventScroll:true});
+    };
+    sheet.onclick = e => { if(e.target === sheet) close(); };
+    sheet.onkeydown = e => { if(e.key === 'Escape') close(); };
+    const panel = box(sheet,[7,12,86,76],'check-paper');
+    const title = wording('Phiếu sửa đồ','Repair checklist');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label',title);
+    const label = (parent:HTMLElement,style:string,value:string) => {
+      const node=document.createElement('span');
+      node.className=style;
+      node.textContent=value;
+      parent.append(node);
+      return node;
+    };
+    label(panel,'check-heading',title);
+    const phases = label(panel,'check-phases','');
+    const fitting = bench.phase === 'rebuild' || bench.phase === 'done';
+    const active = bench.phase === 'apart' ? 0 : fitting ? 2 : 1;
+    [t('takeApart'),t('repairClean'),t('rebuild')].forEach((name,i)=>{
+      const item=label(phases,i<active?'complete':i===active?'current':'',name);
+      if(i===active)item.setAttribute('aria-current','step');
+    });
+    const rows=document.createElement('div');
+    rows.className='check-rows';
+    rows.tabIndex=0;
+    panel.append(rows);
+    const screws=bench.parts.filter(p=>p.def.kind==='screw');
+    for(const p of bench.parts){
+      if(p.def.kind==='screw')continue;
+      const out=p.state==='out';
+      const known=out || p.seen;
+      const row=label(rows,'check-row','');
+      const icon=document.createElement('canvas');
+      icon.width=icon.height=112;
+      row.append(icon);
+      const c=icon.getContext('2d');
+      if(c){
+        const scale=94/Math.max(p.def.w,p.def.h);
+        c.translate(56,56);c.scale(scale,scale);
+        p.def.draw(c,bench.ds(p));
+      }
+      if(!known)row.classList.add('unseen');
+      label(row,'check-name',known?tr(p.def.name):t('strangePart'));
+      const [state,status] = !known ? ['pending','?']
+        : fitting ? out ? ['pending',wording('Chờ lắp','To fit')] : ['complete',t('fitted')]
+        : p.dirt ? ['dirty',t('dirty')]
+        : p.broken && !p.fixed ? ['fault',t('fixIt')]
+        : out ? ['complete',p.fixed || p.polished ? wording('Đã xong','Done') : t('out')]
+        : ['pending',wording('Chưa tháo','In place')];
+      label(row,'check-state '+state,status);
+    }
+    const count=screws.filter(p=>p.state===(fitting?'in':'out')).length;
+    label(panel,'check-footer',t('screws')+' · '+(fitting?t('fitted'):t('out'))+'  '+count+'/'+screws.length);
+    const exit=box(panel,[85,1,13,8],'check-close','Đóng',close);
+    exit.focus({preventScroll:true});
+  }
   private controls(el: HTMLElement) {
     const repair = !!this.bench,
       receipt = this.screen === 17,
       cashier = this.screen === 16;
     const timer=box(el,[7,3,21,4.6],'meter clock');
-    box(el, [2, 2, 10, 6.5], 'time-icon');
+    const sand = installHourglass(box(el, [1.5, 1.85, 9, 6.9], 'time-icon'));
     if(!repair){
       const title=box(el,[6,9,88,6],'task-title white',receipt?'Kiểm tra hóa đơn':cashier?'Đặt từng món lên bàn':'Kéo đồ trên phiếu vào giỏ');
       title.dataset.step=receipt?'3/3':cashier?'2/3':'1/3';
     }
     const progress = meter(el, [31,3,48,4.6]);
-    const task = repair
-      ? box(el, [9, 9, 82, 5.8], 'task-title', 'Danh sách', () => {
-          const b = this.bench!;
-          if (!b.mini) b.listShown = !b.listShown;
-          else this.toast(tr(LEVELS[this.index].device.name));
-        })
-      : null;
+    const showList = () => {
+      const b = this.bench;
+      if (b && !b.mini && b.phase !== 'done' && !this.blocking) this.checklist(b);
+    };
+    const task = repair ? box(el,[3,9,81,5.8],'task-title','Danh sách',showList) : null;
+    const listKey = repair ? box(el,[85,9,12,5.8],'checklist-key','Danh sách',showList) : null;
+    if (listKey) {
+      press(listKey,'sky-square','','checklist');
+      listKey.setAttribute('aria-haspopup','dialog');
+    }
     box(el, [85, 2, 12, 6.7], 'pause-key', 'Tạm dừng', () => this.pause());
     const syncBoosters: Action[] = [];
     if (repair) {
@@ -1153,6 +1226,7 @@ export class Journal {
     let old = -1;
     this.refresh = () => {
       for (const sync of syncBoosters) sync();
+      sand(this.seconds, this.sandCapacity, this.elapsed);
       const time = clock(Math.ceil(this.seconds));
       if (timer.textContent !== time) {
         timer.textContent = time;
@@ -1160,6 +1234,12 @@ export class Journal {
       }
       if (task && this.bench) {
         const b = this.bench;
+        const hideList = !!b.mini || b.phase === 'done';
+        if (listKey && listKey.hidden !== hideList) {
+          listKey.hidden = hideList;
+          task.toggleAttribute('disabled',hideList);
+          task.style.left = hideList ? '9%' : '3%';
+        }
         el.classList.toggle('focused', !!(b.focus || b.mini));
         const name = tr(LEVELS[this.index].device.name);
         const line = b.focus
@@ -1195,6 +1275,35 @@ export class Journal {
     };
     this.refresh();
   }
+  private supplyWait=0;
+  private resetSupplyGuide(){
+    this.supplyWait=0;
+    this.root.querySelector('.supply-guide')?.remove();
+  }
+  private guideSupply(dt:number){
+    const delay=this.suspendedBench?.host.guideDelay;
+    if(!delay)return;
+    this.supplyWait+=dt;
+    if(this.supplyWait<delay || this.cancelStockDrag)return;
+    const target=this.root.querySelector<HTMLElement>('[data-next="1"]');
+    if(!target)return;
+    this.resetSupplyGuide();
+    const dest=target.classList.contains('stock-unit')?'.shopping-basket':
+      target.classList.contains('stock-piece')?'.counter-mat':null;
+    const r=this.root.getBoundingClientRect(),start=target.getBoundingClientRect();
+    const end=(dest && this.root.querySelector(dest)?.getBoundingClientRect()) || start;
+    this.root.insertAdjacentHTML('beforeend',tapHand('supply-guide'));
+    const finger=this.root.querySelector<SVGElement>('.supply-guide')!;
+    const pose=(b:DOMRect,k:number)=>'translate('+(b.left+b.width/2-r.left-r.width*.03)+'px,'+
+      (b.top+b.height/2-r.top-r.width*.01)+'px) scale('+k+')';
+    const motion=finger.animate([
+      {transform:pose(start,1),opacity:0},
+      {transform:pose(start,.85),opacity:1,offset:.16},
+      {transform:pose(end,1),opacity:1,offset:.8},
+      {transform:pose(end,.9),opacity:0}
+    ],{duration:1450,iterations:2,easing:'ease-in-out'});
+    motion.onfinish=()=>finger.remove();
+  }
   tick(dt: number) {
     if (!this.active || document.hidden) return;
     const sec = Math.floor(Date.now() / 1000);
@@ -1206,6 +1315,7 @@ export class Journal {
     }
     if (this.revealing || this.screen === 1 || this.hintIntro || (this.screen !== 8 && !this.quest) || this.layers.length) return;
     if(this.screen === 15 && this.root.querySelector('.ticket-veil'))return;
+    if(this.quest)this.guideSupply(dt);
     const before = Math.ceil(this.seconds);
     if (this.bench?.phase === 'done') {
       this.refresh();
@@ -1214,6 +1324,7 @@ export class Journal {
     this.elapsed += dt;
     this.seconds = Math.max(0, this.seconds - dt);
     if (!this.seconds) {
+      this.refresh();
       this.offerRevive();
       return;
     }
@@ -1223,7 +1334,8 @@ export class Journal {
   private offerRevive() {
     const el = this.sheet(-1, true);
     el.classList.add('revive');
-    this.balance(el,36,6,true);
+    this.balance(el,20,6,false);
+    this.balance(el,52,6,true);
     box(el, [15, 14, 70, 6], 'revive-title', 'Hồi sinh');
     const bench=this.bench;
     const remaining=bench?.phase==='rebuild'?bench.parts.length-bench.countIn():0;
@@ -1238,9 +1350,9 @@ export class Journal {
       this.addSeconds(30);
       this.revives++;
     };
-    box(el, [13, 50, 33, 7], 'cost', '🪙 100', () => this.boost(100, false, '+30 giây', resume));
+    box(el, [13, 50, 33, 7], 'cost', reviveCost + wording(' xu',' coins'), () => this.boost(reviveCost, false, '+30 giây', resume));
     const reward=box(el,[49,50,39,7],'revive-video','Tiếp tục',()=>
-      this.boost(100,true,'+30 giây',resume));
+      this.boost(reviveCost,true,'+30 giây',resume));
     reward.setAttribute('aria-description',ui('Xem video thưởng để nhận thêm 30 giây'));
     this.bundle(el,0,[5,64,90,22]);
   }
@@ -1285,10 +1397,6 @@ export class Journal {
     const card=box(el,[26,y,48,won?30:33],'win-card');
     const frame=box(card,[5,5,90,77],'win-stage');
     frame.innerHTML=sticker(dev.id);
-    // Keep loss instant. Only the winning card gets the live 3D preview.
-    if(won)requestAnimationFrame(()=>{
-      if(frame.isConnected)void turntable(frame,dev);
-    });
     this.drawStars(el,stars,won?54:49);
     box(el,[23,won?61.5:57,54,5.8],'win-name',tr(dev.name));
   }
@@ -1438,6 +1546,7 @@ export class Journal {
         return;
       }
       const unit=this.order.slice(0,i).reduce((n,l)=>n+l.count,0)+this.counts[i]++;
+      this.resetSupplyGuide();
       this.picked.push(unit);
       shelfPicked.push(id);
       const button=buttons[id];
@@ -1620,6 +1729,7 @@ export class Journal {
           }
           return;
         }
+        this.resetSupplyGuide();
         this.placed.add(i);
         refresh();
         scene?.settle(i);

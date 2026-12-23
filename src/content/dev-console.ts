@@ -2,15 +2,15 @@
 // screen surround, black d-pad, maroon A/B, rubber SELECT/START, speaker slots
 // in the big rounded corner. Two faces: a cartridge and AA battery door behind.
 
-import { type C, slab, shade, rrc, rrPath, glossStreak, text, shapeFrom, roundedPts, rng, FONT_BOLD } from '../core/draw';
+import { type C, slab, shade, rrc, rrPath, glossStreak, text, shapeFrom, roundedPts, rrPts, rng, FONT_BOLD } from '../core/draw';
 import { type DeviceDef, type PartDef, type Bump, screw } from './device';
 import { cylH, boss, ribbon } from './kit';
 import { drawScreen } from './skins';
 
-const GREY = '#c9c7c1';
+const GREY = '#f1e7d1';
 // slab() shades its colour again, so it needs plain hex (not a shade() result)
-const GREY_B = '#c2c0b9';
-const CART = '#b9b6ae';
+const GREY_B = '#92afc3';
+const CART = '#ffb23e';
 const GLASS = '#5b5d6d';
 const NAVY = '#2c3274';
 const MAROON = '#a3204f';
@@ -188,7 +188,7 @@ const pillBumps = (mirror: number, view?: 'F' | 'B'): Bump[] => PILLS.flatMap(([
 
 const frontCase: PartDef = {
   id: 'front', name: { en: 'Front Case', vi: 'Vỏ trước' }, side: 'A', z: 0, x: 0, y: 0, w: 180, h: 300, icon: '🎮',
-  shape: BODY, needs: ['lcd', 'buttons', 'bezel'], tool: 'sponge', thick: 16, cavity: 3, round: 10, wall: 9, body: '#a6a49e',
+  shape: BODY, needs: ['lcd', 'buttons', 'bezel'], tool: 'sponge', thick: 10, cavity: 4, round: 5, wall: 8, body: '#c3b7a3',
   bumps: [
     { kind: 'cross', x: DPAD.x, y: DPAD.y, w: 44, height: 5, color: INK, view: 'F' },
     { kind: 'cyl', x: DPAD.x, y: DPAD.y, w: 8, height: 5.5, color: '#131316', view: 'F' },
@@ -309,7 +309,7 @@ const lensPts = () => roundedPts([[-78, -56, 6], [78, -56, 6], [78, 56, 24], [-7
 const lensPath = shapeFrom(lensPts());
 const bezel: PartDef = {
   id: 'bezel', name: { en: 'Screen Lens', vi: 'Kính màn hình' }, side: 'F', z: 6, x: SCREEN.x, y: SCREEN.y, w: 156, h: 112, icon: '🖥',
-  shape: lensPath, tool: 'brush', thick: 3, round: 1.5, mat: 'glass', body: '#3c3d48',
+  shape: lensPath, elev: 10, tool: 'brush', thick: 3, round: 1.5, mat: 'glass', body: '#3c3d48',
   draw(c, s) {
     glassFace(c, lensPath, s.power, s.time, !s.inDevice);
   },
@@ -318,14 +318,14 @@ const bezel: PartDef = {
 // ---------- back ----------
 
 // back coordinates: as seen from behind, so the big corner is bottom-left
-const BACK = shapeFrom(bodyPts(true));
+const BACK = shapeFrom(bodyPts(true), [rrPts(0, 78, 108, 76, 4)]);
 const SCREWS: [number, number][] = [[-74, -130], [74, -130], [-74, 24], [74, 24]];
-const DOOR = { x: 0, y: 90, w: 116, h: 88 };
+const DOOR = { x: 0, y: 86, w: 116, h: 100 };
 const CART_Y = -98;
 
 const backCase: PartDef = {
   id: 'back', name: { en: 'Back Case', vi: 'Vỏ sau' }, side: 'B', z: 5, x: 0, y: 0, w: 180, h: 300, icon: '🎮',
-  shape: BACK, needs: ['c1', 'c2', 'c3', 'c4', 'battery', 'cart'], elev: 16, thick: 14, round: 10, body: '#a09e97',
+  shape: BACK, needs: ['c1', 'c2', 'c3', 'c4', 'battery', 'cart'], elev: 27, thick: 5, round: 3, body: '#587993',
   draw(c) {
     slab(c, BACK, GREY_B, -150, 150, { depth: 10, shadow: 0 });
     grain(c, BACK, 13, 900, 180, 300);
@@ -368,7 +368,7 @@ const backCase: PartDef = {
 const cartPath = shapeFrom(roundedPts([[-56, -60, 4], [42, -60, 3], [56, -46, 3], [56, 60, 4], [-56, 60, 4]]));
 const cart: PartDef = {
   id: 'cart', name: { en: 'Game Cartridge', vi: 'Băng game' }, side: 'B', z: 7, x: 0, y: CART_Y, w: 112, h: 120, icon: '💾',
-  shape: cartPath, thick: 7, round: 2.5, body: '#8e8b84',
+  shape: cartPath, elev: 32, thick: 7, round: 2.5, body: '#cf7022',
   draw(c) {
     slab(c, cartPath, CART, -60, 60, { depth: 4, shadow: 0 });
     grain(c, cartPath, 14, 300, 112, 120);
@@ -401,31 +401,30 @@ const cart: PartDef = {
 const doorPath = rrPath(0, 0, DOOR.w, DOOR.h, 8);
 const door: PartDef = {
   id: 'door', name: { en: 'Battery Cover', vi: 'Nắp pin' }, side: 'B', z: 7, x: DOOR.x, y: DOOR.y, w: DOOR.w, h: DOOR.h, icon: '▭',
-  shape: doorPath, needs: ['sd'], elev: 29, thick: 4, round: 2.5, body: '#a09e97',
+  shape: doorPath, needs: ['sd'], elev: 41, thick: 4, round: 2, body: '#17496a',
   draw(c) {
-    slab(c, doorPath, GREY_B, -44, 44, { depth: 4, shadow: 0 });
+    slab(c, doorPath, '#207793', -50, 50, { depth: 4, shadow: 0 });
     grain(c, doorPath, 15, 260, DOOR.w, DOOR.h);
     // ribbed thumb grip and the slide arrow
-    c.fillStyle = shade(GREY, -0.12);
+    c.fillStyle = '#164b66';
     c.beginPath(); rrc(c, 0, -26, 54, 26, 5); c.fill();
     for (let i = 0; i < 7; i++) groove(c, -22, -36 + i * 3.4, 22, -36 + i * 3.4, GREY_B);
-    c.fillStyle = shade(GREY, -0.42);
+    c.fillStyle = '#ffdf84';
     c.beginPath(); c.moveTo(-9, -4); c.lineTo(9, -4); c.lineTo(0, 7); c.closePath(); c.fill();
-    text(c, 'OPEN', 0, 15, 7, shade(GREY, -0.45), { font: 'bold' });
-    text(c, '+ AA  −   − AA  +', 0, 28, 4.6, shade(GREY, -0.38), { font: 'bold' });
+    text(c, 'OPEN', 0, 15, 8, '#fff3d1', { font: 'bold' });
   },
 };
 
-const batPath = rrPath(0, 0, 104, 80, 5);
+const batPath = rrPath(0, 0, 104, 72, 4);
 const battery: PartDef = {
-  id: 'battery', name: { en: 'AA Batteries ×4', vi: 'Bốn viên pin AA' }, side: 'B', z: 6, x: DOOR.x, y: DOOR.y, w: 104, h: 80, icon: '🔋',
-  shape: batPath, needs: ['door'], elev: 22, thick: 8, round: 4, body: '#2c2e33',
+  id: 'battery', name: { en: 'AA Batteries ×4', vi: 'Bốn viên pin AA' }, side: 'B', z: 6, x: 0, y: 78, w: 104, h: 72, icon: '🔋',
+  shape: batPath, needs: ['door'], cells: { count: 4 }, elev: 24, thick: 16.5, round: 8, body: '#2c2e33',
   draw(c) {
     // the bay floor with its springs and tabs
     c.fillStyle = '#5c5952';
-    c.beginPath(); rrc(c, 0, 0, 104, 80, 5); c.fill();
+    c.beginPath(); rrc(c, 0, 0, 104, 72, 4); c.fill();
     for (let i = 0; i < 4; i++) {
-      const y = -30 + i * 20, dir = i % 2 ? -1 : 1;
+      const y = -27 + i * 18, dir = i % 2 ? -1 : 1;
       c.save();
       c.translate(0, y);
       cylH(c, 92, 18, '#24262c', '#cfd3d8');
@@ -448,14 +447,14 @@ const battery: PartDef = {
 const boardPath = shapeFrom(roundedPts([[-82, -134, 8], [82, -134, 8], [82, 130, 10], [-82, 130, 44]]));
 const board: PartDef = {
   id: 'board', name: { en: 'Main Board', vi: 'Bo mạch chủ' }, side: 'B', z: 3, x: 0, y: 0, w: 164, h: 264, icon: '🟩',
-  shape: boardPath, needs: ['b1', 'b2'], elev: 13, thick: 4, mat: 'pcb', body: '#1d5c37',
+  shape: boardPath, needs: ['b1', 'b2'], elev: 14, thick: 3.5, mat: 'pcb', body: '#1d5c37',
   bumps: [
     { kind: 'box', x: 0, y: -122, w: 112, h: 11, height: 7, color: '#2a2a2e' },
     { kind: 'box', x: -16, y: -40, w: 38, h: 38, height: 3, color: '#1c1d22' },
     { kind: 'box', x: 40, y: -60, w: 30, h: 15, height: 2.5, color: '#1c1d22' },
     { kind: 'box', x: 40, y: -26, w: 30, h: 15, height: 2.5, color: '#1c1d22' },
     { kind: 'box', x: -54, y: -2, w: 14, h: 6, height: 3, color: '#c9ced6', metal: true },
-    { kind: 'cyl', x: 52, y: 20, w: 11, height: 10, color: '#2d3f8f' },
+    { kind: 'cyl', x: 52, y: 20, w: 11, height: 9, color: '#2d3f8f' },
     { kind: 'cyl', x: 66, y: 34, w: 9, height: 8, color: '#2a2a2e' },
     { kind: 'cyl', x: -30, y: 30, w: 8, height: 7, color: '#2d3f8f' },
     { kind: 'box', x: -40, y: 92, w: 36, h: 28, height: 5, color: '#c3c8cf', metal: true },
@@ -534,7 +533,7 @@ const board: PartDef = {
 const lcdPath = rrPath(0, 0, 124, 104, 4);
 const lcd: PartDef = {
   id: 'lcd', name: { en: 'LCD Module', vi: 'Mô-đun màn hình LCD' }, side: 'B', z: 2, x: -(SCREEN.x + LCD.x), y: SCREEN.y + LCD.y, w: 124, h: 104, icon: '🖥',
-  shape: lcdPath, needs: ['board'], elev: 10, thick: 5, mat: 'metal', body: '#8b9097',
+  shape: lcdPath, needs: ['board'], elev: 6.2, thick: 4, mat: 'metal', body: '#8b9097',
   draw(c) {
     // the back of the panel: a steel frame with tabs, the silver reflector and the driver flex
     const g = c.createLinearGradient(0, -52, 0, 52);
@@ -564,29 +563,29 @@ const memPads: [number, number, number][] = [
 ];
 const buttons: PartDef = {
   id: 'buttons', name: { en: 'Rubber Membrane', vi: 'Màng nút cao su' }, side: 'B', z: 2, x: 0, y: MEM_Y, w: 164, h: 116, icon: '🫧',
-  shape: memPath, needs: ['board'], elev: 11, thick: 4, mat: 'rubber', body: '#55565c',
+  shape: memPath, needs: ['board'], elev: 6.2, thick: 3, mat: 'rubber', body: '#177977',
   bumps: [
     // rubber domes, each with its carbon pill on top
-    ...[BTN_A, BTN_B].map((b) => ({ kind: 'cyl' as const, x: -b.x, y: b.y - MEM_Y, w: 26, height: 1.4, color: '#6f7078' })),
+    ...[BTN_A, BTN_B].map((b) => ({ kind: 'cyl' as const, x: -b.x, y: b.y - MEM_Y, w: 26, height: 1.4, color: '#99ece0' })),
     ...memPads.map(([x, y, r]) => ({ kind: 'cyl' as const, x, y: y - MEM_Y, w: r * 2, height: r > 6 ? 1.9 : 1.4, color: '#151517' })),
     ...PILLS.map(([x, y]) => ({ kind: 'cyl' as const, x: -x, y: y - MEM_Y, w: 6, height: 1.4, color: '#151517' })),
   ],
   draw(c) {
-    c.fillStyle = '#6a6b72';
+    c.fillStyle = '#39b4a7';
     c.fill(memPath);
     c.fillStyle = 'rgba(255,255,255,0.1)';
     c.beginPath(); rrc(c, 0, -46, 150, 10, 5); c.fill();
     c.save();
     c.translate(0, -MEM_Y);
     // d-pad rocker back, round A/B domes, the two pill domes
-    c.fillStyle = '#7d7e86';
+    c.fillStyle = '#85dcce';
     c.beginPath(); rrc(c, -DPAD.x, DPAD.y, 46, 17, 4); rrc(c, -DPAD.x, DPAD.y, 17, 46, 4); c.fill();
     for (const b of [BTN_A, BTN_B]) {
       const g = c.createRadialGradient(-b.x - 4, b.y - 4, 1, -b.x, b.y, 13);
       g.addColorStop(0, '#9a9ba3'); g.addColorStop(1, '#5c5d64');
       c.fillStyle = g; c.beginPath(); c.arc(-b.x, b.y, 13, 0, Math.PI * 2); c.fill();
     }
-    for (const [x, y] of PILLS) pillAt(c, -x, y, 22, 9, -PILL_ANG, '#7d7e86');
+    for (const [x, y] of PILLS) pillAt(c, -x, y, 22, 9, -PILL_ANG, '#85dcce');
     for (const [x, y, r] of memPads) {
       c.fillStyle = '#151517'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     }
@@ -601,7 +600,7 @@ export const handheld: DeviceDef = {
   hasBack: true,
   parts: [
     frontCase, bezel, backCase, cart, door, battery, board, lcd, buttons,
-    screw('sd', 0, 124, 'B', 9),
+    screw('sd', 0, 125, 'B', 9),
     ...SCREWS.map(([x, y], i) => screw(`c${i + 1}`, x, y, 'B')),
     screw('b1', -70, -100, 'B', 4, ['back']), screw('b2', 70, 104, 'B', 4, ['back']),
   ],

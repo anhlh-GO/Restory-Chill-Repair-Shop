@@ -1,3 +1,4 @@
+import { guideFinger } from '../core/draw';
 import {lang} from '../core/i18n';
 import {ui,wording} from '../core/restoryText';
 import {faultsUS} from '../content/faultsUS';
@@ -671,6 +672,8 @@ export function faultGame(f: Fault): Game {
                     : [target() * 232 - 116, 80];
       if (kind === 'place') line(c, x, y, ...mark(k), 2, gold);
       disc(c, x, y, 22 + Math.sin(t * 5) * 3, gold, 3);
+      const [tx,ty]=kind==='place'?mark(k):[x,y], phase=t*.66%1;
+      guideFinger(c,x+(tx-x)*phase,y+(ty-y)*phase,1,phase<.2?1:0);
       c.restore();
     },
   };
@@ -836,6 +839,7 @@ function pressureTest(f: Fault): Game {
       const x = kind === 'load' ? 0 : kind === 'spring' ? 105 : value >= target() - 0.09 ? 65 : -65;
       if (kind === 'spring') line(c, x, 4, x, 4 + target() * 100, 3, paper);
       disc(c, x, kind === 'spring' ? 4 + target() * 100 : 82, 23 + Math.sin(t * 5) * 3, gold, 3);
+      guideFinger(c,x,kind==="spring"?4+target()*100*(t%1):82,1,t%1<.3?1:0);
       c.restore();
     },
   };

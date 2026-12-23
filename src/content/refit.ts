@@ -25,6 +25,31 @@ const finishes: Record<string, [PartDef['detail'], string, number, boolean?]> = 
   rail: ['rail', '#94a2a8', 3],
 };
 
+// Service plans also describe a suggested walkthrough. Only a shared
+// fastener, a covering layer or a mechanical connection should block a lift.
+// The original device definitions already supply the shell and mounting graph.
+const couplings: Record<string, string[]> = {
+  walkman: ['motor:tape'],
+  phone: ['lcd:kit_flex'],
+  gamepad: ['shoulderL:bottom', 'shoulderR:bottom'],
+  radio: ['spkL:board', 'spkR:board'],
+  steamiron: ['base0:core'],
+  projector: ['kit_engine:front0'],
+  gramophone: ['base0:kit_neck'],
+  robovac: ['core:front1'],
+  ricecooker: ['core:front0'],
+  synth: ['kit_contacts:front0'],
+  reelrecorder: ['kit_deck:front0', 'kit_deck:front1', 'kit_deck:front2'],
+  toytrain: ['core:front7', 'base0:core'],
+  robotarm: ['kit_baseservo:front0', 'front0:kit_tower', 'kit_tower:front1'],
+};
+
+function overlaps(a: PartDef, b: PartDef, margin = 0) {
+  return (a.side === b.side || a.side === 'A' || b.side === 'A')
+    && Math.abs(a.x - b.x) < (a.w + b.w) / 2 + margin
+    && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + margin;
+}
+
 function addInserts(parts: PartDef[], plan: ServicePlan) {
   for (const [id, parent, style, vi, en] of plan.extras) {
     const p = parts.find((a) => a.id === parent)!;
@@ -48,6 +73,14 @@ function addInserts(parts: PartDef[], plan: ServicePlan) {
       y = p.y + (index < 3 ? -9.5 : 9.5);
       w = 27;
       h = 16;
+    }
+    // Keep the pull tab clear of the cartridge bus, and the contact board
+    // left of the strain relief and the PCB's captive screw.
+    if (plan.key === 'arcadehandheld' && id === 'kit_hinge') {
+      x = 8; w = 78; h = 22;
+    }
+    if (plan.key === 'dualpad' && id === 'kit_touchpad') {
+      x = -54; w = 70; h = 32;
     }
     if (plan.key === 'boombox' && id === 'kit_bdoor') {
       x = 0;
@@ -100,7 +133,7 @@ function addInserts(parts: PartDef[], plan: ServicePlan) {
       carrier: parent,
       mat: metal ? 'metal' : style === 'window' ? 'glass' : style === 'foam' ? 'rubber' : 'plastic',
       dryOnly: !['shield', 'rail', 'window', 'filter', 'foam'].includes(style),
-      needs: [...(p.needs ?? [])].filter((n) => !n.startsWith('kit_')),
+      needs: [],
       shape:
         id === 'kit_ring'
           ? shapeFrom(ellPts(0, 0, w / 2, h / 2), [ellPts(0, 0, w * 0.39, h * 0.39)])
@@ -155,18 +188,52 @@ function addInserts(parts: PartDef[], plan: ServicePlan) {
       },
     };
     if (cells) {
-      extra.hardware = 'cellPack';
+      extra.cells = { count: 1, reverse: !!(index % 2) };
       extra.round = 5;
       extra.thick = 10;
       extra.detail = undefined;
     }
+    if (plan.key === 'bellclock' && id === 'kit_battery') {
+      extra.cells = { count: 1 };
+      extra.detail = undefined;
+      extra.thick = 11;
+    }
+    // A clip-on module sits ABOVE its carrier. Inherit the lid covering
+    // it, not all the screws and neighbouring modules holding the carrier.
+    const blockers = new Set<string>();
+    for (const key of p.needs ?? []) {
+      if (key.startsWith('kit_')) continue;
+      const q = parts.find(a => a.id === key)!;
+      if (q.kind !== 'screw' && overlaps(extra, q)) blockers.add(key);
+      else for (const outer of q.needs ?? []) {
+        const cover = parts.find(a => a.id === outer)!;
+        if (overlaps(extra, cover)) blockers.add(outer);
+      }
+    }
+    extra.needs = [...blockers];
     if (id === 'kit_ring') extra.detail = undefined;
     parts.push(extra);
     (p.needs ??= []).push(id);
   }
 }
 
-// Keep bores inside solid material, even on a curved housing or around an existing cutout.
+// Resolve clips after finishDevice has moved the final screw seats.
+// A fastener under a clip is exposed by lifting the clip, not vice versa.
+export function coverFasteners(parts: PartDef[]) {
+  for (const bolt of parts) {
+    if (bolt.kind !== 'screw' || !bolt.mount) continue;
+    for (const clip of parts) {
+      if (clip.carrier !== bolt.mount || clip.side !== bolt.side || clip.needs?.includes(bolt.id)) continue;
+      const shape = outlineOf(clip.shape)!;
+      const x = bolt.x - clip.x, y = bolt.y - clip.y;
+      if (!solid(shape.pts, x, y) || shape.holes?.some(h => solid(h, x, y))) continue;
+      const needs = (bolt.needs ??= []);
+      if (!needs.includes(clip.id)) needs.push(clip.id);
+    }
+  }
+}
+
+// Test the actual rim of a curved housing and its cutouts.
 function solid(loop: Pts, x: number, y: number) {
   let inside = false;
   for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
@@ -253,7 +320,11 @@ function fasten(parts: PartDef[], plan: ServicePlan) {
         p.y + point[1],
         p.side,
         p.z + 0.25,
-        (p.needs ?? []).filter((k) => byId(k)?.kind !== 'screw' && !k.startsWith('kit_')),
+        (p.needs ?? []).filter((k) => {
+          const q = byId(k)!;
+          return q.kind !== 'screw' && !q.carrier && Math.abs(q.x - p.x - point[0]) < q.w / 2 + 7
+            && Math.abs(q.y - p.y - point[1]) < q.h / 2 + 7;
+        }),
       );
       bolt.mount = p.id;
       for (const q of parts)
@@ -313,9 +384,11 @@ export function refit(level: Level, index: number) {
     seen.add(p.id);
     return !!p.needs?.some((n) => requires(find(n), k, seen));
   }
-  for (const [a, b] of (id==='flashlight'||id==='headphones'?[]:plan.links)) {
+  for (const [a, b] of plan.links) {
     const p = find(a),
       q = find(b);
+    const covers = q.z > p.z && q.side === p.side && overlaps(p, q);
+    if (!covers && !couplings[id]?.includes(a + ':' + b)) continue;
     if (q.z !== 0 && !requires(q, a) && !requires(p, b)) (p.needs ??= []).push(b);
   }
   if(id==='flashlight'){

@@ -436,6 +436,20 @@ export function button(c: C, cx: number, cy: number, w: number, h: number, label
 }
 
 /** Tutorial and requested hint focus ring. */
+let pointerHand:Path2D | undefined;
+export function guideFinger(c:C,x:number,y:number,scale=1,press=0){
+    const size=scale*(1-.13*press);
+    pointerHand ??= new Path2D('M13 49Q4 38 2 30Q1 22 7 25L12 31V7Q12 -1 20 4V21Q24 15 28 22Q33 18 36 25Q43 22 43 32Q43 43 37 49Z');
+    c.save();
+    c.translate(x,y);
+    c.scale(x>c.canvas?.width*.8?-size:size,size);
+    c.rotate(-.2);
+    c.translate(-15,-3);
+    c.lineWidth=2;c.lineJoin='round';c.strokeStyle='#173253';c.fillStyle='#fff';
+    c.fill(pointerHand);c.stroke(pointerHand);
+    c.fillStyle='#3aa6ff';c.beginPath();rrc(c,25,52,28,13,3);c.fill();c.stroke();
+    c.restore();
+  }
 export function hand(c: C, x: number, y: number, s: number, press = 0): void {
   // A hollow target leaves the contact point visible.
   c.save();

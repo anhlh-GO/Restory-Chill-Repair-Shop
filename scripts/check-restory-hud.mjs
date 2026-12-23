@@ -85,6 +85,7 @@ async function verify(file, sdk) {
       '.hud .zoom input',
       '.hud .clock',
       '.hud .pause-key',
+      '.hud .checklist-key',
       '.hud .boost',
     ]) {
       assert(
@@ -100,6 +101,19 @@ async function verify(file, sdk) {
         process.env.HUD_SHOTS + (sdk ? '/sdk.png' : '/standalone.png'),
         Buffer.from(shot.data, 'base64'),
       );
+    await run("document.querySelector('.checklist-key').click()");
+    await until("!!document.querySelector('.parts-checklist .check-row')");
+    await wait(500);
+    assert(await run(`(()=>{
+      const rect = s=>document.querySelector(s).getBoundingClientRect();
+      const list=rect('.check-rows'), key=rect('.checklist-key');
+      return document.querySelector('.hud').inert &&
+        rect('.task-title').right <= key.left && key.bottom <= rect('.work-light').top &&
+        list.bottom <= rect('.check-footer').top+1 &&
+        !!document.elementFromPoint(list.left+10,list.top+10)?.closest('.check-rows');
+    })()`),'Check the list key, modal stacking and scroll area');
+    await run("document.querySelector('.check-close').click()");
+    await until("!document.querySelector('.parts-checklist') && !document.querySelector('.hud').inert");
     await run("document.querySelector('.pause-key').click()");
     await until("document.querySelector('.settings-card')!==null");
     await run('document.querySelector(\'.settings-card [aria-label="Chơi lại"]\').click()');

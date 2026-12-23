@@ -43,11 +43,15 @@ export function emit(kind: Kind, x: number, y: number, n: number, o: Partial<{ s
 }
 
 // Step feedback has its own slot so a busy spray cannot exhaust its budget.
-let heart: {x:number;y:number;age:number}|null=null;
+let heart: {x:number;y:number;age:number;error?:boolean}|null=null;
 export function stepHeart(x:number,y:number) {
   const {U,W,H}=view;
   heart={x:Math.max(22*U,Math.min(W-26*U,x)),y:Math.max(46*U,Math.min(H-32*U,y)),age:0};
   sfx.ting();
+}
+export function stepError(x:number,y:number){
+  const {U,W,H}=view;
+  heart={x:Math.max(22*U,Math.min(W-26*U,x)),y:Math.max(46*U,Math.min(H-32*U,y)),age:0,error:true};
 }
 function drawHeart(c:C) {
   if(!heart)return;
@@ -59,6 +63,15 @@ function drawHeart(c:C) {
   c.globalAlpha*=Math.min(1,(1-t)*3);
   c.translate(x,y-t*23*view.U);
   c.scale(r,r);
+  if(heart.error){
+    c.rotate(.13*Math.sin(t*22)*(1-t));
+    c.lineCap='round';
+    c.beginPath();c.moveTo(-.58,-.58);c.lineTo(.58,.58);c.moveTo(.58,-.58);c.lineTo(-.58,.58);
+    c.lineWidth=.8;c.strokeStyle='#fff5dd';c.stroke();
+    c.lineWidth=.61;c.strokeStyle='#912430';c.stroke();
+    c.lineWidth=.46;c.strokeStyle='#ff4040';c.stroke();
+    c.restore();return;
+  }
   c.beginPath();c.moveTo(0,.97);
   c.bezierCurveTo(-.19,.8,-1,.25,-1,-.34);
   c.bezierCurveTo(-1,-.98,-.31,-1.13,0,-.61);

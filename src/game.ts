@@ -134,9 +134,11 @@ function goBench(): void {
   const L = levelAt(level);
   layout(true);
   bench = new Bench(L, {
-    // the first two gadgets teach; after that the bulb shows the way on request
+    // Level index is zero-based.
     tutorial: level < 2,
-    delayedAssembly: level >= 4,
+    apartGuideInterval: level === 0 ? 2 : 5,
+    delayedAssembly: level >= 2,
+    guideDelay: level < 2 ? undefined : level < 5 ? 10 : level < 14 ? 15 : 20,
     needsSupplies: needsSupplies(level),
     onDisassembled: () => {
       if (bench) journal.requestSupplies(bench);

@@ -206,7 +206,7 @@ const back: PartDef = {
 const doorPath = rrPath(0, 0, BAY.w + 4, BAY.h + 4, 9);
 const door: PartDef = {
   id: 'door', name: { en: 'Battery Door', vi: 'Nắp pin' }, side: 'B', z: 7, x: BAY.x, y: BAY.y, w: BAY.w + 4, h: BAY.h + 4, icon: '▭',
-  shape: doorPath, tool: 'sponge', elev: 25, thick: 4.5, round: 3, body: '#2a2b2f',
+  shape: doorPath, tool: 'sponge', elev: 32, thick: 4.5, round: 3, body: '#2a2b2f',
   draw(c) {
     softTouch(c, doorPath, shade(GRAPHITE, 0.03), 13, BAY.w + 4, BAY.h + 4);
     c.strokeStyle = '#17181b'; c.lineWidth = 1; c.stroke(doorPath);
@@ -235,7 +235,7 @@ const batPath = rrPath(0, 0, 26, 96, 12);
 function aa(id: string, x: number, brand: 'chill' | 'volta', up: boolean): PartDef {
   return {
     id, name: { en: 'AA Battery', vi: 'Pin AA' }, side: 'B', z: 6, x, y: BAY.y - 4, w: 26, h: 96, icon: '🔋',
-    shape: batPath, needs: ['door'], elev: 12.5, thick: 13, round: 12, body: brand === 'chill' ? '#1d1f24' : '#5a6878',
+    shape: batPath, cells: { count: 1, reverse: up }, needs: ['door'], elev: 12.5, thick: 19, round: 12, body: brand === 'chill' ? '#1d1f24' : '#5a6878',
     draw(c) {
       c.save();
       c.rotate(up ? -Math.PI / 2 : Math.PI / 2);

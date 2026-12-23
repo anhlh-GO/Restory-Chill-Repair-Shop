@@ -176,7 +176,7 @@ function dialFace(c: C, r: number, glow: number): void {
 
 const caseDef: PartDef = {
   id: 'case', name: { en: 'Clock Case', vi: 'Vỏ đồng hồ' }, side: 'A', z: 0, x: 0, y: 0, w: 222, h: 250, icon: '⏰',
-  shape: BODY, needs: ['dial', 'movement', 'aboard', 'legL', 'legR'], tool: 'sponge', thick: THICK, cavity: CAV, round: 14, wall: R - IN_R, body: '#b53a2e',
+  shape: BODY, needs: ['dial', 'movement', 'aboard', 'legL', 'legR', 'bellL', 'bellR'], tool: 'sponge', thick: THICK, cavity: CAV, round: 14, wall: R - IN_R, body: '#b53a2e',
   bumps: [
     // the hammer: a brass arm out of the post with a nickel striker ball between the bells
     { kind: 'box', x: 0, y: CY - 100, w: 4, h: 18, height: 6, color: BRASS, view: 'F', metal: true },
@@ -475,7 +475,7 @@ function mainspring(c: C, x: number, y: number, rMax: number, spin: number, loos
 
 const movementDef: PartDef = {
   id: 'movement', name: { en: 'Clockwork Movement', vi: 'Bộ máy dây cót' }, side: 'B', z: 5, x: MOVE.x, y: MOVE.y, w: MOVE.w, h: MOVE.h, icon: '⚙️',
-  shape: movePath, needs: ['back'], elev: FLOOR, thick: 11, round: 2.5, mat: 'metal', body: '#9a7a32',
+  shape: movePath, needs: ['back', 'hands'], elev: FLOOR, thick: 11, round: 2.5, mat: 'metal', body: '#9a7a32',
   bumps: [
     // the square winding arbors the keys fit on, the balance cock
     { kind: 'box', x: TA.x, y: TA.y, w: 5, h: 5, height: 7, color: '#b9c0c8', metal: true },

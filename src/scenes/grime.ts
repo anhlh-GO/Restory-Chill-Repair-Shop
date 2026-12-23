@@ -1,6 +1,7 @@
 // Layered dirt on one face of a part, painted into offscreen canvases in the
 // part's own units and changed pixel by pixel as the player cleans:
-// - dust: grey-beige powder that settles along the rims, fluff balls, hairs
+// - loose: airborne lint and pale dust lifted by the blower
+// - dust: packed grit and trapped fibres swept off with the brush
 // - grime: sticky amber blotches with dark rims, drips, cup rings, crumbs
 // - prints: greasy fingerprints and smudges on glossy faces
 // - foam: cleaning foam sprayed on (and the soap a scrub leaves behind)
@@ -12,8 +13,8 @@
 import { clamp, rng, shapeBounds } from '../core/draw';
 import { skin } from '../content/skins';
 
-export type Layer = 'dust' | 'grime' | 'prints' | 'foam' | 'water';
-export const LAYERS: Layer[] = ['dust', 'grime', 'prints', 'foam', 'water'];
+export type Layer = 'loose' | 'dust' | 'grime' | 'prints' | 'foam' | 'water';
+export const LAYERS: Layer[] = ['loose', 'dust', 'grime', 'prints', 'foam', 'water'];
 
 /** Every way a tool can act on a face. */
 export type Act = 'detail' | 'brush' | 'air' | 'foam' | 'scrub' | 'rinse' | 'dry' | 'wipe' | 'mist' | 'polish';
@@ -25,7 +26,7 @@ export type Act = 'detail' | 'brush' | 'air' | 'foam' | 'scrub' | 'rinse' | 'dry
 const RATE: Record<Act, Partial<Record<Layer, number>>> = {
   detail: {grime:.38, dust:.24, prints:.09},
   brush: { dust: 0.34, foam: 0.03 },
-  air: { dust: 0.22, water: 0.02 },
+  air: { loose: 0.38 },
   foam: {},
   scrub: { grime: 0.23, dust: 0.18, prints: 0.06 },
   rinse: { foam: 0.32, dust: 0.22, grime: 0.03, prints: 0.07 },
@@ -38,7 +39,7 @@ const RATE: Record<Act, Partial<Record<Layer, number>>> = {
 const FOAM_NEED = 0.15;
 
 /** Below this fraction a layer counts as done: ~92% cleaned is 100% (the finish wipes the last specks). */
-export const DONE_AT: Record<Layer, number> = { dust: 0.08, grime: 0.08, prints: 0.08, foam: 0.08, water: 0.08 };
+export const DONE_AT: Record<Layer, number> = { loose: .08, dust: 0.08, grime: 0.08, prints: 0.08, foam: 0.08, water: 0.08 };
 
 const G = 20; // measuring grid
 
@@ -62,7 +63,7 @@ export interface GrimeFace {
   shape: Path2D;
 }
 
-export interface Profile { dust: number; grime: number; prints: number; /** Metal: the grime is rust. */ rust?: boolean }
+export interface Profile { loose?: number; dust: number; grime: number; prints: number; /** Metal: the grime is rust. */ rust?: boolean }
 
 // ---------------- natural variation: fractal noise masks ----------------
 
@@ -166,11 +167,11 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
   const mk = () => canvas(W * res, H * res);
   const f: GrimeFace = {
     x0, y0, w: W, h: H, res, shape,
-    layers: { dust: mk(), grime: mk(), prints: mk(), foam: mk(), water: mk() },
-    init: { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 },
-    left: { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 },
-    has: { dust: false, grime: false, prints: false, foam: false, water: false },
-    grid: { dust: new Float32Array(G * G), grime: new Float32Array(G * G), prints: new Float32Array(G * G), foam: new Float32Array(G * G), water: new Float32Array(G * G) },
+    layers: { loose: pr.loose ? mk() : canvas(2, 2), dust: mk(), grime: mk(), prints: mk(), foam: mk(), water: mk() },
+    init: { loose: 0, dust: 0, grime: 0, prints: 0, foam: 0, water: 0 },
+    left: { loose: 0, dust: 0, grime: 0, prints: 0, foam: 0, water: 0 },
+    has: { loose: !!pr.loose, dust: false, grime: false, prints: false, foam: false, water: false },
+    grid: { loose: new Float32Array(G * G), dust: new Float32Array(G * G), grime: new Float32Array(G * G), prints: new Float32Array(G * G), foam: new Float32Array(G * G), water: new Float32Array(G * G) },
     inside: new Float32Array(G * G),
     get stale() { return this.pending.size > 0; },
     pending: new Set(),
@@ -179,10 +180,11 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
   const scale = Math.sqrt(w * h);
   const seed = Math.floor(r() * 1e6);
   const cw = f.layers.dust.width, ch = f.layers.dust.height;
+  if (pr.loose) paintLoose(f, rng(seed + 43), pr.loose, scale);
   if (pr.dust > 0) {
     paintDust(f, r, pr.dust, scale);
     // dust lies in drifts: thick here, thin there, never an even coat
-    maskLayer(f, 'dust', fbm(seed, cw, ch, Math.max(cw, ch) * 0.22, 0.3));
+    maskLayer(f, 'dust', fbm(seed, cw, ch, Math.max(cw, ch) * 0.22, 0.46));
   }
   if (pr.grime > 0) {
     if (pr.rust) paintRust(f, r, pr.grime, scale);
@@ -206,29 +208,69 @@ export function makeGrime(shape: Path2D, w: number, h: number, r: () => number, 
   return f;
 }
 
+// Pale, fluffy lint casts a short shadow. Keep a fine haze between tufts
+// so even a narrow strip or a perforated grille can be cleared with air.
+function paintLoose(f: GrimeFace, r: () => number, amt: number, scale: number) {
+  const g = ctxOf(f, 'loose');
+  const unit = Math.max(1 / f.res, scale / 112);
+  g.globalAlpha = amt;
+  g.fillStyle = 'rgba(207,204,197,.16)';
+  g.fillRect(f.x0,f.y0,f.w,f.h);
+  g.strokeStyle = 'rgba(229,223,205,.28)';
+  g.lineWidth = unit * 12;
+  g.stroke(f.shape);
+  const count = Math.round(36 + 18 * amt);
+  for (let j=0; j<count; j++) {
+    const x = f.x0 + f.w*(.05 + .9*r()), y = f.y0 + f.h*(.05 + .9*r());
+    const radius = (1.9 + 4.5*r()) * unit;
+    const cloud = g.createRadialGradient(x,y,0,x,y,radius*2.2);
+    cloud.addColorStop(0,'rgba(255,249,228,.76)');
+    cloud.addColorStop(1,'rgba(215,219,220,0)');
+    g.fillStyle = cloud;
+    g.fillRect(x-radius*2.2,y-radius*2.2,radius*4.4,radius*4.4);
+    for (let i=0; i<12; i++) {
+      const a=r()*Math.PI*2, dx=Math.cos(a)*radius, dy=Math.sin(a)*radius;
+      const u=x+dx*r(), v=y+dy*r(), size=radius*(.13+r()*.32);
+      g.fillStyle='rgba(46,46,49,.4)';
+      g.beginPath();g.arc(u+.4*unit,v+.85*unit,size,0,Math.PI*2);g.fill();
+      g.fillStyle=i%3 ? '#eee8d9cc' : '#c4ccd1d9';
+      g.beginPath();g.arc(u,v,size,0,Math.PI*2);g.fill();
+      g.lineWidth=.42*unit;
+      g.strokeStyle='#fff8decc';
+      g.beginPath();g.moveTo(u,v);g.quadraticCurveTo(u+dy,v-dx,u+dx*1.6,v+dy*1.6);g.stroke();
+    }
+  }
+  for(let i=0;i<460;i++){
+    const x=f.x0+r()*f.w, y=f.y0+r()*f.h, s=(.4+r()*.88)*unit;
+    g.fillStyle='#423f395c';g.fillRect(x,y+s*.65,s,s);
+    g.fillStyle='#fff4dcca';g.fillRect(x,y,s,s);
+  }
+  g.restore();
+}
+
 function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): void {
   const g = ctxOf(f, 'dust');
   const u = scale / 100; // detail size grows a little with the part
   // dust gathers along the rims and in the corners
   g.save();
   g.filter = `blur(${(5 * u * f.res).toFixed(1)}px)`;
-  g.strokeStyle = `rgba(146,134,114,${0.86 * amt})`;
-  g.lineWidth = 27 * u;
+  g.strokeStyle = `rgba(100,69,43,${0.96 * amt})`;
+  g.lineWidth = 32 * u;
   g.stroke(f.shape);
   g.restore();
   // soft patches
-  const patches = 12 + Math.floor(r() * 9);
+  const patches = 19 + Math.floor(r() * 11);
   for (let i = 0; i < patches; i++) {
     const x = f.x0 + f.w * (0.1 + r() * 0.8), y = f.y0 + f.h * (0.1 + r() * 0.8);
     const rad = (10 + r() * 24) * u;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, `rgba(168,156,134,${(0.45 + r() * 0.25) * amt})`);
-    gr.addColorStop(1, 'rgba(168,156,134,0)');
+    gr.addColorStop(0, `rgba(134,100,66,${(0.45 + r() * 0.25) * amt})`);
+    gr.addColorStop(1, 'rgba(134,100,66,0)');
     g.fillStyle = gr;
     g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
   }
   // a faint film of fine powder over everything
-  g.fillStyle = `rgba(176,166,148,${0.27 * amt})`;
+  g.fillStyle = `rgba(158,132,99,${0.32 * amt})`;
   g.fillRect(f.x0, f.y0, f.w, f.h);
   // grains: many tiny round ones, a few coarser
   const n = Math.round(clamp(f.w * f.h * 0.74, 710, 8900) * amt);
@@ -242,7 +284,7 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
     g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill();
   }
   // Compressed lint, loose grit and torn flakes cast tiny directional shadows.
-  for(let j=0;j<Math.round(18+amt*26);j++){
+  for(let j=0;j<Math.round(28+amt*39);j++){
     const cx=f.x0+r()*f.w,cy=f.y0+r()*f.h;
     for(let k=0;k<9;k++){
       const x=cx+(r()-.5)*10*u,y=cy+(r()-.5)*7*u;
@@ -256,30 +298,10 @@ function paintDust(f: GrimeFace, r: () => number, amt: number, scale: number): v
       g.restore();
     }
   }
-  // fluff balls
-  const fluff = Math.floor(5 + r() * 9 * amt);
-  for (let i = 0; i < fluff; i++) {
-    const x = f.x0 + f.w * (0.12 + r() * 0.76), y = f.y0 + f.h * (0.12 + r() * 0.76);
-    const R = (2.5 + r() * 4) * u;
-    for (let k = 0; k < 16; k++) {
-      const a = r() * Math.PI * 2, d = r() * R;
-      g.fillStyle = `rgba(${r() < 0.5 ? '200,192,178' : '150,142,128'},${0.25 + r() * 0.35})`;
-      g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, R * (0.25 + r() * 0.35), 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = 'rgba(120,112,100,0.5)';
-    g.lineWidth = 0.35 * u;
-    for (let k = 0; k < 6; k++) {
-      const a = r() * Math.PI * 2;
-      g.beginPath(); g.moveTo(x, y);
-      g.quadraticCurveTo(x + Math.cos(a + 0.6) * R * 1.4, y + Math.sin(a + 0.6) * R * 1.4, x + Math.cos(a) * R * 2.2, y + Math.sin(a) * R * 2.2);
-      g.stroke();
-    }
-  }
-  // the painted dust: fluff, lint and grit scattered over it
   const tile = skin('fx_dust_tile');
   if (tile) {
     const ts = Math.max(f.w, f.h) * 0.55;
-    g.globalAlpha = 0.75 * amt;
+    g.globalAlpha = .28 * amt;
     for (let y = f.y0 - r() * ts; y < f.y0 + f.h; y += ts) for (let x = f.x0 - r() * ts; x < f.x0 + f.w; x += ts) g.drawImage(tile, x, y, ts, ts);
     g.globalAlpha = 1;
   }
@@ -534,7 +556,7 @@ export function cellAt(f: GrimeFace, x: number, y: number): Record<Layer, number
   const gx = Math.floor(((x - f.x0) / f.w) * G), gy = Math.floor(((y - f.y0) / f.h) * G);
   if (gx < 0 || gy < 0 || gx >= G || gy >= G) return null;
   const i = gy * G + gx;
-  return { dust: f.grid.dust[i], grime: f.grid.grime[i], prints: f.grid.prints[i], foam: f.grid.foam[i], water: f.grid.water[i] };
+  return { loose: f.grid.loose[i], dust: f.grid.dust[i], grime: f.grid.grime[i], prints: f.grid.prints[i], foam: f.grid.foam[i], water: f.grid.water[i] };
 }
 
 // ---------------- acting on the face ----------------
@@ -646,7 +668,7 @@ function droplets(f: GrimeFace, x: number, y: number, R: number, n: number, r: (
  * direction. Returns roughly how much of each layer it touched (for particles).
  */
 export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, dy: number, amt: number, R: number, r: () => number): Record<Layer, number> {
-  const got: Record<Layer, number> = { dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
+  const got: Record<Layer, number> = { loose: 0, dust: 0, grime: 0, prints: 0, foam: 0, water: 0 };
   const under = cellAt(f, x, y);
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
@@ -673,6 +695,11 @@ export function apply(f: GrimeFace, act: Act, x: number, y: number, dx: number, 
         const o = (i / (n - 1) - 0.5) * R * 1.6;
         eraseDisc(g, x - uy * o, y + ux * o, R * (0.28 + r() * 0.12), rate * (0.8 + r() * 0.5));
       }
+    } else if (act === 'air') {
+      // The pressure core scours the aim point, widening downstream.
+      const angle = Math.atan2(uy, ux);
+      eraseDisc(g, x, y, R*.78, rate);
+      eraseDisc(g, x+ux*R*.64, y+uy*R*.64, R*1.08, rate*.88, angle, .7);
     } else if (act === 'scrub') {
       // little circles: a sponge never goes straight
       for (let i = 0; i < 3; i++) eraseDisc(g, x + (r() - 0.5) * R * 0.5, y + (r() - 0.5) * R * 0.5, R * 0.7, rate * 0.6, Math.atan2(uy, ux), 0.75);
@@ -803,6 +830,7 @@ export function clearLayer(f: GrimeFace, l: Layer): void {
 export function drawGrime(c: CanvasRenderingContext2D, f: GrimeFace): void {
   c.drawImage(f.layers.grime, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.dust, f.x0, f.y0, f.w, f.h);
+  if (f.left.loose > 0) c.drawImage(f.layers.loose, f.x0, f.y0, f.w, f.h);
   c.drawImage(f.layers.prints, f.x0, f.y0, f.w, f.h);
   c.save();c.globalAlpha*=.87;
   c.drawImage(f.layers.water, f.x0, f.y0, f.w, f.h);

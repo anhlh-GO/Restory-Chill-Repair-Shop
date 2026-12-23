@@ -141,7 +141,7 @@ const batPath = rrPath(0, 0, 80, 34, 16);
 function cell(id: string, x: number): PartDef {
   return {
     id, name: { en: 'D Cell', vi: 'Pin đại' }, side: 'A', z: 3, x, y: 0, w: 80, h: 34, icon: '🔋',
-    shape: batPath, needs: id === 'batA' ? ['cover', 'spring'] : ['batA'], elev:4, thick: 32, round: 16, body: '#2a2622',
+    shape: batPath, cells: { count: 1 }, needs: id === 'batA' ? ['cover', 'spring'] : ['batA'], elev:4, thick: 32, round: 16, body: '#2a2622',
     draw(c, s) {
       cylH(c, 76, 33, '#26221f', '#c9ccd2');
       // copper-gold top band, a printed label, the + nub pointing at the head

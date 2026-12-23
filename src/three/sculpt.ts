@@ -1,4 +1,5 @@
 import { THREE } from './stage';
+import { cellDimensions } from './volume';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { outlineOf } from '../core/draw';
 import type { PartDef } from '../content/device';
@@ -176,6 +177,54 @@ export function sculpt(p: PartDef, t: number, emit: Add) {
       );
     }
   }
+  if (p.cells) {
+    const { count, vertical, pitch, r, half } = cellDimensions(p, t);
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * pitch;
+      const sign = (i % 2 ? -1 : 1) * (p.cells.reverse ? -1 : 1);
+      const end = (u: number, radius: number, length: number, color: string) =>
+        cyl(vertical ? -offset : u * sign, t / 2, vertical ? u * sign : offset,
+          radius, length, color, vertical ? 'z' : 'x');
+      end(-half, r * .91, .65, nickel);
+      end(-half - .35, r * .66, .38, iron);
+      end(-half - .56, r * .56, .4, nickel);
+      end(half, r * .92, .7, nickel);
+      end(half + .32, r * .74, .35, tyre);
+      end(half + .68, r * .38, 1.2, nickel);
+      end(half - 1.6, r * 1.012, .66, brass);
+    }
+    if (count > 1) {
+      // Two insulating retainers bind the four cells as a removable cassette.
+      for (const s of signs) box(s * 33, .45, 0, 6, 1.5, h - 1, iron, .65);
+    }
+    return;
+  }
+  // The back of a driver carries its magnet and basket. Use a stepped
+  // section on other rotating assemblies rather than a flat end cap.
+  if (!p.bores?.length && !p.form && p.z > 0) {
+    const r = Math.min(w, h) / 2;
+    const depth = Math.min(3, t * .3);
+    if (p.detail === 'speaker' && r > 10) {
+      cyl(0, -.35 * depth, 0, .44 * r, depth, iron, 'y', .61 * r);
+      cyl(0, -depth, 0, .38 * r, .75 * depth, nickel);
+      ring(0, -1.3 * depth, 0, r * .29, .65, tyre);
+      for (let i = 0; i < 6; i++) {
+        const angle = i * pi / 3;
+        bar([Math.sin(angle)*r*.45,-depth*.6,Math.cos(angle)*r*.45],
+          [Math.sin(angle)*r*.86,0,Math.cos(angle)*r*.86], .8, iron);
+      }
+    }
+    if ((p.detail === 'motor' || p.detail === 'wheel' || p.detail === 'dial') && r > 9) {
+      cyl(0, -.32 * depth, 0, .36*r, depth, iron, 'y', .44*r);
+      ring(0, -.77 * depth, 0, .23*r, .65, nickel);
+      cyl(0, -depth, 0, .12*r, depth, brass);
+    }
+    if ((p.detail === 'pack' || p.detail === 'cell' || k === 'battery') && w > 24 && h > 22 && !p.hardware) {
+      box(0, -.28, 0, .57*w, .8, .52*h, iron, .4);
+      for (let i = -1; i <= 1; i++)
+        box(i*w*.1, -.51, -.32*h, .057*w, 1.3, .11*h, brass, .5);
+    }
+  }
   // Exposed rear solder pads and folded traces. Only span the central
   // laminate: clips and the drilled mounting lands must stay clear.
   if ((p.detail === 'board' || /^(board|pcb|cboard|wboard|aboard)$/.test(k)) && Math.min(w, h) > 20) {
@@ -330,6 +379,40 @@ export function sculpt(p: PartDef, t: number, emit: Add) {
       }
       break;
     case 'handheld':
+      if (k === 'back') {
+        // Sunken battery well, with the springs fixed to the housing.
+        box(0, -4, 78, 111, 1.5, 80, tyre);
+        for (const sign of signs) {
+          box(sign * 55, 5, 78, 4, 17, 80, iron);
+          box(0, 5, 78 + sign * 38, 110, 17, 3, iron);
+          box(sign * 55, 12.8, 78, 4, 2, 78, '#39647d');
+        }
+        for (let i = 0; i < 4; i++) {
+          const sign = i % 2 ? -1 : 1, z = 51 + i * 18;
+          box(sign * 51, 5.25, z, 4, 10, 9, nickel);
+          const turns = Array.from({length: 41}, (_, j) => {
+            const a = j * Math.PI / 5, r = 5 - j * .05;
+            return new THREE.Vector3(sign * (-53 + j * .13), 5.25 + Math.cos(a) * r, z + Math.sin(a) * r);
+          });
+          add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(turns), 48, .65, 6), nickel);
+        }
+        ring(0, 13, 125, 5, 1.3, iron);
+        cyl(0, 9, 125, 5, 8, blue);
+        // A hollow perimeter reaches the front rim without filling the PCB cavity.
+        const pts = outlineOf(p.shape)!.pts;
+        const loop = (scale: number) => pts.map(([x, z]) => new THREE.Vector2(x * scale, z * scale));
+        const skirt = new THREE.Shape(loop(.986));
+        skirt.holes.push(new THREE.Path(loop(.94).reverse()));
+        emit(new THREE.ExtrudeGeometry(skirt, { depth: 17, bevelEnabled: false }).rotateX(pi / 2), '#6a8da9', 'plastic');
+      }
+      for (const b of p.bores ?? []) {
+        emit(new THREE.TorusGeometry(8.6, 1, 6, 32).rotateX(pi / 2).translate(b.x, t, b.y), brass, 'metal');
+      }
+      if (k === 'kit_hinge') {
+        panel(0, 0, 58, 20, '#f7a137', 1.4);
+        for (let i = -5; i <= 5; i++) panel(i * 4, 0, 1.5, 18, cream, .5, t + 1.4);
+        panel(-31, 0, 10, 21, blue, 2);
+      }
       if (k === 'front') {
         box(-90, 0, -45, 6, 18, 56, iron, 3);
         cyl(-93, 0, -44, 9, 5, tyre, 'x');
@@ -338,11 +421,32 @@ export function sculpt(p: PartDef, t: number, emit: Add) {
         cyl(0, 0, 149, 7, 5, iron, 'z');
         cyl(0, 0, 152, 5, 3, tyre, 'z');
       }
+      if (k === 'buttons') {
+        for (const bump of p.bumps ?? []) {
+          if (bump.kind !== 'cyl' || bump.w < 12) continue;
+          ring(bump.x, t + .6, bump.y, bump.w / 2, 1.3, '#16615d');
+          cyl(bump.x, -.25, bump.y, bump.w * .39, 1.2, tyre);
+        }
+      }
+      if (k === 'lcd') {
+        for (const sign of signs) {
+          box(sign * 60, t, 0, 3, 3, 99, nickel);
+          box(0, t, sign * 50, 119, 3, 3, nickel);
+        }
+        box(0, -.25, 0, 112, 1.1, 90, blue, .5);
+      }
       if (k === 'cart') {
+        for (const sign of signs) {
+          box(sign * 51, t, 7, 4, 2, 89, '#e3922c');
+          for (let i = 0; i < 4; i++) panel(sign * 39, 43 + 4*i, 19, 2, '#c37728', 1);
+        }
         for (let i = -9; i <= 9; i++) box(i * 5, -0.5, 51, 3, 2, 15, brass, 0);
         box(0, -1, -49, 93, 3, 5, iron);
       }
-      if (k === 'door') for (let i = -2; i <= 2; i++) panel(i * 8, 24, 3, 17, iron, 1);
+      if (k === 'door') {
+        for (let i = -2; i <= 2; i++) panel(0, -26 + i * 4, 43, 2, '#75cdda', 1.6);
+        for (const sign of signs) box(sign * 54, -2, 0, 4, 6, 78, '#204963');
+      }
       break;
     case 'camera':
       if (k === 'body') {
@@ -514,6 +618,9 @@ export function sculpt(p: PartDef, t: number, emit: Add) {
       if (k === 'space') for (const x of [-44, 0, 44]) cyl(x, -2, 0, 5, 6, cream);
       break;
     case 'gamepad':
+      if (k === 'kit_touchpad') {
+        for (const sign of signs) panel(sign * 30, 0, 7, 28, '#f8b64a', 2);
+      }
       if (k === 'bottom')
         for (const s of signs)
           for (let i = 0; i < 6; i++) box(s * (107 - i * 2), t - 1, 10 + i * 6, 21, 5, 3, iron);

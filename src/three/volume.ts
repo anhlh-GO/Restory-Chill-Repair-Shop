@@ -16,6 +16,7 @@ import type { PartDef } from '../content/device';
 export interface Surface {
   /** Height of the top surface above the part's bottom, 0 outside the outline. */
   heightAt(x: number, y: number): number;
+  undersideAt?(x: number, z: number): number;
   thick: number;
 }
 
@@ -109,10 +110,64 @@ function densify(p: Pts, step: number): Pts {
   return out;
 }
 
+// Rolled can with crimped rims. Use the original label as a cylindrical
+// print, with a separate strip for each cell. There is no slab between cells.
+export function cellDimensions(def: PartDef, thick: number) {
+  const count = def.cells!.count, vertical = def.h > def.w;
+  const pitch = Math.min(def.w, def.h) / count;
+  const r = Math.min(thick / 2, pitch * .48);
+  const half = Math.max(def.w, def.h) / 2 - (count > 1 ? 5 : Math.min(2.2, r * .22));
+  return { count, vertical, pitch, r, half };
+}
+
+function buildCells(def: PartDef, thick: number, bb: BB) {
+  const { count, vertical, pitch, r, half } = cellDimensions(def, thick);
+  const positions: number[] = [], uv: number[] = [], indices: number[] = [];
+  const segments = 36;
+  const shoulders = Math.min(1.4, r * .16);
+  const section = [[-half, .88], [-half + shoulders * .35, .968], [-half + shoulders, 1],
+    [half - shoulders, 1], [half - shoulders * .35, .968], [half, .88]];
+  for (let i = 0; i < count; i++) {
+    const centre = (i - (count - 1) / 2) * pitch;
+    for (const [j, [u, radius]] of section.entries()) {
+      for (let k = 0; k < segments; k++) {
+        const angle = k * 2 * Math.PI / segments;
+        const cross = centre + Math.sin(angle) * r * radius;
+        const x = vertical ? -cross : u, z = vertical ? u : cross;
+        const next = positions.length / 3;
+        positions.push(x, thick / 2 + Math.cos(angle) * r * radius, z);
+        uv.push((x - bb.x0) / (bb.x1 - bb.x0), (bb.y1 - z) / (bb.y1 - bb.y0));
+        if (j) {
+          const b = next + (k === segments - 1 ? 1 - segments : 1);
+          indices.push(next - segments, b - segments, next, next, b - segments, b);
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.addGroup(0, indices.length, 0);
+  geo.computeVertexNormals();
+  geo.userData.cells = count;
+  const surface: Surface = {
+    thick,
+    heightAt(x, z) {
+      const cross = (vertical ? -x : z) + count * pitch / 2;
+      if (Math.abs(vertical ? z : x) > half || cross < 0 || cross >= count * pitch) return 0;
+      const offset = cross % pitch - pitch / 2;
+      return Math.abs(offset) > r ? 0 : thick / 2 + Math.sqrt(r * r - offset * offset);
+    },
+  };
+  return { geo, surface };
+}
+
 /**
  * Body geometry: group 0 = the painted top, group 1 = bottom + edge lip.
  */
 export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.BufferGeometry; surface: Surface } {
+  if (def.cells) return buildCells(def, thick, bb);
   const surf = surfaceOf(def, thick, bb);
   const polys = polysOf(def, bb);
   const w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
@@ -190,17 +245,47 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
   }
   const capCount = idx.length;
 
-  // The flat underside needs only its boundary, not the cap's dense grid.
-  const bottom = polys.map(p => p.map(([x, y]) => new THREE.Vector2(x, y)));
-  const faces = THREE.ShapeUtils.triangulateShape(bottom[0], bottom.slice(1));
-  for (const p of bottom) for (const { x, y } of p) {
-    pos.push(x, 0, y);
-    uv.push(U(x), V(y));
+  // Reuse the clipped cap topology for the inside of a moulded cover.
+  // Keep a full perimeter, solid screw bosses and a skin below the fillet.
+  const moulded = def.z > 0 && !def.form && !def.cells && !def.lampMesh &&
+    (/^(back|lid|door|bottom|cover|bcover|upper|case|shell|hatch|cart|kit_bdoor|kit_batdoor|kit_battcover)$/.test(def.id)
+      || def.detail === 'shield' || def.detail === 'plate');
+  const recess = moulded ? Math.min(thick * .64, 11) : 0;
+  const rim = Math.min(6, Math.min(w, h) * .07);
+  const shading: number[] = [];
+  if (recess) {
+    function depthAt(x: number, y: number, distance: number, height: number) {
+      let land = distance - rim;
+      for (const b of def.bores ?? []) land = Math.min(land, Math.hypot(x - b.x, y - b.y) - 6);
+      const fraction = Math.max(0, Math.min(1, land / Math.max(2, step)));
+      return Math.min(recess * fraction, Math.max(0, height - thick * .28));
+    }
+    surf.undersideAt = (x, y) => depthAt(x, y, surf.dist(x,y), surf.heightAt(x,y));
+    for (let i = 0; i < nV; i++) {
+      const x = xs[2*i], y = xs[2*i+1];
+      const depth = depthAt(x, y, distances[i], pos[3*i+1]);
+      const fraction = depth / recess;
+      pos.push(x, depth, y);
+      uv.push(U(x), V(y));
+      const shade = .96 - .26 * fraction - .23 * Math.sin(Math.PI * fraction);
+      shading.push(shade, shade, shade);
+    }
+    for (let i = 0; i < capCount; i += 3)
+      idx.push(nV + idx[i], nV + idx[i+2], nV + idx[i+1]);
+  } else {
+    const bottom = polys.map(p => p.map(([x, y]) => new THREE.Vector2(x, y)));
+    const faces = THREE.ShapeUtils.triangulateShape(bottom[0], bottom.slice(1));
+    for (const p of bottom) for (const { x, y } of p) {
+      pos.push(x, 0, y);
+      uv.push(U(x), V(y));
+    }
+    for (const [a, b, c] of faces) idx.push(nV + a, nV + b, nV + c);
   }
-  for (const [a, b, c] of faces) idx.push(nV + a, nV + b, nV + c);
+  const undersideCount = idx.length - capCount;
   // Follow the actual outline, including openings. A shallow mould seam
   // catches the light on shells; thinner boards show the laminate edge.
   const colors: number[] = new Array(pos.length).fill(1);
+  for (let i = 0; i < shading.length; i++) colors[nV * 3 + i] = shading[i];
   const shell = (def.mat ?? 'plastic') === 'plastic' && lip > 4;
   const pcb = def.mat === 'pcb';
   const inset = shell ? .34 : Math.min(.18, lip * .08);
@@ -238,7 +323,8 @@ export function buildVolume(def: PartDef, thick: number, bb: BB): { geo: THREE.B
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(idx);
-  geo.userData.undersideCount = faces.length * 3;
+  geo.userData.undersideCount = undersideCount;
+  geo.userData.recess = recess;
   geo.userData.lipHeight = lip;
   geo.userData.wallStart=wallStart;
   geo.userData.wallStride=profile.length;

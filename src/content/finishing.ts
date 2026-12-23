@@ -21,109 +21,72 @@ export type Finish =
   | 'drain'
   | 'index';
 // Keys belong to individual removable components, never the assembled scene.
-// Each pair reads "remove the second component before the first".
-type Fit = [Record<string, Finish>, ...[string, string][]];
-const spec: Record<string, Fit> = {
-  handheld: [{ cart: 'contact', lcd: 'rail' }, ['board', 'cart']],
-  camera: [{ ring: 'dial', dial: 'index', flash: 'vent' }, ['cboard', 'flash']],
-  walkman: [{ motor: 'bearing', jack: 'jack', clip: 'rail' }, ['motor', 'cellB'], ['wboard', 'jack']],
-  remote: [{ window: 'optic', board: 'contact' }, ['window', 'membrane']],
-  lamp: [{ dial: 'index', socket: 'flange' }, ['socket', 'dial']],
-  phone: [{ sim: 'contact', vibra: 'bearing' }, ['vibra', 'battery']],
-  kettle: [{ plate: 'coil', thermo: 'terminal' }, ['plate', 'base'], ['thermo', 'base']],
-  headphones: [{ driverL: 'surround', driverR: 'surround', battery: 'contact' }, ['driverL', 'cable']],
-  watch: [{ crown: 'dial', battery: 'contact' }, ['kit_coil', 'kit_bracket']],
-  fan: [{ motor: 'bearing', spinner: 'dial' }, ['motor', 'plug']],
-  keyboard: [{ usb: 'terminal', pcb: 'contact' }, ['stabs', 'keysShift']],
-  gamepad: [
-    { rumbleL: 'coil', rumbleR: 'coil', cable: 'terminal' },
-    ['rumbleL', 'cable'],
-    ['rumbleR', 'cable'],
-  ],
-  toaster: [{ knob: 'index', tray: 'rail', timer: 'bearing' }, ['kit_carriage', 'kit_cord']],
-  calculator: [{ solar: 'comb', coin: 'flange' }, ['lcd', 'solar']],
-  clock: [{ movement: 'bearing', bezel: 'flange' }, ['movement', 'hands'], ['movement', 'kit_battery']],
-  toothbrush: [{ motor: 'coil', battery: 'terminal' }, ['motor', 'battery']],
-  musicbox: [
-    { cylinder: 'coil', comb: 'comb', stage: 'flange' },
-    ['cylinder', 'key'],
-    ['spring', 'cylinder'],
-  ],
-  flashlight: [{ reflector: 'flange', bezel: 'dial', cap: 'index' }, ['led', 'batB']],
-  radio: [{ spkL: 'surround', spkR: 'surround', dial: 'index' }, ['board', 'batt'], ['kit_deck', 'tape']],
-  doorbell: [{ front0: 'optic', core: 'surround' }, ['bay0', 'bay1']],
-  pixelspeaker: [{ bay0: 'surround', bay1: 'terminal' }, ['bay1', 'bay0']],
-  petegg: [{ core: 'flange', bay0: 'terminal' }, ['bay0', 'bay1']],
-  router: [{ bay0: 'sink', core: 'terminal' }, ['bay1', 'bay0']],
-  steamiron: [{ bay0: 'pipe', front2: 'index' }, ['bay1', 'bay0']],
-  shaver: [{ core: 'bearing', bay0: 'terminal' }, ['bay0', 'bay1']],
-  projector: [{ front0: 'optic', front1: 'vent', front2: 'index' }, ['bay1', 'bay2']],
-  laptop: [{ bay1: 'contact', bay0: 'bearing' }, ['bay0', 'bay2'], ['bay1', 'bay2']],
-  gramophone: [{ front0: 'index', bay1: 'surround' }, ['core', 'kit_ctrl']],
-  robovac: [{ front3: 'tread', front4: 'tread', front0: 'flange' }, ['bay1', 'bay0'], ['bay2', 'bay1']],
-  tealtv: [{ front1: 'index', bay0: 'coil', bay2: 'surround' }, ['bay1', 'bay2']],
-  microwave: [{ bay1: 'sink', front2: 'rail' }, ['bay1', 'bay0']],
-  ricecooker: [{ front3: 'vent', core: 'coil' }, ['bay0', 'bay1']],
-  redespresso: [{ front0: 'drain', front4: 'flange', core: 'pipe' }, ['bay1', 'bay2'], ['bay1', 'bay0']],
-  aircon: [{ bay0: 'pipe', front4: 'vent' }, ['bay1', 'bay2'], ['bay0', 'front0'], ['bay0', 'front1']],
-  synth: [
-    { front4: 'index', front5: 'index', front6: 'index', front7: 'index', bay2: 'jack' },
-    ['bay0', 'front0'],
-    ['bay1', 'front0'],
-  ],
-  reelrecorder: [
-    { bay0: 'bearing', front2: 'terminal', front4: 'index' },
-    ['front2', 'front0'],
-    ['front2', 'front1'],
-  ],
-  gpu: [{ bay1: 'rail', bay2: 'contact', front0: 'pipe' }, ['bay1', 'bay2']],
-  creamtypewriter: [{ bay1: 'comb', front2: 'flange', front3: 'flange' }, ['front0', 'front3']],
-  miniarcade: [{ front5: 'terminal', bay0: 'surround' }, ['bay2', 'bay1']],
-  stickercamcorder: [{ front0: 'optic', front4: 'vent' }, ['bay2', 'bay0'], ['bay1', 'bay0']],
-  toytrain: [{ front4: 'optic', core: 'bearing' }, ['bay1', 'bay0'], ['bay1', 'bay2']],
-  djcontroller: [{ front0: 'dial', front1: 'dial', bay0: 'bearing', bay2: 'bearing' }, ['bay1', 'front5']],
-  pinball: [
-    { front6: 'spring', front2: 'flange', front3: 'flange', front7: 'flange' },
-    ['front4', 'front8'],
-    ['front5', 'front8'],
-  ],
-  gamingpc: [{ front5: 'contact', front6: 'terminal', bay2: 'pipe' }, ['front6', 'bay1'], ['front5', 'bay1']],
-  drone: [{ front6: 'optic', bay0: 'sink' }, ['bay0', 'bay1']],
-  robotarm: [
-    { front3: 'flange', front4: 'flange', front5: 'flange', bay0: 'bearing', bay2: 'bearing' },
-    ['bay0', 'bay1'],
-    ['bay2', 'bay1'],
-  ],
-  microscope: [{ front5: 'optic', front7: 'index', front8: 'dial', bay0: 'optic' }, ['front6', 'front3']],
-  marsrover: [
-    {
-      front0: 'dial',
-      front1: 'dial',
-      front2: 'dial',
-      front3: 'dial',
-      front4: 'dial',
-      front5: 'dial',
-      front8: 'optic',
-    },
-    ['bay2', 'bay1'],
-  ],
-  mixingdesk: [
-    { bay2: 'jack', front3: 'rail', front4: 'rail', front5: 'rail' },
-    ['bay0', 'bay2'],
-    ['bay1', 'bay2'],
-  ],
+// Cosmetic finishes must not impose a removal order on adjacent components.
+const spec: Record<string, Record<string, Finish>> = {
+  handheld: { cart: 'contact', lcd: 'rail' },
+  camera: { ring: 'dial', dial: 'index', flash: 'vent' },
+  walkman: { motor: 'bearing', jack: 'jack', clip: 'rail' },
+  remote: { window: 'optic', board: 'contact' },
+  lamp: { dial: 'index', socket: 'flange' },
+  phone: { sim: 'contact', vibra: 'bearing' },
+  kettle: { plate: 'coil', thermo: 'terminal' },
+  headphones: { driverL: 'surround', driverR: 'surround', battery: 'contact' },
+  watch: { crown: 'dial', battery: 'contact' },
+  fan: { motor: 'bearing', spinner: 'dial' },
+  keyboard: { usb: 'terminal', pcb: 'contact' },
+  gamepad: { rumbleL: 'coil', rumbleR: 'coil', cable: 'terminal' },
+  toaster: { knob: 'index', tray: 'rail', timer: 'bearing' },
+  calculator: { solar: 'comb', coin: 'flange' },
+  clock: { movement: 'bearing', bezel: 'flange' },
+  toothbrush: { motor: 'coil', battery: 'terminal' },
+  musicbox: { cylinder: 'coil', comb: 'comb', stage: 'flange' },
+  flashlight: { reflector: 'flange', bezel: 'dial', cap: 'index' },
+  radio: { spkL: 'surround', spkR: 'surround', dial: 'index' },
+  doorbell: { front0: 'optic', core: 'surround' },
+  pixelspeaker: { bay0: 'surround', bay1: 'terminal' },
+  petegg: { core: 'flange', bay0: 'terminal' },
+  router: { bay0: 'sink', core: 'terminal' },
+  steamiron: { bay0: 'pipe', front2: 'index' },
+  shaver: { core: 'bearing', bay0: 'terminal' },
+  projector: { front0: 'optic', front1: 'vent', front2: 'index' },
+  laptop: { bay1: 'contact', bay0: 'bearing' },
+  gramophone: { front0: 'index', bay1: 'surround' },
+  robovac: { front3: 'tread', front4: 'tread', front0: 'flange' },
+  tealtv: { front1: 'index', bay0: 'coil', bay2: 'surround' },
+  microwave: { bay1: 'sink', front2: 'rail' },
+  ricecooker: { front3: 'vent', core: 'coil' },
+  redespresso: { front0: 'drain', front4: 'flange', core: 'pipe' },
+  aircon: { bay0: 'pipe', front4: 'vent' },
+  synth: { front4: 'index', front5: 'index', front6: 'index', front7: 'index', bay2: 'jack' },
+  reelrecorder: { bay0: 'bearing', front2: 'terminal', front4: 'index' },
+  gpu: { bay1: 'rail', bay2: 'contact', front0: 'pipe' },
+  creamtypewriter: { bay1: 'comb', front2: 'flange', front3: 'flange' },
+  miniarcade: { front5: 'terminal', bay0: 'surround' },
+  stickercamcorder: { front0: 'optic', front4: 'vent' },
+  toytrain: { front4: 'optic', core: 'bearing' },
+  djcontroller: { front0: 'dial', front1: 'dial', bay0: 'bearing', bay2: 'bearing' },
+  pinball: { front6: 'spring', front2: 'flange', front3: 'flange', front7: 'flange' },
+  gamingpc: { front5: 'contact', front6: 'terminal', bay2: 'pipe' },
+  drone: { front6: 'optic', bay0: 'sink' },
+  robotarm: { front3: 'flange', front4: 'flange', front5: 'flange', bay0: 'bearing', bay2: 'bearing' },
+  microscope: { front5: 'optic', front7: 'index', front8: 'dial', bay0: 'optic' },
+  marsrover: {
+    front0: 'dial',
+    front1: 'dial',
+    front2: 'dial',
+    front3: 'dial',
+    front4: 'dial',
+    front5: 'dial',
+    front8: 'optic',
+  },
+  mixingdesk: { bay2: 'jack', front3: 'rail', front4: 'rail', front5: 'rail' },
 };
 
 export function finishDevice(device: DeviceDef) {
   const { parts, id } = device;
   if (!spec[id]) return;
-  const [finishes, ...locks] = spec[id];
   const get = (k: string) => parts.find((p) => p.id === k)!;
-  for (const [k, f] of Object.entries(finishes)) get(k).finish = f;
-  for (const [k, first] of locks) {
-    const needs = (get(k).needs ??= []);
-    if (!needs.includes(first)) needs.push(first);
-  }
+  for (const [k, f] of Object.entries(spec[id])) get(k).finish = f;
   // Place the service screws along the actual casing diagonals. Stop short of
   // the rolled edge, with extra land for the head and the moulded sleeve.
   const lid = get('lid');

@@ -116,7 +116,7 @@ const pillBumps = (): Bump[] => PILLS.flatMap(([x, y]) => [-5, 0, 5].map((d) => 
 
 const top: PartDef = {
   id: 'top', name: { en: 'Top Shell', vi: 'Vỏ trên' }, side: 'A', z: 0, x: 0, y: 0, w: W, h: H, icon: '🎮',
-  shape: BODY, needs: ['membrane', 'shoulderL', 'shoulderR'], tool: 'sponge', thick: 15, cavity: 10, round: 13, wall: 9, body: shade(SHELL, -0.18),
+  shape: BODY, needs: ['membrane', 'shoulderL', 'shoulderR', 'rumbleL', 'rumbleR'], tool: 'sponge', thick: 15, cavity: 10, round: 13, wall: 9, body: shade(SHELL, -0.18),
   bumps: [
     { kind: 'cross', x: DPAD.x, y: DPAD.y, w: 40, height: 5, color: CHAR, view: 'F' },
     { kind: 'cyl', x: DPAD.x, y: DPAD.y, w: 7, height: 5.4, color: '#2a282f', view: 'F' },
@@ -245,11 +245,11 @@ function shoulder(id: string, sx: number, en: string, vi: string, label: string)
   const lobe = sx * LOBE_X - cx;
   return {
     id, name: { en, vi }, side: 'F', z: 6, x: cx, y: cy, w, h, icon: '🔘',
-    shape, elev: 1, thick: 14, round: 7, body: shade(SHELL_B, -0.3),
+    shape, elev: 6, thick: 14, round: 7, body: '#465876',
     tool: id === 'shoulderL' ? 'brush' : undefined,
     draw(c) {
       const g = c.createRadialGradient(lobe, -cy, LOBE_R - 8, lobe, -cy, LOBE_R + 6);
-      g.addColorStop(0, shade(SHELL_B, -0.2)); g.addColorStop(0.5, shade(SHELL_B, 0.05)); g.addColorStop(1, shade(SHELL_B, -0.15));
+      g.addColorStop(0, '#3e5271'); g.addColorStop(0.5, '#92abc7'); g.addColorStop(1, '#435476');
       c.fillStyle = g; c.fill(shape);
       // grip ribs across the bumper
       c.save(); c.clip(shape);
@@ -348,7 +348,7 @@ const membrane: PartDef = {
 const BOARD = rrPath(0, 0, 196, 44, 6);
 const board: PartDef = {
   id: 'board', name: { en: 'Controller Board', vi: 'Bo mạch tay cầm' }, side: 'B', z: 3, x: 0, y: -8, w: 196, h: 44, icon: '🟩',
-  shape: BOARD, needs: ['g5', 'cable', 'rumbleL', 'rumbleR'], elev: 7.5, thick: 2, mat: 'pcb', body: '#1d5c37',
+  shape: BOARD, needs: ['g5', 'cable'], elev: 7.5, thick: 2, mat: 'pcb', body: '#1d5c37',
   bumps: [
     { kind: 'box', x: -2, y: 2, w: 26, h: 10, height: 3, color: '#1b1c20' },
     { kind: 'cyl', x: 28, y: 8, w: 8, height: 7, color: '#2d3f8f' },

@@ -53,3 +53,37 @@ send('pointerdown',0,0,0);
 send('pointerup',0,0,80);
 assert(send('click',0,0,81));
 console.log('PASS page timeline, forward/back, flick, rollback, cancel, vertical movement and taps');
+
+// No wall-clock animation when the level is paused, including between two
+// frames of the last second. A 30-second revival starts with a fresh bulb.
+const sand = {};
+const glass = ts.transpile(fs.readFileSync('src/scenes/hourglass.ts', 'utf8'), {
+  target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.CommonJS
+});
+for (const reduced of [false, true]) {
+  const state = {};
+  const host = {
+    setAttribute(){}, classList:{toggle(){}},
+    querySelector(key) { return { setAttribute(_, v) { state[key] = v; } }; }
+  };
+  Function('exports','window',glass)(sand, {matchMedia: () => ({matches: reduced})});
+  const draw = sand.installHourglass(host);
+  draw(400, 400, 0);
+  const full = state['[data-top]'];
+  draw(200, 400, 200.08);
+  const half = {...state};
+  draw(200, 400, 200.08);
+  assert.deepEqual(state,half);
+  assert.equal('[data-grains]' in state,!reduced);
+  assert.notEqual(state['[data-top]'],full);
+  draw(260,400,200.08);
+  assert.notEqual(state['[data-top]'],half['[data-top]']);
+  draw(.001,400,459.999);
+  draw(0,400,460);
+  assert.equal(state['[data-flow]'],'hidden');
+  assert.equal(state['[data-top]'],'');
+  draw(30,30,460);
+  assert.equal(state['[data-top]'],full);
+  assert.equal(state['[data-flow]'],'visible');
+}
+console.log('PASS sand level, pause, bonus, zero, revive and reduced motion');

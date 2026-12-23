@@ -142,7 +142,7 @@ const chargeCoil: PartDef = {
 const batPath = rrPath(0, 0, 76, 26, 12);
 const battery: PartDef = {
   id: 'battery', name: { en: 'Li-ion Cell', vi: 'Pin Li-ion' }, side: 'A', z: 3, x: -72, y: 0, w: 76, h: 26, icon: '🔋',
-  shape: batPath, needs: ['sleeve'], thick: 22, round: 11, body: '#2a5d8a',
+  shape: batPath, cells: { count: 1 }, needs: ['sleeve'], thick: 22, round: 11, body: '#2a5d8a',
   draw(c, s) {
     // blue shrink wrap round a steel can, the + button towards the head
     c.fillStyle = '#d5d9de'; c.beginPath(); rrc(c, 0, 0, 76, 26, 12); c.fill();

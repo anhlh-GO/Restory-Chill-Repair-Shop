@@ -1,3 +1,4 @@
+import { guideFinger } from '../core/draw';
 import type {Game,Board} from './minigames';
 import {lang} from '../core/i18n';
 import {sfx} from '../core/audio';
@@ -42,6 +43,7 @@ export function calibration(mode:Calibration,seed:number):Game{
    if(i<0)return;
    c.save();c.strokeStyle='#fff6ad';c.lineWidth=3;
    c.beginPath();c.arc(xAt(b,i),yAt(b),width(b)*(.143+.009*Math.sin(6*t)),0,tau);c.stroke();c.restore();
+   guideFinger(c,xAt(b,i),yAt(b),b.w/320,t%1<.3?1:0);
   },
   draw(c,b){
    const w=width(b),r=w*.124;

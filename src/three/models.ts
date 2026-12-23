@@ -168,6 +168,7 @@ export class PartModel {
   dual = false;
   readonly trayBox = new THREE.Box3();
   bellyMesh?: THREE.Mesh;
+  private bellySurface?: Surface;
   back?: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; cap: THREE.MeshStandardMaterial; mesh: THREE.Mesh; key: string; bb: { x0: number; x1: number; y0: number; y1: number } };
 
   /** Rounded underside of a one-faced gadget's base (its height), so it is round all over. */
@@ -233,7 +234,8 @@ export class PartModel {
       }
       if (belly > 0) {
         // the outside of the shell, mirrored under it: a solid rounded body in the shell's colour
-        const { geo: bg } = buildVolume({ ...def, cavity: undefined, bumps: undefined }, belly, this.bb);
+        const { geo: bg, surface } = buildVolume({ ...def, cavity: undefined, bumps: undefined }, belly, this.bb);
+        this.bellySurface = surface;
         const mesh = new THREE.Mesh(bg, [this.side, this.side]);
         mesh.scale.y = -1;
         this.group.add(mesh);
@@ -273,7 +275,7 @@ export class PartModel {
   private underside?: {tex:THREE.CanvasTexture; mat:THREE.MeshStandardMaterial; version:number; at:number};
 
   /** Paint a removable part's actual underside without duplicating its volume.
-   * The flat underside uses the same local X/Z coordinates as its front. */
+   * The recessed underside uses the same local X/Z coordinates as its front. */
   paintUnderside(version:number, draw:(c:CanvasRenderingContext2D)=>void) {
     const mesh=this.frontMesh;
     if(this.dual || !mesh || (version<0 && !this.underside))return;
@@ -297,6 +299,9 @@ export class PartModel {
         const side=geo.groups[1], n=geo.userData.undersideCount;
         geo.addGroup(side.start,n,2);
         side.start+=n;side.count-=n;
+        // The rounded belly remains visible on the mat and while cleaning.
+        if (this.bellyMesh && Array.isArray(this.bellyMesh.material))
+          this.bellyMesh.material[0] = mat;
         // Preserve a side coating already installed on first focus.
         mesh.material=[this.cap,Array.isArray(mesh.material) ? mesh.material[1] : this.side,mat];
       }
@@ -325,7 +330,11 @@ export class PartModel {
 
   cleanHeight(x:number,z:number,rear:boolean) {
     const h=this.surface?.heightAt(x,z) || this.thick;
-    return !rear?h:this.dual?-h:this.def.lampMesh?this.thick-h:0;
+    if (!rear) return h;
+    if (this.dual) return -h;
+    if (this.def.lampMesh) return this.thick - h;
+    if (this.bellySurface) return -this.bellySurface.heightAt(x,z);
+    return this.surface?.undersideAt?.(x,z) ?? 0;
   }
 
   buildScrew(): void {
@@ -363,13 +372,12 @@ export class PartModel {
   /** `key` = everything the picture depends on; `baseKey` = the same without the dirt (see faces). */
   paint(state: DrawState, key: string, overlays: (c: CanvasRenderingContext2D) => void, baseKey = key): void {
     if (this.dual) {
-      // both faces are real geometry: the back body only exists while assembled
+      // Detached shells retain their reverse skin and raised fittings.
       const backOn = state.inDevice || this.showBack;
       if (this.back) this.back.mesh.visible = backOn;
       for (const b of this.bumps) b.mesh.visible = b.view !== 'B' || backOn;
     } else for (const b of this.bumps) b.mesh.visible = !b.view || b.view === state.view || !state.inDevice && b.view === 'F';
     if (this.cordIn && this.cordOut) { this.cordIn.visible = state.inDevice; this.cordOut.visible = !state.inDevice; }
-    if (this.bellyMesh) this.bellyMesh.visible = state.inDevice;
     if (this.lampLight) this.lampLight.emissiveIntensity = state.power * (this.def.lampMesh?.kind === 'bulb' ? 2 : .55);
     if (this.def.kind === 'screw' || this.def.lampMesh?.kind === 'socket') return;
     const onBack = !!(this.dual && this.back && (state.inDevice || this.showBack) && state.view === 'B');

@@ -1,3 +1,4 @@
+import { guideFinger } from '../core/draw';
 import {lang} from '../core/i18n';
 import {ui} from '../core/restoryText';
 import { type C, clamp, dist, rrc, text } from '../core/draw';
@@ -311,6 +312,7 @@ export function serviceGame(ticket: Ticket): Game {
                   ? [0, 99 - 120 * f]
                   : [p?.x ?? 0, p?.y ?? 0];
       ring(c, x, y, 14, 4, '#fff4ae');
+      guideFinger(c,x,y,1,f<.2?1:0);
       c.restore();
     },
   };

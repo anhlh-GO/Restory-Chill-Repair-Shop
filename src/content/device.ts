@@ -57,7 +57,9 @@ export interface PartDef {
   pitch?:number;
   joint?: 'optics'|'left'|'right'|'tube';
   form?: 'barrel'|'knurl'|'hinge'|'beacon'|'bell'|'brush'|'louvres'|'spool'|'typebars'|'stick'|'turret'|'dish'|'boiler';
-  hardware?: 'nichrome'|'springs'|'induction'|'antenna'|'hinge'|'pcie'|'cutter'|'cellPack';
+  hardware?: 'nichrome'|'springs'|'induction'|'antenna'|'hinge'|'pcie'|'cutter';
+  /** Cylindrical cells laid along the long axis, positive ends alternate. */
+  cells?: { count: number; reverse?: boolean };
   /** Thickness in device units (default by role). */
   thick?: number;
   /** Height it sits at inside the device (default: stacked on what is under it). */

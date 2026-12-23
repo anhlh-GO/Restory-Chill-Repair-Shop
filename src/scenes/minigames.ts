@@ -1,7 +1,7 @@
 // Repair mini-games on a green PCB: one-stroke trace (soldering), colour flow,
 // rotate-the-tiles. Full-screen overlay, like the reference.
 
-import { type C, rrc, rr, text, shade, mix, rng, dist, pill, hand, clamp } from '../core/draw';
+import { type C, rrc, rr, text, shade, mix, rng, dist, pill, guideFinger as hand, clamp } from '../core/draw';
 import { ease, follow } from '../core/tween';
 import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
@@ -19,6 +19,7 @@ export interface MiniHost {
   drawIron?:Game['drawIron'];
   title: string;
   tutorial: boolean;
+  guideDelay?: number;
   onWin: () => void;
 }
 
@@ -625,6 +626,8 @@ export class Minigame {
   winT = -1;
   closing = false;
   private progress = 0;
+  private stalled=0;
+  private lastProgress=0;
   private surface = layer();
 
   constructor(spec: PuzzleSpec, host: MiniHost) {
@@ -647,13 +650,22 @@ export class Minigame {
     return { x: (W - w) / 2, y: Math.max(view.top + 110 * U, H * 0.55 - h / 2), w, h };
   }
 
-  update(dt: number): void {
+  update(dt: number,elapsed=dt): void {
     this.time += dt;
     this.idle += dt;
     this.hintT = Math.max(0, this.hintT - dt);
     this.open = Math.min(1, this.open + dt * 4);
     this.game.update?.(dt, this.board());
-    this.progress += (this.game.progress() - this.progress) * follow(17, dt);
+    const current=this.game.progress();
+    const interval=this.host.guideDelay;
+    if(current>this.lastProgress+1e-5)this.stalled=0;
+    else this.stalled+=elapsed;
+    this.lastProgress=current;
+    if(interval && this.stalled>=interval && this.winT<0){
+      this.stalled=0;
+      this.hintT=Math.max(this.hintT,3);
+    }
+    this.progress += (current - this.progress) * follow(17, dt);
     if (this.winT < 0 && this.game.solved()) {
       this.winT = 0;
       haptic(40);

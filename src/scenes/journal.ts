@@ -436,7 +436,10 @@ export class Journal {
     this.wallet(el);
     el.classList.add('diary');
     layer(box(el,[84,3,14,8],'home-gear','Cài đặt',()=>this.pause()),'icons/settings',[12,12,76,76],'contain');
-    layer(box(el,[0,13.8,18,7.5],'home-store','Cửa hàng',()=>this.shop()),'icons/store',[9,4,82,92],'contain');
+    const store = box(el,[0,13.8,18,7.5],'home-store','Cửa hàng',()=>this.shop());
+    const basket = layer(store,'icons/store',[9,4,82,92],'contain');
+    layer(basket,'icons/store-coin',undefined,'contain').classList.add('basket-coin');
+    layer(basket,'icons/store-front',undefined,'contain');
     eraseAds(layer(box(el,[.5,21.8,14,7.2],'home-ads','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[4,4,92,92],'contain'));
     this.showPage(el,page);
     swipeBook(el,back=>{
@@ -791,7 +794,14 @@ export class Journal {
     coins.forEach((amount,i)=>{
       const card=box(grid,[2+(i%3)*32,18+Math.floor(i/3)*40,31,38],'coin-card');
       layer(card,'shop/price-card');
-      layer(card,'shop/coins-'+(i+1),[16,19,68,32],'contain');
+      const pack = layer(card,'shop/coins-'+(i+1),[16,19,68,32],'contain');
+      if (amount >= 6000) {
+        pack.classList.add('premium-coins');
+        pack.style.setProperty('--glint-delay', (i - 3) * .68 + .28 + 's');
+        const glints = document.createElement('span');
+        glints.className = 'coin-glints';
+        pack.append(glints);
+      }
       box(card,[3,51,94,17],'coin-label',amount.toLocaleString(wording('vi-VN','en-US')));
       const btn=box(card,[2,70,96,27],'coin-buy',amount+wording(' xu',' coins'),()=>{
           if (!i && this.data.freeCoinsAt > Date.now()) return;

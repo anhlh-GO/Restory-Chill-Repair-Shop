@@ -1,17 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
  <defs>
-  <linearGradient id="rim" x2=".5" y2="1"><stop stop-color="#fffdd4"/><stop offset=".34" stop-color="#ffda42"/><stop offset=".7" stop-color="#f0920b"/><stop offset="1" stop-color="#ffd547"/></linearGradient>
-  <linearGradient id="face" x2=".35" y2="1"><stop stop-color="#e67808"/><stop offset=".58" stop-color="#ffb916"/><stop offset="1" stop-color="#ffe45b"/></linearGradient>
-  <path id="tool" d="M53 42a18 18 0 0 1 22-21L64 32l2 8 8 2 11-11a18 18 0 0 1-22 22L40 77a10 10 0 0 1-14-14Z"/>
+  <linearGradient id="edge"><stop stop-color="#bc520e"/><stop offset=".24" stop-color="#ffc545"/><stop offset=".5" stop-color="#de760a"/><stop offset=".84" stop-color="#aa400c"/><stop offset="1" stop-color="#ffad1b"/></linearGradient>
+  <linearGradient id="rim" x2=".42" y2="1"><stop stop-color="#fffabb"/><stop offset=".36" stop-color="#ffdb35"/><stop offset=".73" stop-color="#ffad12"/><stop offset="1" stop-color="#ffe975"/></linearGradient>
+  <linearGradient id="face" x2=".38" y2="1"><stop stop-color="#c65b08"/><stop offset=".5" stop-color="#fda318"/><stop offset="1" stop-color="#ffd54b"/></linearGradient>
+  <linearGradient id="stamp" x2=".3" y2="1"><stop stop-color="#fffbd4"/><stop offset=".55" stop-color="#ffed77"/><stop offset="1" stop-color="#ffce39"/></linearGradient>
+  <path id="tool" d="M51 41A16 16 0 0 1 70 20L60 30 62 38 70 40 80 30A16 16 0 0 1 59 49L40 70A9 9 0 1 1 27 57Z"/>
  </defs>
- <circle cx="50" cy="54" r="43" fill="#bd570f" stroke="#772f15" stroke-width="5"/>
- <circle cx="50" cy="47" r="43" fill="url(#rim)" stroke="#913a12" stroke-width="4"/>
- <circle cx="50" cy="47" r="34" fill="url(#face)" stroke="#c4620b" stroke-width="3"/>
- <g transform="translate(3 2) scale(.88)" stroke-linejoin="round">
-  <use href="#tool" fill="#bd580c" stroke="#a84a0d" stroke-width="5" y="3"/>
-  <use href="#tool" fill="#fff3a1" stroke="#ae520a" stroke-width="3"/>
-  <circle cx="33" cy="70" r="4" fill="#ca640d"/>
+ <rect x="5" y="2" width="90" height="96" rx="45" fill="url(#edge)" stroke="#873411" stroke-width="3"/>
+ <path d="M21 81v5m8-1v6m9-3v7m10-6v8m10-8v7m10-10v6m9-11v7m8-15v6" fill="none" stroke="#af470b" stroke-width="2"/>
+ <circle cx="50" cy="46" r="44" fill="url(#rim)" stroke="#a74910" stroke-width="3"/>
+ <circle cx="50" cy="47" r="34" fill="#fff099"/>
+ <circle cx="50" cy="45" r="33" fill="url(#face)" stroke="#ce6808" stroke-width="3"/>
+ <path d="M19 44A31 31 0 0 1 59 15" fill="none" stroke="#a74609" stroke-width="2"/>
+ <g stroke-linejoin="round">
+  <use href="#tool" y="3" fill="#b44b09" stroke="#a7450b" stroke-width="4"/>
+  <use href="#tool" fill="url(#stamp)" stroke="#aa4b09" stroke-width="3"/>
+  <path d="M30 58 52 40M55 31Q57 25 62 24" stroke="#fffcd7" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="34" cy="64" r="3.6" fill="#b6500b"/>
  </g>
- <path d="M15 33Q22 14 43 10" fill="none" stroke="#fffde0" stroke-width="5" stroke-linecap="round"/>
- <path d="m28 17 3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="white"/>
+ <path d="M14 30Q23 10 45 7M75 76 79 72" fill="none" stroke="#fffbd6" stroke-width="4" stroke-linecap="round"/>
+ <path d="M24 10Q25 22 36 23Q25 24 24 36Q23 24 12 23Q23 22 24 10" fill="white"/>
 </svg>

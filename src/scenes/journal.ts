@@ -1248,18 +1248,39 @@ export class Journal {
     this.quest = false;
     const el = this.sheet(14);
     sfx.error();
-    layer(el,'panels/result',[11,22,78,60]);
-    layer(el,'panels/ribbon-lose',[17,17,66,11]);
-    box(el,[24,18,52,6],'headline white','Hết giờ!');
-    // The drawn sticker, at once: building the 3D picture here froze the screen and its buttons.
-    box(el,[22,30,56,22],'photo').innerHTML=sticker(LEVELS[this.index].device.id);
-    this.drawStars(el,0,52);
-    box(el,[16,59,68,6],'',tr(LEVELS[this.index].device.name));
-    layer(el,'icons/heart',[39,65,11,6],'contain');
-    box(el,[50,65,10,6],'headline',this.infinite?'∞':'−1');
-    box(el,[20,71,60,5],'headline','Thử lại nhé!');
-    box(el, [8, 77, 42, 9], '', 'Trang chủ', () => this.diary());
-    box(el, [51, 77, 40, 9], '', 'Chơi lại', () => this.play());
+    this.resultFrame(el, false, 0);
+    box(el,[23,65,34,6],'headline','Hết giờ!');
+    layer(el,'icons/heart',[57,65,10,6],'contain');
+    box(el,[67,65,10,6],'headline',this.infinite?'∞':'−1');
+    box(el,[31,78,38,9],'result-retry','Chơi lại',()=>this.play());
+  }
+
+  private resultFrame(el: HTMLElement, won: boolean, stars: number) {
+    el.classList.add('result-sheet',won?'won':'lost');
+    this.balance(el,20,won?13:12,false);
+    this.balance(el,52,won?13:12,true);
+    // Put tabs behind the paper, leaving their icons and tap targets outside.
+    const tab = (y:number, retry:boolean) => {
+      const btn = box(el,[2,y,18,8],'result-tab',retry?'Chơi lại':'Nhật ký',
+        ()=>retry?this.play():this.diary());
+      layer(btn,retry?'icons/retry':'icons/home',[10,20,62,60],'contain');
+    };
+    tab(won?40:44,false);
+    if(won)tab(50,true);
+    const ads=box(el,[80,won?40:44,18,8],'result-tab ad-tab','Gỡ quảng cáo',()=>this.removeAds());
+    eraseAds(layer(ads,'icons/ads',[17,-10,90,107],'contain'));
+    layer(el,'panels/result',[16,won?26:21,68,won?51:54]);
+    const dev=LEVELS[this.index].device;
+    const y=won?30:22;
+    const card=box(el,[26,y,48,won?30:33],'win-card');
+    const frame=box(card,[5,5,90,77],'win-stage');
+    frame.innerHTML=sticker(dev.id);
+    // Keep loss instant. Only the winning card gets the live 3D preview.
+    if(won)requestAnimationFrame(()=>{
+      if(frame.isConnected)void turntable(frame,dev);
+    });
+    this.drawStars(el,stars,won?54:49);
+    box(el,[23,won?61.5:57,54,5.8],'win-name',tr(dev.name));
   }
   private drawStars(el: HTMLElement, stars: number, y: number) {
     const row = box(el, [29, y, 42, 6.6], 'rating');
@@ -1273,48 +1294,35 @@ export class Journal {
     this.earned = earned;
     this.claimed = false;
     const el = this.sheet(12);
-    layer(el,'panels/result',[13,29,74,50]);
-    layer(el,'panels/ribbon-win',[17,21,66,12]);
-    box(el,[23,22,54,6],'headline white','Sửa xong!');
-    this.balance(el,19,14,false);
-    this.balance(el,52,14,true);
+    this.resultFrame(el,true,stars);
+    layer(el,'panels/ribbon-win',[17,19,66,10]);
+    box(el,[23,19.5,54,6],'headline white','Sửa xong!');
     sfx.fanfare();
     for (let i = 0; i < 18; i++) {
       const piece = box(el, [5 + ((i * 37) % 90), 22, 1.6, 1.6], 'confetti');
       piece.style.background = ['#ffbc27', '#ff675e', '#4de4ca'][i % 3];
       piece.style.animationDelay = (i % 7) * 0.08 + 's';
     }
-    const card = box(el, [20, 34, 60, 40], 'win-card');
-    const frame = box(card, [3, 2, 94, 60], 'win-stage');
-    const dev = LEVELS[this.index].device;
-    frame.innerHTML = sticker(dev.id);
-    requestAnimationFrame(() => {
-      if (frame.isConnected) void turntable(frame, dev);
-    });
-    this.drawStars(el, stars, 58);
-    box(card, [2, 77, 96, 11], 'win-name', tr(dev.name));
-    box(card, [2, 88, 96, 11], 'win-pay', wording('Đã nhận ','Earned ') + this.earned + wording(' xu',' coins'));
+    box(el,[21,68,58,5],'win-pay',wording('Đã nhận ','Earned ') + this.earned + wording(' xu',' coins'));
     if (stars < 3)
       box(
         el,
-        [13, 5, 74, 8],
+        [13, 3, 74, 8],
         'cream star-requirement',
         wording('Đạt 3 sao khi sửa trong ','For 3 stars, finish in ')+clock(timers[this.index].seconds)+wording(', không hồi sinh và sai tối đa 2 lần.',', with no revives and at most 2 mistakes.'),
       );
-    box(el,[1,45,15,8],'side','Nhật ký',()=>this.diary());
-    box(el,[1,54,15,8],'side','Chơi lại',()=>this.play());
-    eraseAds(layer(box(el,[84,45,15,9],'','Gỡ quảng cáo',()=>this.removeAds()),'icons/ads',[0,0,100,100],'contain'));
-    const reward = box(el, [10, 74, 38, 10], '', 'Nhận 200 xu', () => {
+    const rewardRect: Rect = [8,81,40,9];
+    const reward = box(el, rewardRect, '', 'Nhận 200 xu', () => {
       if (!this.claimed)
         this.confirm('Nhận thêm 200 xu', () => {
           this.claimed = true;
           this.host.credit(200);
           reward.remove();
-          box(el, [10, 74, 38, 10], 'pill', 'Đã nhận ✓');
+          box(el, rewardRect, 'pill', 'Đã nhận ✓');
         });
     });
     const last = this.index === LEVELS.length - 1;
-    box(el, [49, 74, 40, 10], last ? 'pill' : '', last ? 'Nhật ký' : 'Màn tiếp theo', () =>
+    box(el, [51,81,41,9], last ? 'pill' : '', last ? 'Nhật ký' : 'Màn tiếp theo', () =>
       last ? this.diary() : this.intro(this.index + 1),
     );
   }

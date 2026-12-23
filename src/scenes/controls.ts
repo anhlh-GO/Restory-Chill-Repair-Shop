@@ -1,7 +1,9 @@
+import {registerCoinArt} from './coinArt';
 import {ui} from '../core/restoryText';
 import './controls.css';
-const files = import.meta.glob(['../assets/restory/**/*.{png,webp,svg}', '!../assets/restory/icons/{clipboard.webp,coin.png}', '!../assets/restory/hud/title.webp', '!../assets/restory/panels/pause.webp', '!../assets/restory/shop/{invoice,list,row}.webp'], {eager:true,import:'default'}) as Record<string,string>;
+const files = import.meta.glob(['../assets/restory/**/*.{png,webp,svg}', '!../assets/restory/icons/{clipboard.webp,coin.png,store.png}', '!../assets/restory/hud/title.webp', '!../assets/restory/panels/pause.webp', '!../assets/restory/shop/{invoice,list,row}.webp', '!../assets/restory/shop/coins-*.png'], {eager:true,import:'default'}) as Record<string,string>;
 const images = new Map(Object.entries(files).map(([p,v])=>[p.split('/restory/')[1].replace(/\.[^.]+$/,''),v]));
+registerCoinArt(images);
 export const asset=(id:string)=>images.get(id)!;
 export function paint(el:HTMLElement,id:string,fit='100% 100%'){
  el.style.backgroundImage='url("'+asset(id)+'")';
@@ -68,7 +70,8 @@ export function actionSkin(el:HTMLElement,label:string,style:string){
  if(label==='Đóng'||label==='Đóng cửa hàng'||label==='×')return press(el,'cherry-round','','close');
  if(label==='Tạm dừng')return press(el,'sky-square','','pause');
  if(style==='boost')return press(el,'sky-square','',label==='Gợi ý'?'hint':'time',true);
- if(style==='side')return press(el,'sky-square','',label==='Nhật ký'?'home':'retry');
+ if(style==='result-tab')return;
+ if(style==='result-retry')return press(el,'aqua-pill',label);
  if(label==='Trang chủ'||label==='Chơi lại')return press(el,(label==='Trang chủ'?'aqua':'lime')+(wide?'-wide':'-pill'),label,label==='Trang chủ'?'home':'retry');
 
  if(label==='Bắt đầu')return press(el,'gold-pill',label);

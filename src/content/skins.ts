@@ -1,3 +1,4 @@
+import repairCoin from '../assets/restory/icons/coin.svg';
 // Painted art from the reskin (reskin/RESKIN_GUIDE.md): WebP files in src/assets/reskin,
 // produced from the ChatGPT images by reskin/tools/process.py. Every file is inlined
 // into the one dist/index.html by Vite. Anything not there yet (or still decoding)
@@ -9,10 +10,12 @@
 
 import type { C } from '../core/draw';
 
-const found = import.meta.glob(['../assets/reskin/*.webp', '!../assets/reskin/{bg_collection,icon_collection,icon_album_*}.webp'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const found = import.meta.glob(['../assets/reskin/*.webp', '!../assets/reskin/{icon_coin,bg_collection,icon_collection,icon_album_*}.webp'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const urls = new Map<string, string>();
 for (const [path, url] of Object.entries(found)) urls.set(path.slice(path.lastIndexOf('/') + 1).replace(/\.webp$/, ''), url);
+
+urls.set('icon_coin', repairCoin);
 
 const imgs = new Map<string, HTMLImageElement>();
 

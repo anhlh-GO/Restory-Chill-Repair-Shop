@@ -114,7 +114,7 @@ const UI = {
   traceStart: { en: 'Touch the glowing joint', vi: 'Chạm vào mối hàn đang sáng' },
   traceKeep: { en: 'Run over every line, keep your finger down', vi: 'Đi hết mọi đường, giữ ngón tay trên màn' },
   flowSub: { en: 'Join same colours, no crossing.', vi: 'Nối các màu giống nhau, không cắt nhau.' },
-  rotSub: { en: 'Tap tiles to rotate. Power the bulb.', vi: 'Chạm để xoay ô. Cấp điện cho bóng đèn.' },
+  rotSub: { en: 'Turn tiles to light the entire circuit.', vi: 'Chạm xoay ô để thắp sáng toàn mạch.' },
   startHere: { en: 'Start here', vi: 'Bắt đầu ở đây' },
   sound: { en: 'Sound', vi: 'Âm thanh' },
   music: { en: 'Music', vi: 'Nhạc' },

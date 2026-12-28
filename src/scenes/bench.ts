@@ -6,7 +6,8 @@ import { tween, animate, wait, ease, cancelTag, follow } from '../core/tween';
 import { sfx, haptic } from '../core/audio';
 import { emit, toast, stepHeart, stepError } from '../core/fx';
 import { t, tr } from '../core/i18n';
-import type { Level, PuzzleSpec } from '../content/story';
+import { repairPlan, type BenchSpec } from '../content/repairPlan';
+import type { Level } from '../content/story';
 import type { PartDef, DrawState } from '../content/device';
 import { SCREW_R } from '../content/device';
 import { drawMat, drawDish, drawScrewdriver, drawBrush, drawSponge, drawCloth, badge } from './desk';
@@ -20,7 +21,8 @@ import { skin } from '../content/skins';
 const ASSEMBLY_GUIDE_DELAY = 15;
 
 type DragKind = 'rotateClean' | 'part' | 'driver' | 'tool' | 'spin' | 'none';
-const JOB_GLYPH: Partial<Record<PuzzleSpec['kind'], string>> = {
+const JOB_GLYPH: Partial<Record<BenchSpec['kind'], string>> = {
+  untangle:'🔌', patch:'🛠', sequence:'⚡', tune:'⚙', paste:'🛠', keypad:'⚡',
   insulate:'🛠',fault:'⚙', electronics: '🛠', service: '🛠', solder: '🔥', wire: '🔌', popit: '🫧', peel: '✨', blow: '💨', slime: '🟢', wind: '📼',
 };
 
@@ -164,7 +166,6 @@ export class Bench {
   private lastRub?: { x: number; y: number };
   mistakes = 0;
   private rack: ToolArt[] = [];
-  private rackPage = 0;
   chosen: ToolArt|null = null;
   private rejectedUntil=0;
   private wrongOnce=false;
@@ -199,14 +200,14 @@ export class Bench {
   shake = 0;
 
   /** Repair jobs by part id: the main fault plus the level's extra hands-on tasks. */
-  jobs = new Map<string, PuzzleSpec>();
+  jobs = new Map<string, BenchSpec[]>();
   readonly materials = new Map<string, string>();
 
   constructor(level: Level, host: BenchHost) {
     this.L = level;
     this.host = host;
-    this.jobs.set(level.broken, level.puzzle);
-    for (const tk of level.tasks ?? []) this.jobs.set(tk.part, tk.puzzle);
+    this.jobs.set(level.broken, repairPlan(level, level.broken, level.puzzle));
+    for (const tk of level.tasks ?? []) this.jobs.set(tk.part, repairPlan(level, tk.part, tk.puzzle));
     const r = rng(level.pay * 131 + level.device.id.length);
     this.parts = level.device.parts.map((def) => {
       const rt: RT = {
@@ -905,8 +906,7 @@ export class Bench {
     c.strokeRect(4*U,H*.764,W-8*U,H*.15);c.setLineDash([]);
     const guided = this.host.tutorial;
     const width = this.slotWidth();
-    const slots = guided ? this.rack : this.rack.slice(this.rackPage*3,this.rackPage*3+3);
-    slots.forEach((tool,i)=>{
+    this.rack.forEach((tool,i)=>{
       const x=this.slotX(i);
       const done = guided && i < p.stepI;
       const current = guided ? i === p.stepI : tool === st.tool;
@@ -936,7 +936,7 @@ export class Bench {
       }
       c.restore();
       if(!done && (tool==='mister'||tool==='foamer'||tool==='hose')){
-        const foam=tool==='foamer', r=Math.min(13*U,width*.2);
+        const foam=tool==='foamer', r=Math.min(13*U,width*.17);
         c.save();c.translate(x+width*.26,y+H*.037);c.scale(r,r);
         c.lineWidth=.13;c.strokeStyle='#fff8dd';
         c.fillStyle=foam?'#df397b':tool==='hose'?'#1468ad':'#029bd5';
@@ -967,19 +967,6 @@ export class Bench {
         c.restore();
       }
     });
-    if(guided){c.restore();return;}
-    for(const side of [-1,1]){
-      const x=W*(.5+side*.418);
-      c.fillStyle='#ffbd4b';c.strokeStyle='#9e5930';c.lineWidth=2*U;
-      c.beginPath();c.arc(x,y,20*U,0,Math.PI*2);c.fill();c.stroke();
-      c.fillStyle='#fffbea';c.beginPath();c.moveTo(x+12*side*U,y);
-      c.lineTo(x-6*side*U,y-11*U);c.lineTo(x-6*side*U,y+11*U);c.closePath();c.fill();
-      c.fillRect(x-11*side*U,y-4*U,side*11*U,8*U);
-    }
-    for(let i=0;i<2;i++){
-      c.fillStyle=i===this.rackPage?'#e5942a':'#fff7db';
-      c.beginPath();c.arc(W/2+(i-.5)*16*U,H*.966,5*U,0,Math.PI*2);c.fill();c.stroke();
-    }
     c.restore();
   }
 
@@ -999,31 +986,27 @@ export class Bench {
   }
 
   private slotWidth(){
-    return view.W * (this.host.tutorial ? Math.min(.29,.94/this.rack.length) : .25);
+    return view.W*Math.min(.29,.94/Math.max(1,this.rack.length));
   }
   private slotX(i:number){
-    const count=this.host.tutorial ? this.rack.length : 3;
-    return view.W/2 + (i-(count-1)/2)*this.slotWidth();
+    return view.W/2 + (i-(this.rack.length-1)/2)*this.slotWidth();
   }
 
   private shuffleRack(p:RT){
-    if(this.host.tutorial){
-      // One slot per action, even when the same tool is used twice.
-      this.rack=p.recipes![p.side].map(step=>step.tool);
-      this.rackPage=0;
-      return;
-    }
-    const tools=Array.from(new Set(p.recipes![p.side].map(step=>step.tool)));
-    const pool:ToolArt[]=['brush','cloth','sponge','mister','dryer','hose','foamer','blower'];
-    while(tools.length<6){
-      const pick=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
-      if(!tools.includes(pick))tools.push(pick);
-    }
+    const order=p.recipes![p.side].map(step=>step.tool);
+    // One slot per tutorial step. Later levels reuse tools in the same slot.
+    if(this.host.tutorial){this.rack=order;return;}
+    const unique=[...new Set(order)];
+    const tools=unique.slice();
     for(let i=tools.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [tools[i],tools[j]]=[tools[j],tools[i]];
     }
-    this.rack=tools;this.rackPage=0;
+    // Even a two-tool rack should not accidentally give away the sequence.
+    if(tools.length>1 && tools.every((tool,i)=>tool===unique[i])){
+      tools.push(tools.shift()!);
+    }
+    this.rack=tools;
   }
 
   private checkTool(x:number,y:number){
@@ -1306,7 +1289,7 @@ export class Bench {
       const at = !w ? {x:p.x,y:p.y} : this.g3.ok ? this.g3.cleanScreen(p, w.x, w.y)
         : { x: p.x + w.x * p.sc * p.flipX, y: p.y + w.y * p.sc };
       const msg = t(stepKeys(st).hint);
-      const slot=this.host.tutorial ? p.stepI : this.rack.indexOf(st.tool)%3;
+      const slot=this.host.tutorial ? p.stepI : this.rack.indexOf(st.tool);
       const r = {x:this.slotX(slot),y:view.H*.845};
       // The contact patch is above the finger for both rubbing and spraying.
       return { at, grab: r, from: r, to: { x: at.x, y: Math.min(view.H*.71,at.y + ABOVE_FINGER * U) }, msg };
@@ -1389,12 +1372,6 @@ export class Bench {
         const {x,y}=this.focus,span=view.W*.24,to={x:x+span,y};
         this.drawTutorial(c,{at:to,from:{x:x-span,y},to,msg:t('spinHint')},cycle);
         return;
-      }
-      const page=Math.floor(this.rack.indexOf(this.tool)/3);
-      if(page>=0 && this.rackPage!==page){
-        // Show the right shelf once per cue, without fighting manual paging.
-        if(cycle<.15 || this.hintT>4.35)this.rackPage=page;
-        else return;
       }
     }
     const s=this.suggestion();
@@ -1496,7 +1473,6 @@ export class Bench {
     haptic(10);
     if (this.mini) { this.mini.hintT = 4.5; this.mini.idle = 0; return; }
     if (this.focus?.dirt?.length === 2 && this.cleanSideDone) this.turnClean();
-    if(this.focus && !this.host.tutorial)this.rackPage=Math.max(0,Math.floor(this.rack.indexOf(this.tool)/3));
     this.hintT = 4.5;
   }
 
@@ -1569,17 +1545,12 @@ export class Bench {
           this.spinRate = 0;
           return;
         }
-        if (!this.host.tutorial && (x < W*.135 || x > W*.865)) {
-          this.rackPage=1-this.rackPage;
-          sfx.flip();
-          return;
-        }
         const slot = Math.round((x-this.slotX(0))/this.slotWidth());
         if(this.host.tutorial && slot !== this.focus.stepI){
           if(this.rack[slot]){stepError(this.slotX(slot),view.H*.8);sfx.error();haptic(18);}
           return;
         }
-        const choice = this.rack[this.rackPage*3+slot];
+        const choice = this.rack[slot];
         if (!choice) return;
         this.toolSeconds=0;
         this.chosen = choice;
@@ -2106,7 +2077,7 @@ export class Bench {
 
   /** Badge glyph for a hands-on job (none for the PCB puzzles, they keep the red bolt). */
   jobGlyph(p: RT): string | undefined {
-    const k = this.jobs.get(p.def.id)?.kind;
+    const k = this.jobs.get(p.def.id)?.[0].kind;
     return k ? JOB_GLYPH[k] : undefined;
   }
 
@@ -2122,7 +2093,9 @@ export class Bench {
     sfx.whoosh();
     tween(p, { x: f.x, y: f.y, sc: this.focusSc(p), rot: 0, lift: 1 }, 0.36, ease.smooth, () => {
       wait(0.15, () => {
-        const start = (spec: PuzzleSpec, next?: PuzzleSpec) => {
+        const queue = this.jobs.get(p.def.id)!;
+        const start = (index: number) => {
+          const spec = queue[index];
           this.mini = new Minigame(spec, {
             drawIron:this.g3.ok?this.g3.drawIron?.bind(this.g3):undefined,
             title: t('traceTitle', tr(p.def.name).toLowerCase()),
@@ -2130,7 +2103,7 @@ export class Bench {
             guideDelay: this.host.guideDelay,
             onWin: () => {
               wait(0.05, () => {
-                if (next) { start(next); return; }
+                if (index + 1 < queue.length) { start(index + 1); return; }
                 this.mini = null;
                 p.fixed = true;
                 p.pop = 1;
@@ -2143,7 +2116,7 @@ export class Bench {
             },
           });
         };
-        start(this.jobs.get(p.def.id) ?? this.L.puzzle, this.L.finishing?.[p.def.id]);
+        start(0);
       });
     });
   }

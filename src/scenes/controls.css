@@ -130,8 +130,7 @@
 #journal .paper .card .lock{background:url('../assets/restory/icons/lock.webp') center/contain no-repeat}
 #journal .paper .num{box-shadow:none;border:0;background:url('../assets/restory/journal/number.png') center/100% 100%}
 #journal .diary .paper .card{box-shadow:none;border:0;background:url('../assets/restory/journal/card.webp') center/100% 100%}
-#journal .paper .card .photo{background:url('../assets/restory/journal/photo-lilac.webp') center/100% 100%;border:0}
-#journal .paper .sealed .photo{background-image:url('../assets/restory/journal/photo-locked.webp')}
+
 #journal .sheet .star{color:transparent;text-shadow:none;-webkit-text-stroke:0;background:url('../assets/restory/icons/star-empty.webp') center/contain no-repeat}
 #journal .sheet .star.lit{background-image:url('../assets/restory/icons/star.webp');animation:bounce .32s both}
 #journal .sheet .intro-card{border:none;box-shadow:none;background:url('../assets/restory/panels/polaroid.webp') center/100% 100%}
@@ -182,14 +181,32 @@
 }
 #journal .book-spread .turn-leaf{box-shadow:1.2cqw .5cqw 2.7cqw #5624134a}
 #journal .paper-heading{font-size:min(5cqw,3cqh);color:#984222}
-#journal .diary .paper .card .photo{
- border-radius:9%;border:.32cqw solid #dca78c96;
- background:radial-gradient(#ffffff69 14%,transparent 17%) 0 0 / 1.7cqw 1.7cqw,
- linear-gradient(140deg,#ffffff50,transparent 54%,#86529918),var(--paper-tint);
+/* Shared mat, with a separate clear area for the number and earned stars. */
+#journal .sheet .portrait-paper:is(.photo,.intro-picture,.win-stage){
+  overflow:hidden;
+  border:.32cqw solid #ae715b66;
+  background:
+    radial-gradient(circle,#fff7 14%,transparent 17%) 0 0 / 7% 8%,
+    radial-gradient(ellipse at 45% 68%,#fff9,transparent 68%),
+    linear-gradient(145deg,#fff3,transparent 62%,#76375617),var(--paper-tint);
+  box-shadow:inset 0 .38cqw .65cqw #75492a25,inset 0 0 0 .22cqw #fff7;
 }
-#journal .diary .paper .sealed .photo{background-color:#e3ded1}
-#journal .diary .paper .card .photo svg{position:absolute;top:5%;height:92%;width:96%}
-#journal .diary .paper .completed .photo svg{height:77%;top:5%}
+#journal .sheet .portrait-paper .item-portrait {
+  position:absolute;left:4%;top:7%;width:92%;height:86%;
+  object-fit:contain;pointer-events:none;user-select:none;
+  filter:drop-shadow(0 .54cqw .25cqw #6436214d);
+}
+#journal .diary .paper .card .photo{border-radius:9%}
+#journal .diary .paper .completed .item-portrait{top:7%;height:71%}
+#journal .sheet .portrait-paper.locked,
+#journal .result-sheet.lost .portrait-paper{
+  --paper-tint:#dfd9cd!important;
+  filter:grayscale(1) sepia(.08);
+}
+#journal .sheet .portrait-paper.locked .item-portrait{opacity:.75}
+#journal .sheet .portrait-paper.locked .rs-layer{filter:drop-shadow(0 .35cqw .45cqw #fff)}
+#journal .result-sheet .win-stage .item-portrait{top:7%;height:82%}
+#journal .result-sheet .win-card::before{z-index:1}
 #journal .paper .journal-check{
  font:bold min(5.3cqw,3.2cqh)/1 Arial,sans-serif;color:#168944;
  background:#edffdc; border:.35cqw solid #59af59;border-radius:50%;
@@ -220,7 +237,6 @@
 #journal .diary :is(.home-ads,.home-gear,.wallet) .rs-layer{filter:drop-shadow(0 .25cqw .15cqw #65321840)}
 #journal .diary .card{touch-action:pan-y}
 #journal .diary .turn-leaf .card{pointer-events:none}
-#journal .diary .paper .card .photo svg{left:2%}
 #journal .sheet .settings-card{
  padding:0;animation:none;
  width:min(86cqw,76cqh)!important;height:min(105cqw,78cqh)!important;
@@ -586,9 +602,7 @@
 #journal .result-sheet .win-card{rotate:3deg;border-radius:1.8cqw}
 #journal .result-sheet .win-card::before{top:-6%;left:42%;height:17%;width:18%}
 #journal .result-sheet .win-stage{border-radius:1.6cqw;overflow:hidden}
-#journal .result-sheet.lost .win-stage{
- filter:grayscale(1);background:url('../assets/restory/journal/photo-locked.webp') center/100% 100%;
-}
+
 #journal .result-sheet .rating{background:none;box-shadow:none;pointer-events:none}
 #journal .result-sheet .star{font-size:min(10cqw,6cqh)}
 #journal .result-sheet .win-name{padding:0 2cqw;text-align:center}

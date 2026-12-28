@@ -36,8 +36,8 @@ type BaseRepair =
   | {kind:'insulate';count:number;seed:number}
   | { kind: 'electronics'; mode: 'populate'|'wirecut'; label: string; count:number; seed:number }
   | { kind: 'service'; mode: Service; label: string; count: number; seed: number }
-  | { kind: 'trace'; layout: number }
-  | { kind: 'flow'; grid: number }
+  | { kind: 'trace'; layout: number; variant?: number }
+  | { kind: 'flow'; grid: number; variant?: number }
   | { kind: 'rotate'; size: number; seed: number; calibration?: 'gears'|'phase'|'focus' }
   | AsmrSpec;
 

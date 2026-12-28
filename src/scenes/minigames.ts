@@ -6,13 +6,15 @@ import { ease, follow } from '../core/tween';
 import { view } from '../core/view';
 import { sfx, haptic } from '../core/audio';
 import { emit, stepHeart } from '../core/fx';
-import { t } from '../core/i18n';
+import { workshopGame } from './workshop';
+import type { BenchSpec } from '../content/repairPlan';
+import { lang, t } from '../core/i18n';
 import { calibration } from './calibration';
 import { insulate } from './insulate';
 import { faultGame } from './faultGame';
 import { electronicsGame } from './electronics';
 import { serviceGame } from './service';
-import type { PuzzleSpec } from '../content/story';
+
 import { makeAsmrGame, drawSolderIron, layer } from './asmr';
 
 export interface MiniHost {
@@ -56,8 +58,17 @@ const TRACE_LAYOUTS: { n: number[][]; e: number[][] }[] = [
   },
 ];
 
-function traceGame(layout: number, tutorial: boolean): Game {
-  const L = TRACE_LAYOUTS[layout % TRACE_LAYOUTS.length];
+export function solderLayout(layout:number, variant=0){
+  const {n,e}=TRACE_LAYOUTS[layout % TRACE_LAYOUTS.length];
+  return {e,n:n.map(([x,y])=>{
+    if(variant&1)x=1-x;
+    if(variant&2)y=.94-y;
+    // Offset alternate pads while keeping the Euler graph intact.
+    return [x+(variant&4?(y-.46)*.19:0), y];
+  })};
+}
+function traceGame(layout: number, tutorial: boolean, variant=0): Game {
+  const L = solderLayout(layout,variant);
   const used = new Map<number, { from: number; age: number }>();
   let cur = -1;
   let fx = NaN, fy = NaN;
@@ -66,6 +77,20 @@ function traceGame(layout: number, tutorial: boolean): Game {
   const deg = L.n.map((_, i) => L.e.filter((e) => e[0] === i || e[1] === i).length);
   const odd = deg.map((d, i) => (d % 2 ? i : -1)).filter((i) => i >= 0);
   const starts = odd.length ? odd : L.n.map((_, i) => i);
+  // Find a full Euler trail for the hand demonstration, including repeated nodes.
+  const trail = [starts[0]], taken = new Set<number>();
+  function solve(): boolean {
+    if (taken.size === L.e.length) return true;
+    const v = trail[trail.length-1];
+    for (const [k,[a,b]] of L.e.entries()) {
+      if (taken.has(k) || (a!==v && b!==v)) continue;
+      taken.add(k); trail.push(a===v?b:a);
+      if (solve()) return true;
+      trail.pop(); taken.delete(k);
+    }
+    return false;
+  }
+  if(!solve()) throw new Error('Invalid solder layout');
   let angle = 0.08;
 
   const pos = (i: number, b: Board) => ({ x: b.x + b.w * (0.1 + L.n[i][0] * 0.8), y: b.y + b.h * (0.06 + L.n[i][1] * 0.88) });
@@ -76,6 +101,7 @@ function traceGame(layout: number, tutorial: boolean): Game {
   const reset = () => { used.clear(); cur = -1; steps = 0; };
 
   return {
+    title:lang==='vi'?'Hàn một nét':'One-stroke soldering',
     get sub() { return t('traceSub'); },
     progress: () => used.size / L.e.length,
     solved: () => used.size === L.e.length,
@@ -103,7 +129,8 @@ function traceGame(layout: number, tutorial: boolean): Game {
     },
     move(x, y, b) {
       fx = x; fy = y;
-      if (!down || cur < 0) return;
+      if (!down) return;
+      if (cur < 0) { if(starts.includes(near(x,y,b))) this.down(x,y,b); return; }
       const i = near(x, y, b);
       if (i < 0 || i === cur) return;
       const ei = L.e.findIndex((e, k) => !used.has(k) && ((e[0] === cur && e[1] === i) || (e[1] === cur && e[0] === i)));
@@ -117,7 +144,9 @@ function traceGame(layout: number, tutorial: boolean): Game {
       emit('spark', p.x, p.y, 4, { color: ['#ffe28a', '#ffffff', '#ffb347'], speed: 100 * view.U, size: 4 * view.U, life: 0.45 });
       emit('steam', p.x, p.y, 3, { color: '#edf5ff', speed: 38 * view.U, size: 4 * view.U, spread: 1.1, life: 0.9 });
     },
-    up() {
+    cancel(){ down=false; reset(); },
+    up(x,y,b) {
+      if(down && cur>=0)this.move(x,y,b);
       down = false;
       if (cur >= 0 && used.size < L.e.length) { sfx.error(); reset(); }
     },
@@ -185,12 +214,18 @@ function traceGame(layout: number, tutorial: boolean): Game {
         text(c, t('startHere'), p.x, p.y - 34 * view.U, 14 * view.U, '#ffe9a8', { font: 'bold' });
       }
       // soldering iron
-      if (!Number.isNaN(fx)) drawSolderIron(c, fx, fy, angle, down && cur >= 0, b, time);
+      if (!Number.isNaN(fx)) drawSolderIron(c, fx, fy, angle, down && cur >= 0, b, time, this.drawIron);
     },
     hint(c, b, time) {
       if (cur >= 0) return;
-      const p = pos(starts[0], b);
-      hand(c, p.x + 4, p.y + 6 + Math.sin(time * 6) * 4, view.U * 1.1, 0);
+      const phase=(time*1.65)%trail.length;
+      const i=Math.min(trail.length-2,Math.floor(phase));
+      const a=pos(trail[i],b), z=pos(trail[i+1],b), f=Math.min(1,phase-i);
+      c.strokeStyle='#fff9b4'; c.lineWidth=view.U*3;
+      c.beginPath();
+      trail.slice(0,i+1).forEach(j=>{const p=pos(j,b);c.lineTo(p.x,p.y);});
+      c.lineTo(a.x+(z.x-a.x)*f,a.y+(z.y-a.y)*f);c.stroke();
+      hand(c,a.x+(z.x-a.x)*f,a.y+(z.y-a.y)*f,view.U);
     },
   };
 }
@@ -205,8 +240,15 @@ const FLOW_GRIDS = [
 ];
 const FLOW_COL: Record<string, string> = { R: '#e8424f', Y: '#f5c638', B: '#3b7ff0', G: '#3fc46a', O: '#ff8a2a', P: '#b45be8' };
 
-function flowGame(gi: number): Game {
-  const rows = FLOW_GRIDS[gi % FLOW_GRIDS.length];
+export function wireGrid(gi:number, variant=0){
+  let rows=FLOW_GRIDS[gi % FLOW_GRIDS.length].slice();
+  if(variant&1)rows.reverse();
+  if(variant&2)rows=rows.map(row=>[...row].reverse().join(''));
+  if(variant&4)rows=rows.map((_,i)=>rows.map(row=>row[i]).join(''));
+  return rows;
+}
+function flowGame(gi: number, variant=0): Game {
+  const rows = wireGrid(gi,variant);
   const n = rows.length;
   const ends: Record<string, [number, number][]> = {};
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < n && y < n ? rows[y][x] : '.');
@@ -243,6 +285,7 @@ function flowGame(gi: number): Game {
   const owner = (x: number, y: number) => colors.find((k) => paths[k].some(([a, b]) => a === x && b === y)) ?? null;
 
   return {
+    title:lang==='vi'?'Nối đường mạch':'Connect traces',
     get sub() { return t('flowSub'); },
     progress: () => colors.filter(complete).length / colors.length,
     solved: () => colors.every(complete),
@@ -278,17 +321,26 @@ function flowGame(gi: number): Game {
       const p = paths[active];
       const last = p[p.length - 1];
       if (last[0] === x && last[1] === y) return;
-      if (Math.abs(last[0] - x) + Math.abs(last[1] - y) !== 1) return;
+      // Sparse pointer events may skip cells on a fast straight swipe.
+      if (Math.abs(last[0]-x)+Math.abs(last[1]-y)>1) {
+        if(last[0]!==x && last[1]!==y)return;
+        const g=grid(b), dx=Math.sign(x-last[0]), dy=Math.sign(y-last[1]);
+        let u=last[0], v=last[1];
+        while(u!==x || v!==y){
+          u+=dx;v+=dy;
+          this.move(g.x+(u+.5)*g.s,g.y+(v+.5)*g.s,b);
+          const end: number[]=paths[active].at(-1)!;
+          if(end[0]!==u||end[1]!==v)break;
+        }
+        return;
+      }
       const inPath = p.findIndex(([a, b2]) => a === x && b2 === y);
       if (inPath >= 0) { paths[active] = p.slice(0, inPath + 1); return; }
       if (complete(active)) return;
       const e = isEnd(x, y);
       if (e && e !== active) return;
       const o = owner(x, y);
-      if (o && o !== active) {
-        const i = paths[o].findIndex(([a, b2]) => a === x && b2 === y);
-        paths[o] = paths[o].slice(0, i);
-      }
+      if (o && o !== active) return;
       p.push([x, y]);
       if (complete(active)) {
         sfx.connect(colors.filter(complete).length * 3 + 4);
@@ -298,7 +350,8 @@ function flowGame(gi: number): Game {
         flash.set(active, 0.38);
       } else sfx.connect(p.length);
     },
-    up() { active = null; },
+    up(x,y,b) { this.move(x,y,b); active = null; },
+    cancel(){ active=null; },
     draw(c, b, time) {
       const g = grid(b);
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -356,13 +409,19 @@ function flowGame(gi: number): Game {
       }
     },
     hint(c, b, time) {
-      if (colors.some((k) => paths[k].length > 1)) return;
-      const g = grid(b);
-      const k = colors[0];
-      const [a, z] = ends[k];
-      const k2 = (time * 0.6) % 1;
-      const x = g.x + (a[0] + 0.5 + (z[0] - a[0]) * k2) * g.s, y = g.y + (a[1] + 0.5 + (z[1] - a[1]) * k2) * g.s;
-      hand(c, x, y, view.U * 1.1, 0);
+      const k=colors.find(key=>!complete(key));
+      if(!k)return;
+      const g=grid(b), route=[ends[k][0]];
+      while(route.length<n*n){
+        const [x,y]=route[route.length-1];
+        const next=DIRS.map(([u,v]):[number,number]=>[x+u,y+v]).find(([a,b])=>
+          at(a,b)===k&&!route.some(([i,j])=>a===i&&b===j));
+        if(!next)break;
+        route.push(next);
+      }
+      const phase=(time*2)%route.length, i=Math.min(route.length-2,Math.floor(phase)), f=Math.min(1,phase-i);
+      const [x,y]=route[i], [u,v]=route[i+1];
+      hand(c,g.x+(x+.5+(u-x)*f)*g.s,g.y+(y+.5+(v-y)*f)*g.s,view.U);
     },
   };
 }
@@ -371,44 +430,34 @@ function flowGame(gi: number): Game {
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W -> bits 1 2 4 8
 
-function rotateGame(size: number, seed: number): Game {
-  const r = rng(seed * 7919 + size);
-  const n = size;
-  const sr = Math.floor(r() * n), tr = Math.floor(r() * n);
-  // self-avoiding walk from (0,sr) to (n-1,tr)
-  const seen = new Set<string>();
-  const path: [number, number][] = [];
-  const dfs = (x: number, y: number): boolean => {
-    seen.add(`${x},${y}`);
-    path.push([x, y]);
-    if (x === n - 1 && y === tr) return true;
-    const order = [0, 1, 2, 3].sort(() => r() - 0.5);
-    for (const d of order) {
-      const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
-      if (nx < 0 || ny < 0 || nx >= n || ny >= n || seen.has(`${nx},${ny}`)) continue;
-      if (dfs(nx, ny)) return true;
-    }
-    path.pop();
-    return false;
-  };
-  dfs(0, sr);
-  const base: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
-  const dirTo = (a: [number, number], b: [number, number]) => DIRS.findIndex(([dx, dy]) => a[0] + dx === b[0] && a[1] + dy === b[1]);
-  path.forEach((p, i) => {
-    let m = 0;
-    if (i === 0) m |= 8; else m |= 1 << dirTo(p, path[i - 1]);
-    if (i === path.length - 1) m |= 2; else m |= 1 << dirTo(p, path[i + 1]);
-    base[p[1]][p[0]] = m;
-  });
-  const shapes = [5, 3, 7, 1]; // straight, corner, tee, end
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!base[y][x]) base[y][x] = shapes[Math.floor(r() * 3)];
-  const rot: number[][] = base.map((row) => row.map(() => Math.floor(r() * 4)));
-  const anim: number[][] = rot.map((row) => row.map((v) => v));
-  const velocity = rot.map((row) => row.map(() => 0));
-  // make sure it does not start solved
-  rot[path[0][1]][path[0][0]] = (rot[path[0][1]][path[0][0]] + 1) % 4 || 1;
-  anim[path[0][1]][path[0][0]] = rot[path[0][1]][path[0][0]];
+export function circuitLayout(n:number,seed:number){
+  const r=rng(seed*7919+n);
+  const sr=Math.floor(r()*n), tr=Math.floor(r()*n);
+  const base=Array.from({length:n},()=>Array(n).fill(0));
+  const path:[number,number][]=[[0,sr]];
+  // Grow a spanning tree. Every tile belongs to the powered circuit.
+  while(path.length<n*n){
+    const options:number[][]=[];
+    for(const [x,y] of path) DIRS.forEach(([dx,dy],dir)=>{
+      if(base[y+dy]?.[x+dx]===0)options.push([x,y,dir]);
+    });
+    const [x,y,dir]=options[Math.floor(r()*options.length)];
+    const [dx,dy]=DIRS[dir];
+    base[y][x]|=1<<dir;
+    base[y+dy][x+dx]|=1<<((dir+2)%4);
+    path.push([x+dx,y+dy]);
+  }
+  base[sr][0]|=8; base[tr][n-1]|=2;
+  const rot=base.map(row=>row.map(()=>Math.floor(r()*4)));
+  const [x,y]=path.find(([x,y])=>base[y][x]!==15)!;
+  rot[y][x]=1;
+  return {base,rot,path,sr,tr};
+}
 
+function rotateGame(n:number,seed:number):Game {
+  const {base,rot,path,sr,tr}=circuitLayout(n,seed);
+  const anim=rot.map(row=>row.slice());
+  const velocity=rot.map(row=>row.map(()=>0));
   const mask = (x: number, y: number) => {
     const m = base[y][x], k = rot[y][x] % 4;
     return ((m << k) | (m >> (4 - k))) & 15;
@@ -434,13 +483,14 @@ function rotateGame(size: number, seed: number): Game {
   };
   flood();
   const energy = rot.map((row, y) => row.map((_, x) => Number(powered.has(`${x},${y}`))));
-  const lit = () => powered.has(`${n - 1},${tr}`) && !!(mask(n - 1, tr) & 2);
+  const lit = () => powered.size===n*n && powered.has(`${n - 1},${tr}`) && !!(mask(n - 1, tr) & 2);
   const grid = (b: Board) => {
     const s = Math.min((b.w - 70 * view.U) / n, (b.h - 30 * view.U) / n);
     return { s, x: b.x + (b.w - s * n) / 2, y: b.y + (b.h - s * n) / 2 };
   };
 
   return {
+    title:lang==='vi'?'Xoay mạch điện':'Turn the circuit',
     get sub() { return t('rotSub'); },
     progress: () => {
       let k = 0;
@@ -538,8 +588,8 @@ function rotateGame(size: number, seed: number): Game {
     },
     hint(c, b, time) {
       const g = grid(b);
-      // point at the first path tile that is not powered
-      const p = path.find((q) => !powered.has(`${q[0]},${q[1]}`));
+      // A powered tile can still be pointing the wrong way.
+      const p = path.find(([x,y]) => mask(x,y)!==base[y][x]);
       if (!p) return;
       hand(c, g.x + (p[0] + 0.55) * g.s, g.y + (p[1] + 0.6) * g.s, view.U * 1.0, (time * 2) % 1 < 0.2 ? 1 : 0);
     },
@@ -625,21 +675,24 @@ export class Minigame {
   open = 0;
   winT = -1;
   closing = false;
+  private readonly showRules: boolean;
   private progress = 0;
   private stalled=0;
   private lastProgress=0;
   private surface = layer();
 
-  constructor(spec: PuzzleSpec, host: MiniHost) {
+  constructor(spec: BenchSpec, host: MiniHost) {
     this.host = host;
+    this.showRules = !['slime','blow','service'].includes(spec.kind);
     this.game = spec.kind==='insulate'?insulate(spec.count,spec.seed)
       :spec.kind==='fault'?faultGame(spec.special)
       :spec.kind==='electronics' ? electronicsGame(spec)
       : spec.kind === 'service' ? serviceGame(spec)
-      : spec.kind === 'trace' ? traceGame(spec.layout, host.tutorial)
-      : spec.kind === 'flow' ? flowGame(spec.grid)
+      : spec.kind === 'trace' ? traceGame(spec.layout, host.tutorial,spec.variant)
+      : spec.kind === 'flow' ? flowGame(spec.grid,spec.variant)
       : spec.kind === 'rotate' ? (spec.calibration ? calibration(spec.calibration,spec.seed) : rotateGame(spec.size, spec.seed))
-      : makeAsmrGame(spec, host.tutorial);
+      : spec.kind==='untangle'||spec.kind==='patch'||spec.kind==='tune'||spec.kind==='sequence'||spec.kind==='paste'||spec.kind==='keypad'
+        ? workshopGame(spec) : makeAsmrGame(spec, host.tutorial);
     this.game.drawIron=host.drawIron;
   }
 
@@ -693,7 +746,10 @@ export class Minigame {
     c.fillRect(0, 0, W, H);
     const top = view.top + 36 * U;
     text(c, this.game.title ?? this.host.title, 18 * U, top, 20 * U, '#f4f1ea', { font: 'bold', align: 'left', maxW: W - 109 * U });
-    if(this.host.tutorial || this.hintT>0)text(c, this.game.sub, W / 2, top + 30 * U, 15 * U, '#c9c4b8', { maxW: W - 26 * U });
+    if(this.showRules || this.host.tutorial || this.hintT>0){
+      const safeWidth = view.over ? W*.76 : W;
+      text(c, this.game.sub, safeWidth / 2, top + 30 * U, 15 * U, '#c9c4b8', { maxW: safeWidth - 22 * U });
+    }
     // progress bar
     const pw = W * 0.6;
     c.fillStyle = '#2a2e33';

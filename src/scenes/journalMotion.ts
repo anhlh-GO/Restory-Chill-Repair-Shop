@@ -81,7 +81,7 @@ export function presentSheet(sheet: HTMLElement, id: number) {
     else if (el.matches('.headline,.revive-title')) reveal(el, 145, 'pop');
     else if (el.matches('.rs-layer')) {
       const art = el.dataset.art ?? '';
-      if (/panels\/(life|ads|result|pause|letter)$/.test(art)) reveal(el, 0, 'panel');
+      if (/panels\/(life|ads-workbench|result|pause|letter)$/.test(art)) reveal(el, 0, 'panel');
       else if (art.startsWith('icons/')) reveal(el, 210, 'pop');
       else reveal(el, 105, 'text');
     } else reveal(el, id === 7 ? 265 : 190, 'text');

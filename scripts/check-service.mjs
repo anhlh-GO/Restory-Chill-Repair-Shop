@@ -403,3 +403,6 @@ for(const level of LEVELS){
 }
 assert.equal(variants.size,3);
 console.log('PASS calibration', ...variants);
+
+import { checkWorkshop } from './check-workshop.mjs';
+checkWorkshop(load, LEVELS, Minigame);

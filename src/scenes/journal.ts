@@ -8,7 +8,7 @@ import './journal.css';
 import {installLight,tapHand} from './workLight';
 import { StockScene } from '../three/stockScene';
 import { supplySprites } from './supplyArt';
-import { sticker } from './stickers';
+import { placePortrait } from './stickers';
 import { LEVELS, CHAPTER1 } from '../content/story';
 import { loadCollection } from './collection';
 import { schedule } from '../content/pacing';
@@ -336,7 +336,7 @@ export class Journal {
     this.stat(btn,[39,10,56,72],cash?'cash':'state','transparent');
   }
   boot(index: number) {
-    const ready = ['bg/journal','bg/loading','art/logo','journal/cover','journal/card','journal/ring','journal/number','journal/photo-lilac','journal/photo-locked','icons/lock'].map((id) => {
+    const ready = ['bg/journal','bg/loading','art/logo','journal/cover','journal/card','journal/ring','journal/number',...LEVELS.slice(0,6).map(l=>'portraits/'+l.device.id),'icons/lock'].map((id) => {
       const img = new Image();
       img.src = asset(id);
       return img.decode().catch(() => {});
@@ -550,9 +550,8 @@ export class Journal {
   }
   private thumbnail(card: HTMLElement, i: number, locked: boolean) {
     const frame = box(card, [9,9,82,64], 'photo' + (locked ? ' locked' : ''));
-    frame.style.setProperty('--paper-tint',['#dadffa','#baf1d8','#f8d8e4','#c6e7f9','#ffe2b8','#ded5fc'][i%6]);
-    frame.innerHTML = sticker(LEVELS[i].device.id);
-    if(locked) layer(frame,'icons/lock',[32,33,36,36],'contain');
+    placePortrait(frame,LEVELS[i].device.id,i);
+    if(locked) layer(frame,'icons/lock',[35,36,30,32],'contain');
   }
   private intro(i: number) {
     this.index = i;
@@ -564,7 +563,7 @@ export class Journal {
     const level=LEVELS[i];
     const card=box(el,[24.5,27.4,51,23.6],'intro-card');
     const photo=box(card,[5,6,90,77],'intro-picture');
-    photo.innerHTML=sticker(level.device.id);
+    placePortrait(photo,level.device.id,i);
     const info=box(el,[17,51.5,65,15],'intro-info');
     box(info,[9,3,82,21],'intro-number',wording('Màn ','Level ')+(i+1)+'  ·  '+clock(timers[i].seconds));
     box(info,[1,26,98,28],'intro-name',tr(level.device.name));
@@ -686,17 +685,12 @@ export class Journal {
       return;
     }
     const el = this.sheet(2, true);
-    layer(el,'panels/ads',[5,30,90,40]);
-    layer(el,'panels/tv-aerial',[39,25,22,6]);
-    layer(el,'panels/ribbon-ads',[10,28,80,10]);
-    box(el,[16,29,68,5],'headline','Gỡ quảng cáo');
-    eraseAds(layer(el,'icons/ads-tv',[26,36,48,15],'contain'), true);
-    layer(el,'panels/ads-note',[15,51,70,10.5]);
-    for(let i=0;i<2;i++){
-      layer(el,i?'icons/play':'icons/ads',[18,52+i*4.4,8,4],'contain');
-      box(el,[27,52+i*4.4,55,4],'fine',i?'Vẫn có thể xem để nhận quà':'Tắt quảng cáo bắt buộc');
-    }
-    box(el, [74, 34, 15, 8], '', 'Đóng', () => this.pop());
+    layer(el,'panels/ads-workbench',[8,28,84,40]);
+    box(el,[18,29.5,64,5],'headline','Gỡ quảng cáo');
+    eraseAds(layer(el,'icons/ads-tv',[26,35.5,48,15],'contain'), true);
+    box(el,[13,51.5,74,4],'fine','Tắt quảng cáo bắt buộc');
+    box(el,[13,55.9,74,4],'fine','Vẫn có thể xem để nhận quà');
+    box(el, [79, 26.5, 14, 7.5], '', 'Đóng', () => this.pop());
     box(el, [27, 62, 46, 9], 'price', 'Gỡ quảng cáo', () =>
       this.confirm(
         wording('Gỡ quảng cáo · 129.000 ₫','Remove ads · 129,000 ₫'),
@@ -1396,7 +1390,7 @@ export class Journal {
     const y=won?30:22;
     const card=box(el,[26,y,48,won?30:33],'win-card');
     const frame=box(card,[5,5,90,77],'win-stage');
-    frame.innerHTML=sticker(dev.id);
+    placePortrait(frame,dev.id,this.index);
     this.drawStars(el,stars,won?54:49);
     box(el,[23,won?61.5:57,54,5.8],'win-name',tr(dev.name));
   }

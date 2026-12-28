@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fffbed"/>
+      <stop offset="1" stop-color="#ffe9be"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="13" width="590" height="483" rx="48" fill="#a7582f" stroke="#74381f" stroke-width="6"/>
+  <rect x="5" y="5" width="590" height="479" rx="48" fill="url(#cream)" stroke="#dd904c" stroke-width="9"/>
+</svg>

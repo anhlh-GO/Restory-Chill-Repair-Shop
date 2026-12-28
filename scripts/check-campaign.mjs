@@ -11,6 +11,11 @@ globalThis.Path2D = class {
 const modules = new Map();
 function load(file) {
   file = path.resolve(file);
+  if (file.endsWith('controls.ts')) return {asset: id => {
+    const src = 'src/assets/restory/'+id+'.webp';
+    assert(fs.existsSync(src),src);
+    return '../'+src;
+  }};
   if (file.endsWith('skins.ts')) return { skin: () => null };
   if (!modules.has(file)) {
     const exp = {};
@@ -54,7 +59,7 @@ plans.forEach((p,i)=>{
 });
 fs.writeFileSync('docs/thoi-gian-50-man.md',report.join('\n')+'\n');
 
-for (const key of [(l) => l.device.id, (l) => l.device.name.vi, (l) => sticker(l.device.id).replace(/gouache-\d+-/g,'gouache-')])
+for (const key of [(l) => l.device.id, (l) => l.device.name.vi, (l) => sticker(l.device.id)])
   assert.equal(new Set(LEVELS.map(key)).size, 50);
 const activities = {
   insulate: 'Bọc cách điện',
@@ -283,7 +288,7 @@ const cards = LEVELS.map((l, i) => {
 console.log('Validated', cards.length, 'devices and', visits, 'supply visits');
 fs.writeFileSync(
   'docs/restory-50.html',
-  `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Restory · 50 đồ vật</title><style>.model{aspect-ratio:1;background:url("49-model.png") no-repeat;background-size:500% 1000%;margin:8px auto;border-radius:12px}body{font:15px/1.5 system-ui;color:#57372e;background:#fbecd4;max-width:1250px;margin:auto;padding:22px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:start}nav{margin:0 0 18px}select{font:inherit;padding:8px;border-radius:10px}article{overflow-wrap:anywhere;background:#fffaf0;border:1px solid #d6ab81;border-radius:18px;box-shadow:0 4px #ecd0a3;padding:16px}svg{display:block;width:65%;margin:auto}small,summary{color:#08776a;font-weight:700}summary{cursor:pointer;margin-top:12px}h2,h3,p{margin:7px 0}p{min-height:3em}h2{font-size:18px}h3,b{font-size:14px;color:#a24830}h3{margin-top:16px}</style><h1>Restory · Nhật ký 50 món đồ</h1><p>Mở từng quy trình để xem linh kiện và vật tư. Các chi tiết cùng nhóm có thể đổi thứ tự nếu không che nhau. Số chi tiết bao gồm vít.</p><p>Đối chiếu theo mẫu thiết bị tương ứng hoặc cùng họ. Các mã như s0, s1 là tên linh kiện trong gói tham chiếu. Thiết bị của Restory dùng hình học và thứ tự riêng.</p>
+  `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Restory · 50 đồ vật</title><style>.model{aspect-ratio:1;background:url("49-model.png") no-repeat;background-size:500% 1000%;margin:8px auto;border-radius:12px}body{font:15px/1.5 system-ui;color:#57372e;background:#fbecd4;max-width:1250px;margin:auto;padding:22px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:start}nav{margin:0 0 18px}select{font:inherit;padding:8px;border-radius:10px}article{overflow-wrap:anywhere;background:#fffaf0;border:1px solid #d6ab81;border-radius:18px;box-shadow:0 4px #ecd0a3;padding:16px}svg,.item-portrait{display:block;width:65%;margin:auto}small,summary{color:#08776a;font-weight:700}summary{cursor:pointer;margin-top:12px}h2,h3,p{margin:7px 0}p{min-height:3em}h2{font-size:18px}h3,b{font-size:14px;color:#a24830}h3{margin-top:16px}</style><h1>Restory · Nhật ký 50 món đồ</h1><p>Mở từng quy trình để xem linh kiện và vật tư. Các chi tiết cùng nhóm có thể đổi thứ tự nếu không che nhau. Số chi tiết bao gồm vít.</p><p>Đối chiếu theo mẫu thiết bị tương ứng hoặc cùng họ. Các mã như s0, s1 là tên linh kiện trong gói tham chiếu. Thiết bị của Restory dùng hình học và thứ tự riêng.</p>
 <details><summary>Thử các thay đổi trong bản này</summary>
 <p><b>Ca riêng</b> · Mỗi thẻ ghi linh kiện cần chọn, bệnh và thao tác. Màn 1 thử luồn dây, 3 xoay lá khẩu, 15 nhập 7 × 7 =, 26 gỡ râu kẹt, 27 lấy nét, 34 căn áp, 38 đặt đệm, 46 cân lực bốn mô tơ, 47 dạy điểm gắp.</p>
 <p><b>Vệ sinh</b> · Kéo dụng cụ ra khỏi khay và xoay vỏ để xem bọt ở cạnh. Miếng mút phải đẩy bọt sang hai bên. Thử giữ bình xịt khi đồng hồ về 0, hồi sinh rồi kéo lại bình. Tiến độ giữ nguyên, ô trống chỉ xuất hiện khi đang cầm dụng cụ.</p>

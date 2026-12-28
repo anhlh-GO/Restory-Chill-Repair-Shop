@@ -283,7 +283,31 @@ let turns=0;
   for(let i=1;i<recipe.length;i++)assert(guide.slotX(i)>guide.slotX(i-1));
   guide.host.tutorial=false;
   guide.shuffleRack({side:0,recipes:[recipe]});
-  assert.equal(new Set(guide.rack).size,6);
+  assert.deepEqual(guide.rack.slice().sort(),['blower','brush','cloth']);
+  const {profileFor,recipeFor}=load('src/scenes/clean.ts');
+  let cases=0;
+  for(const [index,level] of LEVELS.entries())for(const id of level.dirty){
+    const part=level.device.parts.find(p=>p.id===id);
+    for(const seed of [.1,.5,.92]){
+      const f=profileFor(part,()=>seed);
+      const plan=recipeFor(part,{has:{loose:!!f.loose,dust:!!f.dust,prints:!!f.prints,grime:!!f.grime}});
+      const order=plan.map(s=>s.tool), unique=[...new Set(order)];
+      guide.host.tutorial=index<2;
+      guide.shuffleRack({side:0,recipes:[plan]});
+      if(index<2)assert.deepEqual(guide.rack,order);
+      else{
+        if(unique.length>1)assert.notDeepEqual(guide.rack,unique);
+        assert.deepEqual(guide.rack.slice().sort(),unique.sort());
+      }
+      guide.rack.forEach((tool,i)=>{
+        const x=guide.slotX(i);
+        assert(x>0 && x<size.W);
+        assert.equal(guide.rack[Math.round((x-guide.slotX(0))/guide.slotWidth())],tool);
+      });
+      cases++;
+    }
+  }
+  console.log('PASS recipe-only tool racks and slot positions',cases);
   console.log('PASS rotating tutorial cadence, ordered repeat slots and regular rack');
 }
 // The lower meter belongs to the active tool, independent of recipe length.

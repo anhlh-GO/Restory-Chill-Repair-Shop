@@ -11,6 +11,8 @@ const labels = [
   '.task-title',
   '.fine',
   '.bundle-title',
+  '.discount',
+  '.coin-label',
   '.option-name',
   '.test-levels',
   '.invoice-device',
@@ -59,6 +61,8 @@ export function fitJournalText(root: HTMLElement) {
         if (node instanceof HTMLElement) add(node);
         else if (node.nodeType === 3 && change.target instanceof HTMLElement && change.target.matches(labels))
           add(change.target);
+        else if (node.nodeType === 3 && change.target instanceof HTMLElement && change.target.parentElement?.matches('.rs-content'))
+          add(change.target.parentElement);
       }
     }
   }).observe(root, { childList: true, subtree: true });

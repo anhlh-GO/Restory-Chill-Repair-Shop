@@ -531,6 +531,15 @@
   46%{opacity:1;transform:translate(86px,-5px)}
   51%,100%{opacity:0;transform:translate(94px,-28px)}
 }
+#journal .coin-saving {
+  pointer-events:none;
+  color:white;
+  font-size:min(3.15cqw,1.78cqh);
+  border-radius:2cqw;
+  background:linear-gradient(#ff6631,#e83723);
+  box-shadow:inset 0 .3cqw #ffb273,0 .4cqw #8f2413;
+  text-shadow:0 .26cqw #8f2413;
+}
 #journal .sale-badge{
   overflow:visible;pointer-events:none;
   animation:discount-pop 4.5s var(--sale-delay) ease-in-out infinite;

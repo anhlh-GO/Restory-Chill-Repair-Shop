@@ -1,3 +1,4 @@
+import { baseSlot, boosterCost, freeCoins, offer, packs, previewPrice, savings, type Quote } from './shopCatalog';
 import { installHourglass } from './hourglass';
 import { fitJournalText } from './textFit';
 import { lang, setLang, tr, t } from '../core/i18n';
@@ -29,15 +30,13 @@ type Host = {
 const key = 'restory_journal_v1';
 const reviveCost = 250;
 const freeCoinDelay = 30 * 60 * 1000;
-const fresh = () => ({ unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, freeCoinsAt: 0 });
+const fresh = () => ({ starterClaimed: false, unlockAll: false, lives: 5, next: 0, unlimited: 0, hints: 0, time: 0, ads: false, freeCoinsAt: 0 });
 const timers=schedule(LEVELS);
 const clock = (s: number) => [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
-const prices = ['25.000', '51.000', '129.000', '257.000', '515.000'];
-const coins = [50, 600, 3000, 6000, 12000, 24000];
-const hintCounts = [2, 3, 4, 6, 8];
+const coins = [freeCoins, ...packs.slice(baseSlot).map(p=>p.coins)];
 // Five bundles, then five coin packs. Unconfigured slots cannot initiate purchases.
 const ids: string[] = (import.meta.env?.VITE_RESTORY_SKUS ?? '').split(',').map((id: string) => id.trim());
-export const storePacks = [...hintCounts.map((n) => 600 * n), ...coins.slice(1)]
+export const storePacks = packs.map(p=>p.coins)
   .map((coins, slot) => ({ coins, slot, productId: ids[slot] }))
   .filter(
     (p) => p.productId && p.productId !== 'remove_ads' && ids.indexOf(p.productId) === ids.lastIndexOf(p.productId),
@@ -406,7 +405,7 @@ export class Journal {
     logo.classList.add('brand');
     logo.removeAttribute('aria-hidden');
     logo.setAttribute('role','img');
-    logo.setAttribute('aria-label','DIY Repair Shop');
+    logo.setAttribute('aria-label','Little Fix Diary');
     layer(loading,'hud/loading-track',[17,89.6,66,3.4]);
     box(loading,[12,93.3,76,5],'white headline','Đang tải…');
     box(box(loading, [18.8, 90, 62.2, 2.25], 'meter'), [0, 0, 100, 100], 'fill loading');
@@ -624,9 +623,7 @@ export class Journal {
           const modal = this.sheet(-1, true);
           const label = remove
             ? 'Gỡ quảng cáo'
-            : slot < 5
-              ? wording('Gói dụng cụ · ','Tool pack · ') + item!.coins + wording(' xu',' coins')
-              : item!.coins + wording(' xu',' coins');
+            : this.packLabel(slot);
           const el = box(
             modal,
             [9, 32, 82, 32],
@@ -727,26 +724,78 @@ export class Journal {
     box(el, [14, 59, 34, 8], 'cost', '800 xu', () => buy(false));
     box(el, [50, 58, 36, 9], '', 'Miễn phí', () => buy(true));
   }
+  private quotes = new Map<number,Quote>();
+  private fetching?: Promise<void>;
+  private quote(slot:number) {
+    return this.sdk ? this.quotes.get(slot) : previewPrice(slot);
+  }
+  private refreshPrices() {
+    if (!this.sdk || !storePacks.length || this.fetching) return;
+    this.fetching = this.sdk.iap.getProducts(storePacks.map(p=>p.productId)).then(products=>{
+      this.quotes.clear();
+      for (const item of storePacks) {
+        const quote=products.find(p=>p.productId===item.productId);
+        if (quote?.price) this.quotes.set(item.slot,quote);
+      }
+    }).catch(()=>{ this.quotes.clear(); })
+      .finally(()=>{
+        this.fetching=undefined;
+        this.root.querySelectorAll<HTMLElement>('[data-pack-slot]').forEach(card=>this.paintOffer(card));
+      });
+  }
+  private paintOffer(card:HTMLElement) {
+    const slot=Number(card.dataset.packSlot);
+    const p=offer(slot,this.data.starterClaimed);
+    const quote=this.quote(slot);
+    const pct=savings(p,quote,this.quote(baseSlot));
+    const button=card.querySelector<HTMLElement>('.buy,.coin-buy')!;
+    const price=quote ? (this.sdk ? quote.price : ui(quote.price)) : wording('Xem giá','Price');
+    button.querySelector<HTMLElement>('.rs-content > span')!.textContent=price;
+    button.setAttribute('aria-label',this.packLabel(slot)+' · '+price);
+    const badge=card.querySelector<HTMLElement>('.sale-badge,.coin-saving')!;
+    badge.style.display=pct?'':'none';
+    const label=badge.querySelector<HTMLElement>('.discount')??badge;
+    label.textContent=(slot<baseSlot?wording('Giảm giá\n','Save\n'):'−')+pct+'%';
+    if(slot>=baseSlot)return;
+    const first=slot===0 && !this.data.starterClaimed;
+    card.querySelector<HTMLElement>('.bundle-title')!.textContent=first
+      ? wording('ƯU ĐÃI LẦN ĐẦU','FIRST PURCHASE') : ui(card.dataset.title!);
+    const rewards={time:p.time,hint:p.hints,coin:p.coins,'heart-infinite':p.minutes};
+    card.querySelectorAll<HTMLElement>('[data-reward]').forEach(field=>{
+      const id=field.dataset.reward as keyof typeof rewards;
+      field.textContent='×'+rewards[id];
+    });
+  }
+  private packLabel(slot:number) {
+    const p=offer(slot,this.data.starterClaimed);
+    const amount=p.coins+wording(' xu',' coins');
+    if(slot>=baseSlot)return amount;
+    const first=slot===0 && !this.data.starterClaimed;
+    return (first?wording('Lần đầu · ','First purchase · '):'')+amount+' · '+p.hints+wording(' gợi ý',p.hints===1?' hint':' hints')
+      +' · '+p.time+wording(' thêm giờ',' time boosts')+'\n'+p.minutes+wording(' phút tim vô hạn',' min of unlimited lives');
+  }
   private bundle(parent:HTMLElement,i:number,r:Rect){
-    const n=hintCounts[i];
     const card=box(parent,r,'bundle');
+    card.dataset.packSlot=String(i);
     layer(card,'shop/pack-'+['mint','blue','purple','green','gold'][i],[0,11,100,79]);
     layer(card,'shop/'+['driver','multimeter','solder-station','oscilloscope','toolbox'][i],[3,15,27,67],'contain');
     const tag=box(card,[29,3,54,21],'bundle-title',['THỢ HỌC VIỆC','THỢ LÀNH NGHỀ','CHUYÊN GIA','GÓI ĐỘC QUYỀN','BẬC THẦY'][i]);
+    card.dataset.title=tag.textContent!;
     paint(tag,'shop/tag');
     layer(card,'panels/clip',[29,3,7,17]);
     layer(card,'shop/rewards',[31,26,63,42]);
     ['time','hint','coin','heart-infinite'].forEach((id,k)=>{
       layer(card,'icons/'+id,[34+k*15,31,11,19],'contain');
-      box(card,[32+k*15,51,15,14],'fine','×'+[2*n,n,n*600,60][k]);
+      box(card,[32+k*15,51,15,14],'fine').dataset.reward=id;
     });
     card.style.setProperty('--sale-delay', (i * .45) + 's');
     const sale = box(card,[81,0,20,40],'sale-badge');
     layer(sale,'shop/sale');
-    box(sale,[5,15,90,65],'discount',wording('Giảm giá\n','Save\n')+[95,85,70,60,35][i]+'%');
-    const price=prices[i]+' ₫';
-    const btn=box(card,[35,69,49,29],'buy',wording('Gói ','Pack ')+price,()=>this.pack(i));
-    press(btn,'lime-wide',price);
+    box(sale,[5,15,90,65],'discount');
+    const btn=box(card,[35,69,49,29],'buy',card.dataset.title,()=>this.pack(i));
+    press(btn,'lime-wide','…');
+    this.paintOffer(card);
+    if(!parent.classList.contains('pack-row'))this.refreshPrices();
   }
   private updateFreeCoins() {
     const remaining = Math.max(0, Math.ceil((this.data.freeCoinsAt - Date.now()) / 1000));
@@ -755,7 +804,7 @@ export class Journal {
       const text = remaining ? clock(remaining) : ui('Miễn phí');
       if (caption.textContent !== text) caption.textContent = text;
       button.toggleAttribute('disabled', remaining > 0);
-      button.setAttribute('aria-label', wording('50 xu','50 coins') + ' · ' + text);
+      button.setAttribute('aria-label', freeCoins+wording(' xu',' coins') + ' · ' + text);
       const dot = button.parentElement!.querySelector<HTMLElement>('.free-dot')!;
       dot.style.display = remaining ? 'none' : '';
     });
@@ -783,7 +832,7 @@ export class Journal {
     const list=box(el,[0,27.8,100,72.2],'shop');
     list.style.display='block';
     paint(list,'shop/pattern','27% auto').style.backgroundRepeat='repeat';
-    if(!vault)for(let i=0;i<5;i++){
+    if(!vault)for(let i=0;i<baseSlot;i++){
       const row=document.createElement('div');row.className='pack-row';list.append(row);
       this.bundle(row,i,[3,3,94,94]);
     }
@@ -804,9 +853,7 @@ export class Journal {
       const btn=box(card,[2,70,96,27],'coin-buy',amount+wording(' xu',' coins'),()=>{
           if (!i && this.data.freeCoinsAt > Date.now()) return;
           this.confirm(
-            amount +
-              wording(' xu',' coins') +
-              (i ? ' · ' + ['', '25.000', '128.000', '257.000', '515.000', '1.300.000'][i] + ' ₫' : ''),
+            amount + wording(' xu',' coins') + (i ? ' · ' + previewPrice(i+baseSlot-1).price : ''),
             () => {
               if (!i) {
                 const now = Date.now();
@@ -817,36 +864,39 @@ export class Journal {
               this.host.credit(amount);
               this.toast('+' + amount + wording(' xu',' coins'));
             },
-            i ? i + 4 : undefined,
+            i ? i + baseSlot - 1 : undefined,
           );
       });
-      press(btn,'lime-pill',['Miễn phí','25.000 ₫','128.000 ₫','257.000 ₫','515.000 ₫','1.300.000 ₫'][i]);
-      if (!i) {
+      press(btn,'lime-pill',i?'…':'Miễn phí');
+      if (i) {
+        card.dataset.packSlot=String(i+baseSlot-1);
+        box(card,[53,1,43,15],'coin-saving');
+        this.paintOffer(card);
+      } else {
         btn.classList.add('free-coins');
         layer(card,'icons/notice',[76,65,22,14],'contain').classList.add('free-dot');
         this.updateFreeCoins();
       }
     });
+    this.refreshPrices();
   }
   private pack(i: number) {
-    const n = hintCounts[i];
-    this.confirm(
-      prices[i] + ' ₫ · ' + 600 * n + wording(' xu\n',' coins\n') + n + wording(' gợi ý, ',n===1?' hint, ':' hints, ') + 2 * n + wording(' lần thêm giờ\n60 phút vô hạn tim',' time boosts\n60 min of unlimited lives'),
-      () => this.grantPack(i),
-      i,
-    );
+    this.confirm(previewPrice(i).price+' · '+this.packLabel(i),()=>this.grantPack(i),i);
   }
   private grantPack(slot: number) {
-    if (slot >= 5) {
-      this.host.credit(coins[slot - 4]);
-      this.toast('+' + coins[slot - 4] + wording(' xu',' coins'));
+    const p=offer(slot,this.data.starterClaimed);
+    this.host.credit(p.coins);
+    if (slot >= baseSlot) {
+      this.toast('+'+p.coins+wording(' xu',' coins'));
       return;
     }
-    const n = hintCounts[slot];
-    this.host.credit(n * 600);
-    this.data.hints += n;
-    this.data.time += 2 * n;
-    this.data.unlimited = Math.max(Date.now(), this.data.unlimited) + 3600000;
+    this.data.hints += p.hints;
+    this.data.time += p.time;
+    this.data.unlimited = Math.max(Date.now(),this.data.unlimited)+p.minutes*60000;
+    if(slot===0){
+      this.data.starterClaimed=true;
+      this.root.querySelectorAll<HTMLElement>('[data-pack-slot="0"]').forEach(card=>this.paintOffer(card));
+    }
     this.toast('Đã nhận gói dụng cụ');
     this.refresh();
     this.closeStockedOffer();
@@ -965,8 +1015,8 @@ export class Journal {
     box(el, [75, 17, 14, 8], '', 'Đóng', () => this.pop());
     const title = hint ? 'Gợi ý bước tiếp theo' : '+60 giây';
     const y=49;
-    box(el, [15, y, 32, 8], 'cost', '500 xu', () => this.boost(500, false, title, apply));
-    box(el, [48, y, 36, 8], '', 'Miễn phí', () => this.boost(500, true, title, apply));
+    box(el, [15, y, 32, 8], 'cost', boosterCost+' xu', () => this.boost(boosterCost, false, title, apply));
+    box(el, [48, y, 36, 8], '', 'Miễn phí', () => this.boost(boosterCost, true, title, apply));
     this.bundle(el,0,[5,65,90,22]);
   }
   private languageMenu() {
